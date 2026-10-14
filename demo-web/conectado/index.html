@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>AgeCare · Acceso conectado</title>
+  <link rel="stylesheet" href="/conectado/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand" aria-label="Volver al MVP AgeCare"><img src="/assets/agecare-logo-transparente.png" alt="AgeCare"><span class="brand-name" aria-hidden="true">AgeCare</span></a>
+    <div class="preferences" aria-label="Preferencias de lectura">
+      <button id="font-down" type="button" aria-label="Reducir tamaño del texto">A−</button>
+      <button id="font-up" type="button" aria-label="Aumentar tamaño del texto">A+</button>
+      <button id="theme" type="button">Modo oscuro</button>
+    </div>
+  </header>
+  <main>
+    <div class="intro"><span class="badge">Acceso conectado · Familia</span><h1>Cuidar empieza<br>por estar presentes.</h1><p>Tu cuenta, las personas a tu cuidado y un asistente para consultar su información.</p><p class="pilot"><span aria-hidden="true">🧪</span> Usa nombres, correos y registros ficticios durante estas pruebas.</p></div>
+    <p id="status" class="status" role="status" aria-live="polite">Puedes iniciar sesión o crear una cuenta de prueba.</p>
+    <section id="access" class="card access-card" aria-labelledby="access-title">
+      <h2 id="access-title">Bienvenido a AgeCare</h2>
+      <div class="tabs" role="tablist" aria-label="Acceso a tu cuenta">
+        <button id="show-login" role="tab" aria-selected="true" aria-controls="login" type="button">Iniciar sesión</button>
+        <button id="show-register" role="tab" aria-selected="false" aria-controls="register" type="button">Crear cuenta</button>
+      </div>
+      <form id="login" role="tabpanel" aria-labelledby="show-login">
+        <label>Correo<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+        <button type="submit" class="primary">Entrar a mi cuenta</button>
+      </form>
+      <form id="register" role="tabpanel" aria-labelledby="show-register" hidden>
+        <label>Nombre de prueba<input name="full_name" autocomplete="name" required minlength="2" maxlength="120"></label>
+        <label>Correo de prueba<input name="email" type="email" autocomplete="username" required maxlength="254" placeholder="familia@example.com"></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <p class="field-note">Al menos 8 caracteres, una letra y un número.</p>
+        <button type="submit" class="primary">Crear mi cuenta</button>
+      </form>
+      <p class="field-note">La recuperación de contraseña y la verificación del correo se incorporarán en la siguiente etapa.</p>
+    </section>
+    <section id="session" hidden aria-labelledby="name">
+      <div class="session-heading"><div><span class="badge">Mi círculo de cuidado</span><h2 id="name">Mi cuenta</h2></div><button id="logout" class="secondary" type="button">Salir</button></div>
+      <div class="dashboard">
+        <section class="card" aria-labelledby="patients-title">
+          <div class="card-heading"><h3 id="patients-title"><span aria-hidden="true">💙</span> Personas a mi cuidado</h3><button id="refresh" type="button" class="secondary compact">Actualizar</button></div>
+          <div id="patients" class="patient-list"></div>
+          <div class="pagination"><button id="previous" class="secondary" type="button" disabled>Anterior</button><span id="page-label">Página 1</span><button id="next" class="secondary" type="button" disabled>Siguiente</button></div>
+          <details id="add-person"><summary>Añadir adulto mayor de prueba</summary>
+            <form id="patient">
+              <label>Nombre de prueba<input name="full_name" required minlength="2" maxlength="120"></label>
+              <label>Fecha de nacimiento<input name="birth_date" type="date" required></label>
+              <label>Notas de prueba<textarea name="notes" maxlength="1200" placeholder="Por ejemplo: próximo control el 20 de octubre a las 10:30."></textarea></label>
+              <button type="submit" class="primary">Guardar persona</button>
+            </form>
+          </details>
+        </section>
+        <section class="card assistant-card" aria-labelledby="assistant-title">
+          <span class="badge accent">Asistente AgeCare</span><h3 id="assistant-title">Consulta lo que está registrado</h3><p>El asistente puede resumir la ficha básica y sus notas. Si falta información, debe indicarlo.</p>
+          <form id="assistant">
+            <label>Adulto mayor<select id="patient-id" required><option value="">Añade una persona para consultar</option></select></label>
+            <div id="patient-details" class="record" hidden></div>
+            <label>Tu pregunta<textarea name="text" required minlength="1" maxlength="500" placeholder="¿Cuándo es el próximo control registrado?"></textarea></label>
+            <button id="ask" type="submit" class="primary" disabled>Consultar al asistente</button>
+          </form>
+          <div id="answer-panel" class="answer-panel" hidden><h4>Respuesta</h4><p id="answer" aria-live="polite"></p><p id="sources" class="field-note"></p></div>
+          <p class="field-note">Comprueba las respuestas con el registro original. El asistente no sustituye al equipo de salud.</p>
+        </section>
+      </div>
+    </section>
+    <footer>Primera integración: cuentas, fichas básicas y asistente. El chat, Salud, calendario y los otros perfiles siguen en la etapa de integración. <a href="/">Volver al MVP visual</a></footer>
+  </main>
+  <script type="module" src="/conectado/app.mjs"></script>
+</body>
+</html>

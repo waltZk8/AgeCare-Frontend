@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ApiClient} from '../conectado/api-client.mjs';
+
+const response = (status, data) => ({ok: status < 400, status, json: async () => data});
+test('el cliente rechaza destinos inseguros y URLs con credenciales', () => {
+  for (const url of ['http://example.com', 'https://user:pass@example.com', 'https://example.com/sub', 'https://example.com/?key=x']) assert.throws(() => new ApiClient(url));
+  assert.doesNotThrow(() => new ApiClient('http://127.0.0.1:8080'));
+});
+test('login no envía Bearer y las solicitudes privadas usan token solo en memoria', async () => {
+  const calls = [];
+  const api = new ApiClient('https://app.example.com', {fetchImpl: async (url, options) => {calls.push({url, options}); return response(200, url.endsWith('/auth/login') ? {access_token:'synthetic-token'} : {items:[]});}});
+  await api.login('familia@example.com', 'Synthetic123!'); await api.patients(2);
+  assert.equal(calls[0].options.headers.Authorization, undefined);
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer synthetic-token');
+  assert.match(calls[1].url, /page=2&page_size=20$/);
+  assert.equal(calls[1].options.cache, 'no-store'); assert.equal(calls[1].options.redirect, 'error');
+  assert.equal(calls[0].options.credentials, 'same-origin'); assert.equal(calls[1].options.credentials, 'same-origin');
+  api.logout(); assert.equal(api.token, null);
+  await assert.rejects(api.me(), /Inicia sesión/);
+});
+test('401 elimina la sesión y conserva el código para volver al acceso', async () => {
+  const api = new ApiClient('https://app.example.com', {fetchImpl: async () => response(401, {error:{message:'Sesión inválida'}})});
+  api.token = 'synthetic';
+  await assert.rejects(api.me(), e => e.status === 401);
+  assert.equal(api.token, null);
+});
+test('la protección del Preview muestra una instrucción de acceso y no una cuenta creada', async () => {
+  const api = new ApiClient('https://app.example.com', {fetchImpl: async () => response(403, {error:{message:'Protected deployment'}})});
+  await assert.rejects(api.register({email:'familia@example.com', password:'Synthetic123!'}), e => e.status === 403 && /acceso de Vercel/.test(e.message));
+  assert.equal(api.token, null);
+});
+test('salir cancela solicitudes y una respuesta tardía no restablece la sesión', async () => {
+  let release;
+  const api = new ApiClient('https://app.example.com', {fetchImpl: () => new Promise(resolve => {release=resolve;})});
+  const login = api.login('familia@example.com', 'Synthetic123!'); api.logout();
+  release(response(200, {access_token:'late-token'}));
+  await assert.rejects(login, e => e.cancelled === true); assert.equal(api.token, null);
+});
+test('respuesta inválida y timeout se presentan sin fallar silenciosamente', async () => {
+  const api = new ApiClient('https://app.example.com', {fetchImpl: async () => response(200, null)});
+  await assert.rejects(api.request('/auth/login', {auth:false}), /respuesta válida/);
+  const slow = new ApiClient('https://app.example.com', {timeout:5, fetchImpl: (_, options) => new Promise((_, reject) => options.signal.addEventListener('abort', () => {const e=new Error(); e.name='AbortError'; reject(e);} ))});
+  await assert.rejects(slow.request('/auth/login', {auth:false}), /tardó demasiado/);
+});
