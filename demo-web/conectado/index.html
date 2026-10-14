@@ -4,19 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>AgeCare · Acceso conectado</title>
+  <title>AgeCare</title>
+  <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/conectado/style.css">
+  <link rel="stylesheet" href="/conectado/shell.css">
 </head>
 <body>
-  <header class="topbar">
+  <a class="skip-link" href="#access-title">Saltar al contenido</a>
+  <header id="access-topbar" class="topbar">
     <a href="/" class="brand" aria-label="Volver al MVP AgeCare"><img src="/assets/agecare-logo-transparente.png" alt="AgeCare"><span class="brand-name" aria-hidden="true">AgeCare</span></a>
-    <div class="preferences" aria-label="Preferencias de lectura">
+    <div id="preferences" class="preferences" aria-label="Preferencias de lectura">
       <button id="font-down" type="button" aria-label="Reducir tamaño del texto">A−</button>
       <button id="font-up" type="button" aria-label="Aumentar tamaño del texto">A+</button>
       <button id="theme" type="button">Modo oscuro</button>
     </div>
   </header>
-  <main>
+  <main id="entry">
     <div class="intro"><span class="badge">Acceso conectado · Familia</span><h1>Cuidar empieza<br>por estar presentes.</h1><p>Tu cuenta, las personas a tu cuidado y un asistente para consultar su información.</p><p class="pilot"><span aria-hidden="true">🧪</span> Usa nombres, correos y registros ficticios durante estas pruebas.</p></div>
     <p id="status" class="status" role="status" aria-live="polite">Puedes iniciar sesión o crear una cuenta de prueba.</p>
     <section id="access" class="card access-card" aria-labelledby="access-title">
@@ -39,11 +42,27 @@
       </form>
       <p class="field-note">La recuperación de contraseña y la verificación del correo se incorporarán en la siguiente etapa.</p>
     </section>
-    <section id="session" hidden aria-labelledby="name">
-      <div class="session-heading"><div><span class="badge">Mi círculo de cuidado</span><h2 id="name">Mi cuenta</h2></div><button id="logout" class="secondary" type="button">Salir</button></div>
-      <div class="dashboard">
-        <section class="card" aria-labelledby="patients-title">
-          <div class="card-heading"><h3 id="patients-title"><span aria-hidden="true">💙</span> Personas a mi cuidado</h3><button id="refresh" type="button" class="secondary compact">Actualizar</button></div>
+    <section id="session" class="app connected-shell" hidden aria-labelledby="name">
+      <aside class="sidebar"><div class="brand side"><img class="app-logo" src="/assets/agecare-logo-transparente.png" alt="AgeCare"></div><nav id="nav" aria-label="Secciones de AgeCare"></nav><p class="field-note">Mi círculo de cuidado</p></aside>
+      <header class="topbar shell-topbar">
+        <button class="mobile-brand" data-page="today" aria-label="AgeCare, ir al inicio"><img class="app-logo" src="/assets/agecare-logo-transparente.png" alt="AgeCare"></button>
+        <span class="role-label">Familia</span><div class="profile"><strong id="name">Mi cuenta</strong><small>Familiar responsable</small></div>
+        <button data-page="notifications" type="button" class="secondary compact" aria-label="Ver notificaciones">🔔</button><button id="logout" class="secondary compact" type="button">Salir</button>
+      </header>
+      <div class="content shell-content">
+        <div id="session-status"></div>
+        <section class="page-head"><span id="page-icon" class="page-symbol" aria-hidden="true">🏡</span><div><span class="badge">Mi círculo de cuidado</span><h1 id="page-title" tabindex="-1">Inicio</h1><p id="page-description">Observa, coordina y acompaña.</p></div></section>
+        <section class="patient-strip context-strip"><div class="avatar" id="person-avatar" aria-hidden="true">AC</div><label class="grow">Persona a mi cuidado<select id="patient-id"><option value="">Añade una persona para comenzar</option></select></label><button class="secondary" data-page="health" type="button">Ver ficha</button></section>
+        <section data-view="today">
+          <div class="grid shell-grid">
+            <article class="card summary"><h2 id="home-person">Tu círculo de cuidado</h2><p id="home-notes" class="record">Añade una ficha para comenzar.</p><button class="secondary" data-page="health">Ver información registrada</button></article>
+            <article class="card next-card"><span class="tag">Asistente AgeCare</span><h2>Consulta tus registros</h2><p>Revisa la información de la persona seleccionada y sus notas.</p><button class="primary" data-page="assistant">Abrir asistente</button></article>
+            <article class="card timeline"><h2>Organiza su día</h2><div class="list"><button class="item item-button" data-page="health"><span class="item-icon" aria-hidden="true">❤️</span><span class="grow"><strong>Salud y fichas</strong><small>Personas y notas guardadas</small></span></button><button class="item item-button" data-page="routine"><span class="item-icon" aria-hidden="true">🗓️</span><span class="grow"><strong>Rutina y calendario</strong><small>Seguimiento de actividades</small></span></button><button class="item item-button" data-page="chat"><span class="item-icon" aria-hidden="true">💬</span><span class="grow"><strong>Familia</strong><small>Contacto con el círculo</small></span></button></div></article>
+            <article class="card contact-card"><h2>Personas a mi cuidado</h2><p id="home-count">Sin registros en esta página.</p><button class="primary" data-page="health">Gestionar fichas</button></article>
+          </div>
+        </section>
+        <section data-view="health" hidden><section class="card" aria-labelledby="patients-title">
+          <div class="card-heading"><h2 id="patients-title">Personas a mi cuidado</h2><button id="refresh" type="button" class="secondary compact">Actualizar</button></div>
           <div id="patients" class="patient-list"></div>
           <div class="pagination"><button id="previous" class="secondary" type="button" disabled>Anterior</button><span id="page-label">Página 1</span><button id="next" class="secondary" type="button" disabled>Siguiente</button></div>
           <details id="add-person"><summary>Añadir adulto mayor de prueba</summary>
@@ -54,22 +73,40 @@
               <button type="submit" class="primary">Guardar persona</button>
             </form>
           </details>
-        </section>
-        <section class="card assistant-card" aria-labelledby="assistant-title">
+        </section><section class="card selected-record"><h2>Ficha seleccionada</h2><div id="patient-details" class="record" hidden></div><p id="no-record">Selecciona o añade una persona para consultar su ficha.</p></section></section>
+        <section data-view="assistant" hidden><section class="card assistant-card" aria-labelledby="assistant-title">
           <span class="badge accent">Asistente AgeCare</span><h3 id="assistant-title">Consulta lo que está registrado</h3><p>El asistente puede resumir la ficha básica y sus notas. Si falta información, debe indicarlo.</p>
           <form id="assistant">
-            <label>Adulto mayor<select id="patient-id" required><option value="">Añade una persona para consultar</option></select></label>
-            <div id="patient-details" class="record" hidden></div>
+            <p id="assistant-person" class="record">Selecciona una persona para consultar.</p>
             <label>Tu pregunta<textarea name="text" required minlength="1" maxlength="500" placeholder="¿Cuándo es el próximo control registrado?"></textarea></label>
             <button id="ask" type="submit" class="primary" disabled>Consultar al asistente</button>
           </form>
           <div id="answer-panel" class="answer-panel" hidden><h4>Respuesta</h4><p id="answer" aria-live="polite"></p><p id="sources" class="field-note"></p></div>
           <p class="field-note">Comprueba las respuestas con el registro original. El asistente no sustituye al equipo de salud.</p>
-        </section>
+        </section></section>
+        <section data-view="more" hidden><div class="more-menu">
+          <button class="item item-button" data-page="assistant"><span class="item-icon" aria-hidden="true">✨</span><span class="grow"><strong>Asistente AgeCare</strong><small>Consulta lo que está registrado</small></span></button>
+          <button class="item item-button" data-page="calendar"><span class="item-icon" aria-hidden="true">📅</span><span class="grow"><strong>Calendario</strong><small>Controles y encuentros</small></span></button>
+          <button class="item item-button" data-page="medications"><span class="item-icon" aria-hidden="true">💊</span><span class="grow"><strong>Medicinas</strong><small>Plan y confirmaciones</small></span></button>
+          <button class="item item-button" data-page="photos"><span class="item-icon" aria-hidden="true">🖼️</span><span class="grow"><strong>Fotos</strong><small>Recuerdos compartidos</small></span></button>
+          <button class="item item-button" data-page="entertainment"><span class="item-icon" aria-hidden="true">🎈</span><span class="grow"><strong>Diversión</strong><small>Juegos y actividades</small></span></button>
+          <button class="item item-button" data-page="accessibility"><span class="item-icon" aria-hidden="true">♿</span><span class="grow"><strong>Accesibilidad</strong><small>Texto y apariencia</small></span></button>
+          <button class="item item-button" data-page="account"><span class="item-icon" aria-hidden="true">👤</span><span class="grow"><strong>Mi cuenta</strong><small>Perfil y círculo de cuidado</small></span></button>
+          <button class="item item-button" data-page="about"><span class="item-icon" aria-hidden="true">💛</span><span class="grow"><strong>Acerca de AgeCare</strong><small>El cuidado, en un mismo lugar</small></span></button>
+        </div></section>
+        <section data-view="accessibility" hidden><article class="card"><h2>Lectura cómoda</h2><p>Ajusta el texto hasta el doble de su tamaño y elige un modo claro u oscuro.</p><div id="session-preferences"></div></article></section>
+        <section data-view="account" hidden><article class="card"><h2>Mi cuenta</h2><p id="account-name"></p><p id="account-email"></p><span class="badge">Familia</span><p>Tu cuenta crea y administra sus fichas. Las invitaciones para Cuidador, Médico y Adulto mayor se incorporarán en una próxima etapa.</p></article></section>
+        <section data-view="entertainment" hidden><p>Actividades tranquilas, sin cronómetro ni evaluación clínica.</p><div id="games"></div></section>
+        <section data-view="about" hidden><article class="card about-card"><img src="/assets/agecare-logo-transparente.png" class="about-logo" alt="AgeCare"><h2>AgeCare</h2><p>Un espacio para organizar el cuidado y mantener el contacto.</p><p>En esta etapa puedes guardar fichas básicas y consultar sus notas con el asistente. La integración del resto de las secciones continúa.</p></article></section>
+        <section data-view="pending" hidden><article class="card"><span class="badge">En preparación</span><h2 id="pending-title"></h2><p id="pending-message"></p><button class="secondary" data-page="health">Consultar fichas y notas</button></article></section>
+        <footer>Usa información ficticia durante estas pruebas. Las secciones indicadas como «En preparación» todavía no realizan operaciones.</footer>
       </div>
+      <nav id="mobile-nav" class="mobile-nav" aria-label="Navegación principal"></nav>
+      <button id="menu-toggle" class="shell-menu" type="button" aria-controls="mobile-nav" aria-expanded="false">☰ Secciones</button>
     </section>
-    <footer>Primera integración: cuentas, fichas básicas y asistente. El chat, Salud, calendario y los otros perfiles siguen en la etapa de integración. <a href="/">Volver al MVP visual</a></footer>
+    <footer id="entry-footer">Pruebas con información ficticia. <a href="/">Ver la presentación visual de AgeCare</a></footer>
   </main>
+  <script src="/mvp-games.js"></script>
   <script type="module" src="/conectado/app.mjs"></script>
 </body>
 </html>

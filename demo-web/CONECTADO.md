@@ -9,8 +9,14 @@ Ruta de prueba: `/conectado`. Root Directory sigue siendo `demo-web`; no requier
 - Consulta de las condiciones/notas registradas y respuesta del asistente NVIDIA configurado en Render.
 - Estados de espera/error, sesión expirada, salida y preferencias de tema/tamaño de texto.
 - Token en memoria solamente: una recarga requiere iniciar sesión de nuevo. No hay revocación de token en servidor aún.
+- Entrada con Iniciar sesión/Crear cuenta y, después, composición de la interfaz original: Inicio, Salud, Rutina, Familia, Cuidadoras y Más. Reutiliza styles.css y el logo original.
+- Salud muestra las fichas básicas y notas reales; Más abre el asistente, la cuenta y accesibilidad. Inicio usa el nombre y notas de la ficha seleccionada, sin precargar medicinas, constantes ni personas ficticias.
+- Tres juegos locales existentes: puntos, rompecabezas de 4/9 piezas y diferencias. No envían datos ni producen resultados clínicos. Los controles admiten teclado/toque y el rompecabezas también arrastre.
+- Navegación inferior en móvil/tableta y lateral en escritorio. Con texto grande, el menú inferior se despliega mediante Secciones para no cubrir el contenido.
 
 No funcionan aquí las credenciales públicas del MVP visual: primero se registra una cuenta mediante el formulario conectado. Los roles médicos/cuidadoras, las invitaciones, salud detallada, documentos, calendario, chat y notificaciones persistentes no están implementados en el backend actual. Recuperación/verificación de correo y consentimientos para uso de datos reales siguen pendientes. Usar exclusivamente información ficticia.
+
+Las secciones que dependen de esos módulos presentan En preparación y explican sus límites. Su presencia en el menú no significa que ya estén operativas. Este PR integra la composición visual con los servicios actuales; no completa las funciones del producto ni genera una APK.
 
 ## Conexión y privacidad
 
@@ -25,8 +31,12 @@ El limitador del backend sigue por IP/proceso. Al usar un proxy, verificar el tr
 1. Abrir la URL del Preview seguida de `/conectado` e iniciar sesión en Vercel si solicita acceso. Las solicitudes usan `credentials: 'same-origin'` para conservar la cookie de protección del Preview dentro del mismo origen; el token de AgeCare continúa en memoria.
 2. Registrar nombre/correo ficticios y contraseña propia de prueba.
 3. Añadir una ficha ficticia con fecha y hora de control en sus notas.
-4. Consultar al asistente; comprobar contra las notas originales.
+4. En Inicio comprobar la ficha seleccionada. Abrir Más → Asistente, consultar y comprobar contra las notas originales.
 5. Salir e iniciar sesión de nuevo para verificar que la ficha persiste.
 6. Comprobar en otra cuenta que no aparece esa ficha.
+7. Más → Accesibilidad: tema oscuro y texto al 200 %. En texto grande usar Secciones para navegar.
+8. Más → Diversión: completar puntos, rompecabezas y diferencias. Visitar las otras secciones y comprobar su estado En preparación.
+
+Verificación local de este incremento: 50 pruebas Node existentes aprobadas y recorrido Playwright con API simulada a 390×844, 1024×768 y 1280×900. Incluye registro/login, alta, selección, IA, 401, salida durante consulta, tokens no persistidos, navegación, cuenta, preferencias y los tres juegos. La integración real del Preview requiere comprobación manual del usuario; el agente tiene bloqueado el acceso a Vercel por una preferencia guardada.
 
 Los tests de navegador locales usan respuestas simuladas; deben complementarse con la verificación del Preview y la prueba HTTP real que ya pasó en el backend. Las tres consultas de IA previas no constituyen validación clínica ni demuestran resistencia general a inyección de instrucciones.
