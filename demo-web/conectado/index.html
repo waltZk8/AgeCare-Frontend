@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/conectado/style.css">
   <link rel="stylesheet" href="/conectado/shell.css">
+  <link rel="stylesheet" href="/conectado/games.css">
 </head>
 <body>
   <a class="skip-link" href="#access-title">Saltar al contenido</a>
@@ -20,7 +21,7 @@
     </div>
   </header>
   <main id="entry">
-    <div class="intro"><span class="badge">Acceso conectado · Familia</span><h1>Cuidar empieza<br>por estar presentes.</h1><p>Tu cuenta, las personas a tu cuidado y un asistente para consultar su información.</p><p class="pilot"><span aria-hidden="true">🧪</span> Usa nombres, correos y registros ficticios durante estas pruebas.</p></div>
+    <div class="intro"><span class="badge">AgeCare</span><h1>Cuidar empieza<br>por estar presentes.</h1><p>Tu cuenta, tu círculo de cuidado y un asistente para consultar su información.</p><p class="pilot"><span aria-hidden="true">🧪</span> Usa información ficticia durante estas pruebas.</p></div>
     <p id="status" class="status" role="status" aria-live="polite">Puedes iniciar sesión o crear una cuenta de prueba.</p>
     <section id="access" class="card access-card" aria-labelledby="access-title">
       <h2 id="access-title">Bienvenido a AgeCare</h2>
@@ -34,23 +35,27 @@
         <button type="submit" class="primary">Entrar a mi cuenta</button>
       </form>
       <form id="register" role="tabpanel" aria-labelledby="show-register" hidden>
-        <label>Nombre de prueba<input name="full_name" autocomplete="name" required minlength="2" maxlength="120"></label>
-        <label>Correo de prueba<input name="email" type="email" autocomplete="username" required maxlength="254" placeholder="familia@example.com"></label>
+        <label>Nombre<input name="full_name" autocomplete="name" required minlength="2" maxlength="120"></label>
+        <label>Tu perfil<select id="registration-role" name="profile_role" required><option value="family">Familia</option><option value="caregiver">Cuidador</option><option value="doctor">Médico</option><option value="elder">Adulto mayor</option></select></label>
+        <p id="registration-role-help" class="field-note">Como Familia podrás crear un círculo de cuidado y añadir a la persona que acompañas.</p>
+        <label>Correo<input name="email" type="email" autocomplete="username" required maxlength="254" placeholder="familia@example.com"></label>
         <label>Contraseña<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
         <p class="field-note">Al menos 8 caracteres, una letra y un número.</p>
         <button type="submit" class="primary">Crear mi cuenta</button>
       </form>
-      <p class="field-note">La recuperación de contraseña y la verificación del correo se incorporarán en la siguiente etapa.</p>
+      <p class="field-note">La confirmación se envía por correo cuando el servicio de envío está habilitado. La recuperación de contraseña sigue en preparación.</p>
     </section>
+    <section id="email-confirmation" class="card" hidden><h2>Confirma tu correo</h2><p>Activa tu correo para incorporarte a un círculo de cuidado.</p><button id="confirm-email" type="button" class="primary">Confirmar mi correo</button><button id="back-to-login" type="button" class="secondary">Volver al acceso</button></section>
     <section id="session" class="app connected-shell" hidden aria-labelledby="name">
       <aside class="sidebar"><div class="brand side"><img class="app-logo" src="/assets/agecare-logo-transparente.png" alt="AgeCare"></div><nav id="nav" aria-label="Secciones de AgeCare"></nav><p class="field-note">Mi círculo de cuidado</p></aside>
       <header class="topbar shell-topbar">
         <button class="mobile-brand" data-page="today" aria-label="AgeCare, ir al inicio"><img class="app-logo" src="/assets/agecare-logo-transparente.png" alt="AgeCare"></button>
-        <span class="role-label">Familia</span><div class="profile"><strong id="name">Mi cuenta</strong><small>Familiar responsable</small></div>
+        <span id="role-label" class="role-label">Familia</span><div class="profile"><strong id="name">Mi cuenta</strong><small id="profile-description">Familia · Familiar responsable</small></div>
         <button data-page="notifications" type="button" class="secondary compact" aria-label="Ver notificaciones">🔔</button><button id="logout" class="secondary compact" type="button">Salir</button>
       </header>
       <div class="content shell-content">
         <div id="session-status"></div>
+        <p id="email-banner" class="status" hidden></p>
         <section class="page-head"><span id="page-icon" class="page-symbol" aria-hidden="true">🏡</span><div><span class="badge">Mi círculo de cuidado</span><h1 id="page-title" tabindex="-1">Inicio</h1><p id="page-description">Observa, coordina y acompaña.</p></div></section>
         <section class="patient-strip context-strip"><div class="avatar" id="person-avatar" aria-hidden="true">AC</div><label class="grow">Persona a mi cuidado<select id="patient-id"><option value="">Añade una persona para comenzar</option></select></label><button class="secondary" data-page="health" type="button">Ver ficha</button></section>
         <section data-view="today">
@@ -65,11 +70,11 @@
           <div class="card-heading"><h2 id="patients-title">Personas a mi cuidado</h2><button id="refresh" type="button" class="secondary compact">Actualizar</button></div>
           <div id="patients" class="patient-list"></div>
           <div class="pagination"><button id="previous" class="secondary" type="button" disabled>Anterior</button><span id="page-label">Página 1</span><button id="next" class="secondary" type="button" disabled>Siguiente</button></div>
-          <details id="add-person"><summary>Añadir adulto mayor de prueba</summary>
+          <details id="add-person"><summary>Añadir adulto mayor</summary>
             <form id="patient">
-              <label>Nombre de prueba<input name="full_name" required minlength="2" maxlength="120"></label>
+              <label>Nombre<input name="full_name" required minlength="2" maxlength="120"></label>
               <label>Fecha de nacimiento<input name="birth_date" type="date" required></label>
-              <label>Notas de prueba<textarea name="notes" maxlength="1200" placeholder="Por ejemplo: próximo control el 20 de octubre a las 10:30."></textarea></label>
+              <label>Notas<textarea name="notes" maxlength="1200" placeholder="Por ejemplo: próximo control el 20 de octubre a las 10:30."></textarea></label>
               <button type="submit" class="primary">Guardar persona</button>
             </form>
           </details>
@@ -92,10 +97,13 @@
           <button class="item item-button" data-page="entertainment"><span class="item-icon" aria-hidden="true">🎈</span><span class="grow"><strong>Diversión</strong><small>Juegos y actividades</small></span></button>
           <button class="item item-button" data-page="accessibility"><span class="item-icon" aria-hidden="true">♿</span><span class="grow"><strong>Accesibilidad</strong><small>Texto y apariencia</small></span></button>
           <button class="item item-button" data-page="account"><span class="item-icon" aria-hidden="true">👤</span><span class="grow"><strong>Mi cuenta</strong><small>Perfil y círculo de cuidado</small></span></button>
+          <button class="item item-button" data-page="circle"><span class="item-icon" aria-hidden="true">👥</span><span class="grow"><strong>Mi círculo</strong><small>Integrantes e invitaciones</small></span></button>
           <button class="item item-button" data-page="about"><span class="item-icon" aria-hidden="true">💛</span><span class="grow"><strong>Acerca de AgeCare</strong><small>El cuidado, en un mismo lugar</small></span></button>
         </div></section>
         <section data-view="accessibility" hidden><article class="card"><h2>Lectura cómoda</h2><p>Ajusta el texto hasta el doble de su tamaño y elige un modo claro u oscuro.</p><div id="session-preferences"></div></article></section>
-        <section data-view="account" hidden><article class="card"><h2>Mi cuenta</h2><p id="account-name"></p><p id="account-email"></p><span class="badge">Familia</span><p>Tu cuenta crea y administra sus fichas. Las invitaciones para Cuidador, Médico y Adulto mayor se incorporarán en una próxima etapa.</p></article></section>
+        <section data-view="account" hidden><article class="card"><h2>Mi cuenta</h2><p id="account-name"></p><p id="account-email"></p><span id="account-role" class="badge">Familia</span><p id="account-verification"></p><button id="resend-email" type="button" class="secondary">Enviar correo de confirmación</button><p class="field-note">Confirmar el correo acredita acceso a esa dirección. El perfil Médico declarado no acredita una habilitación profesional.</p></article><article class="card"><h2>Unirme a un círculo</h2><p>Confirma tu correo y pega el código que te entregó el familiar responsable.</p><form id="accept-invitation"><label>Código de invitación<input name="token" autocomplete="off" required minlength="32" maxlength="128"></label><button type="submit" class="primary">Aceptar invitación</button></form></article></section>
+        <section data-view="circle" hidden><article class="card"><h2>Integrantes del círculo</h2><p>El rol se asigna para la persona seleccionada.</p><div id="members-list" class="list"></div></article><article id="invite-card" class="card" hidden><h2>Invitar a alguien</h2><form id="invite-member"><label>Correo de la persona<input name="email" type="email" required maxlength="254"></label><label>Rol en este círculo<select name="role" required><option value="family">Familia</option><option value="caregiver">Cuidador</option><option value="doctor">Médico</option><option value="elder">Adulto mayor</option></select></label><button class="primary" type="submit">Crear invitación</button></form><div id="invitation-result" hidden><label>Código para compartir<textarea id="invitation-code" readonly></textarea></label><p>Compártelo únicamente con esa persona. Vence en siete días y requiere su correo confirmado.</p></div></article></section>
+        <section data-view="chat" hidden><article class="card"><div class="card-heading"><h2>Chat del círculo</h2><button id="chat-refresh" type="button" class="secondary compact">Actualizar</button></div><p id="chat-context"></p><div id="chat-list" class="circle-chat" role="log" aria-label="Mensajes del círculo" aria-live="polite"></div><div class="pagination"><button id="chat-older" type="button" class="secondary">Anteriores</button><button id="chat-latest" type="button" class="secondary">Más recientes</button></div><form id="chat-form"><label>Tu mensaje<textarea name="text" required maxlength="2000" placeholder="Escribe al círculo de cuidado"></textarea></label><button type="submit" class="primary">Enviar mensaje</button></form><p class="field-note">Solo los integrantes pueden acceder. Los mensajes nuevos se consultan automáticamente mientras tienes esta sección abierta.</p></article></section>
         <section data-view="entertainment" hidden><p>Actividades tranquilas, sin cronómetro ni evaluación clínica.</p><div id="games"></div></section>
         <section data-view="about" hidden><article class="card about-card"><img src="/assets/agecare-logo-transparente.png" class="about-logo" alt="AgeCare"><h2>AgeCare</h2><p>Un espacio para organizar el cuidado y mantener el contacto.</p><p>En esta etapa puedes guardar fichas básicas y consultar sus notas con el asistente. La integración del resto de las secciones continúa.</p></article></section>
         <section data-view="pending" hidden><article class="card"><span class="badge">En preparación</span><h2 id="pending-title"></h2><p id="pending-message"></p><button class="secondary" data-page="health">Consultar fichas y notas</button></article></section>

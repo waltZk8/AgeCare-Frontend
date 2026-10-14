@@ -39,9 +39,17 @@ export class ApiClient {
   }
   login(email, password) { return this.authenticate('/auth/login', {email, password}); }
   register(body) { return this.authenticate('/auth/register', body); }
+  registrationOptions() { return this.request('/auth/options', {auth:false}); }
   me() { return this.request('/users/me'); }
   patients(page = 1) { return this.request('/patients', {query: {page, page_size: 20}}); }
   createPatient(body) { return this.request('/patients', {method: 'POST', body}); }
   patient(id) { return this.request(`/patients/${id}`); }
   assistant(id, text) { return this.request(`/patients/${id}/assistant/messages`, {method: 'POST', body: {text}}); }
+  resendConfirmation() { return this.request('/auth/confirmation-email', {method:'POST'}); }
+  confirmEmail(token) { return this.request('/auth/verify-email', {method:'POST',auth:false,body:{token}}); }
+  members(id) { return this.request(`/patients/${id}/members`); }
+  invite(id, body) { return this.request(`/patients/${id}/invitations`, {method:'POST',body}); }
+  acceptInvitation(token) { return this.request('/invitations/accept', {method:'POST',body:{token}}); }
+  messages(id, page = 1) { return this.request(`/patients/${id}/messages`, {query:{page,page_size:30}}); }
+  sendMessage(id, text) { return this.request(`/patients/${id}/messages`, {method:'POST',body:{text}}); }
 }
