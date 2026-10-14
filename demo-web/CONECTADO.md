@@ -52,6 +52,8 @@ Verificación local de este incremento: 50 pruebas Node existentes aprobadas y r
 
 **Dependencia obligatoria:** desplegar primero el nuevo backend. El envío externo no se habilita hasta que el usuario configure Brevo y un remitente verificado en Render. La interfaz distingue enviado, fallo, espera de reenvío y servicio no configurado; no simula la llegada de correo.
 
+Al publicarse este incremento, el dominio raíz redirige temporalmente a `/conectado`, para entrar directamente a Iniciar sesión/Crear cuenta. La presentación original con sus accesos simulados se conserva en `/presentacion`; sus archivos y funciones locales no se modificaron.
+
 Prueba integrada local aprobada con API real y SQLite efímera: cuatro registros/perfiles, confirmaciones de enlace, aceptación de invitaciones, cuatro integrantes intercambiando mensajes, consulta desde las cuatro sesiones, reingreso con fichas/mensajes conservados y juegos de Adulto mayor. Se sustituyó solamente el proveedor de correo; no se envió correo real ni se conectó esta prueba a Neon.
 
 Los tests de navegador locales usan respuestas simuladas; deben complementarse con la verificación del Preview y la prueba HTTP real que ya pasó en el backend. Las tres consultas de IA previas no constituyen validación clínica ni demuestran resistencia general a inyección de instrucciones.

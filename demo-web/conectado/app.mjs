@@ -203,7 +203,7 @@ $('login').addEventListener('submit', e => {e.preventDefault(); perform(async ()
 $('register').addEventListener('submit', e => {e.preventDefault(); perform(async () => {
   const data = Object.fromEntries(new FormData(e.target));
   if (!/[a-zA-Z]/.test(data.password) || !/[0-9]/.test(data.password)) throw new Error('La contraseña debe incluir una letra y un número.');
-  let options;try{options=await api.registrationOptions();}catch{throw new Error('El registro se está actualizando. Inténtalo más tarde; puedes iniciar sesión con una cuenta existente.');}
+  let options;try{options=await api.registrationOptions();}catch(error){if(error.status===404)throw new Error('El registro se está actualizando. Inténtalo más tarde; puedes iniciar sesión con una cuenta existente.');throw error;}
   if(!Array.isArray(options.profiles) || !options.profiles.includes(data.profile_role))throw new Error('Este perfil todavía no está disponible para registrarse.');
   const result=await api.register(data);
   if(data.profile_role!=='family' && result.profile_role!==data.profile_role){api.logout();throw new Error('El servicio todavía no admite ese perfil. Necesita la actualización de perfiles antes de continuar.');}
