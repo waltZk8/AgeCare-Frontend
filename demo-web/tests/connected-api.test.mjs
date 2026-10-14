@@ -15,6 +15,7 @@ test('login no envía Bearer y las solicitudes privadas usan token solo en memor
   assert.equal(calls[1].options.headers.Authorization, 'Bearer synthetic-token');
   assert.match(calls[1].url, /page=2&page_size=20$/);
   assert.equal(calls[1].options.cache, 'no-store'); assert.equal(calls[1].options.redirect, 'error');
+  assert.equal(calls[0].options.credentials, 'same-origin'); assert.equal(calls[1].options.credentials, 'same-origin');
   api.logout(); assert.equal(api.token, null);
   await assert.rejects(api.me(), /Inicia sesión/);
 });
@@ -22,6 +23,11 @@ test('401 elimina la sesión y conserva el código para volver al acceso', async
   const api = new ApiClient('https://app.example.com', {fetchImpl: async () => response(401, {error:{message:'Sesión inválida'}})});
   api.token = 'synthetic';
   await assert.rejects(api.me(), e => e.status === 401);
+  assert.equal(api.token, null);
+});
+test('la protección del Preview muestra una instrucción de acceso y no una cuenta creada', async () => {
+  const api = new ApiClient('https://app.example.com', {fetchImpl: async () => response(403, {error:{message:'Protected deployment'}})});
+  await assert.rejects(api.register({email:'familia@example.com', password:'Synthetic123!'}), e => e.status === 403 && /acceso de Vercel/.test(e.message));
   assert.equal(api.token, null);
 });
 test('salir cancela solicitudes y una respuesta tardía no restablece la sesión', async () => {

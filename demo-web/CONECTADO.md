@@ -22,7 +22,7 @@ El limitador del backend sigue por IP/proceso. Al usar un proxy, verificar el tr
 
 ## Revisión en Preview
 
-1. Abrir la URL del Preview seguida de `/conectado`.
+1. Abrir la URL del Preview seguida de `/conectado` e iniciar sesión en Vercel si solicita acceso. Las solicitudes usan `credentials: 'same-origin'` para conservar la cookie de protección del Preview dentro del mismo origen; el token de AgeCare continúa en memoria.
 2. Registrar nombre/correo ficticios y contraseña propia de prueba.
 3. Añadir una ficha ficticia con fecha y hora de control en sus notas.
 4. Consultar al asistente; comprobar contra las notas originales.

@@ -18,10 +18,10 @@ export class ApiClient {
     this.controllers.add(controller);
     const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
-      const r = await this.fetch(url.href, {method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store'});
+      const r = await this.fetch(url.href, {method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store'});
       const data = await r.json().catch(() => null);
       if (epoch !== this.epoch) { const e = new Error('Sesión cerrada.'); e.cancelled = true; throw e; }
-      if (!r.ok) { if (r.status === 401 && auth) this.logout(); const e = new Error(data?.error?.message || 'No se pudo completar la operación.'); e.status = r.status; throw e; }
+      if (!r.ok) { if (r.status === 401 && auth) this.logout(); const message = data?.error?.message; const e = new Error(message === 'Protected deployment' ? 'El Preview requiere acceso de Vercel. Vuelve a abrir esta misma URL e inicia sesión en Vercel antes de reintentar.' : message || 'No se pudo completar la operación.'); e.status = r.status; throw e; }
       if (!data || typeof data !== 'object') throw new Error('El servidor no devolvió una respuesta válida.');
       return data;
     } catch (e) {
