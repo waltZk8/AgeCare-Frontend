@@ -1,5 +1,9 @@
 # AgeCare — Frontend Flutter (auth + patients)
 
+## Primera integración conectada
+
+La ruta web `/conectado` agrega registro/login, fichas básicas persistentes y asistente NVIDIA mediante el backend desplegado en Render. Sigue siendo una integración inicial para Familia; ver [demo-web/CONECTADO.md](demo-web/CONECTADO.md) para alcance, revisión y límites. El MVP visual de la raíz web conserva los flujos locales anteriores. Flutter sigue independiente de ambas rutas web.
+
 ## MVP web para Vercel
 
 La interfaz web del MVP está en [`demo-web/`](demo-web/). Es un sitio estático
