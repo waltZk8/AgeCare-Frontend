@@ -1,0 +1,104 @@
+export const roleLabels = {family:'Familia',caregiver:'Cuidador',doctor:'Médico',elder:'Adulto mayor'};
+const $ = id => document.getElementById(id);
+export function createCircleUI({api,context,say,perform,onJoined,onVerified,onError}) {
+  let view = '', timer = null, chatPage = 1, loading = false, previousPatient = null, confirmationToken = null, lastChatSnapshot='';
+  const signature = () => `${context().account?.user_id || ''}/${context().record?.patient_id || ''}/${chatPage}`;
+  function stop() {clearInterval(timer);timer=null;}
+  function updateVerification() {
+    const account=context().account;
+    $('email-banner').hidden=!account || account.email_verified;
+    $('email-banner').textContent='Tu correo está pendiente de confirmación. Abre Más → Mi cuenta para solicitar el mensaje.';
+    $('account-verification').textContent=account?.email_verified ? 'Correo confirmado.' : 'Correo pendiente de confirmación.';
+    $('resend-email').hidden=Boolean(account?.email_verified);
+  }
+  async function loadChat() {
+    const record=context().record;
+    $('chat-context').textContent=record ? `Círculo de ${record.full_name}` : 'Selecciona una persona o acepta una invitación desde Mi cuenta.';
+    $('chat-form').hidden=!record; $('chat-older').disabled=!record; $('chat-latest').disabled=!record || chatPage === 1;
+    if (!record || loading || document.hidden) return;
+    loading=true; const key=signature();
+    try {
+      const data=await api.messages(record.patient_id,chatPage);
+      if(key!==signature() || view!=='chat') return;
+      if(!Array.isArray(data.items)) throw new Error('Los mensajes no pudieron leerse.');
+      const snapshot=key+JSON.stringify(data.items);if(snapshot===lastChatSnapshot)return;lastChatSnapshot=snapshot;
+      const list=$('chat-list'), nearEnd=list.scrollHeight-list.scrollTop-list.clientHeight<80;
+      list.replaceChildren();
+      for(const item of data.items){
+        const message=document.createElement('article');message.className='circle-message';message.classList.toggle('mine',item.is_mine===true);
+        const author=document.createElement('strong');author.textContent=`${item.author} · ${roleLabels[item.author_role] || 'Integrante'}`;
+        const text=document.createElement('p');text.textContent=item.text;
+        const time=document.createElement('small');const date=new Date(item.created_at);time.textContent=Number.isNaN(date.getTime()) ? '' : date.toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'short',timeStyle:'short'});
+        message.append(author,text,time);list.append(message);
+      }
+      if(!data.items.length) list.textContent='Todavía no hay mensajes. Puedes iniciar la conversación.';
+      if(nearEnd) list.scrollTop=list.scrollHeight;
+      $('chat-older').disabled=data.items.length<30;
+    }catch(error){if(key===signature() && view==='chat' && !error.cancelled) onError(error);}
+    finally{loading=false;}
+  }
+  async function loadMembers(){
+    const record=context().record,key=signature(); $('members-list').replaceChildren();$('invite-card').hidden=!record?.is_owner;
+    if(!record){$('members-list').textContent='Selecciona una persona para consultar su círculo.';return;}
+    try{
+      const data=await api.members(record.patient_id);if(key!==signature() || view!=='circle')return;
+      if(!Array.isArray(data.items))throw new Error('Los integrantes no pudieron leerse.');
+      for(const item of data.items){const row=document.createElement('p');row.textContent=`${item.full_name} · ${roleLabels[item.role] || 'Integrante'}${item.is_owner?' · Responsable':''}`;$('members-list').append(row);}
+    }catch(error){if(key===signature() && view==='circle' && !error.cancelled)onError(error);}
+  }
+  function open(id){
+    view=id;stop();updateVerification();
+    if(id==='chat'){loadChat();timer=setInterval(()=>{if(chatPage===1)loadChat();},5000);}
+    if(id==='circle')loadMembers();
+  }
+  function contextChanged(){
+    const id=context().record?.patient_id || null;
+    if(id!==previousPatient){previousPatient=id;chatPage=1;lastChatSnapshot='';$('chat-list').replaceChildren();$('chat-form').reset();$('invitation-code').value='';$('invitation-result').hidden=true;}
+    if(view==='chat')loadChat();if(view==='circle')loadMembers();
+  }
+  function reset(){
+    stop();view='';previousPatient=null;chatPage=1;lastChatSnapshot='';
+    for(const id of ['chat-list','members-list'])$(id).replaceChildren();
+    for(const id of ['chat-form','invite-member','accept-invitation'])$(id).reset();
+    $('invitation-code').value='';$('invitation-result').hidden=true;$('email-banner').hidden=true;
+  }
+  $('chat-refresh').addEventListener('click',()=>{chatPage=1;loadChat();});
+  $('chat-older').addEventListener('click',()=>{chatPage++;loadChat();});
+  $('chat-latest').addEventListener('click',()=>{chatPage=Math.max(1,chatPage-1);loadChat();});
+  $('chat-form').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
+    const record=context().record;if(!record)throw new Error('Selecciona una persona.');
+    const text=new FormData(event.target).get('text').trim();if(!text)throw new Error('Escribe un mensaje.');
+    await api.sendMessage(record.patient_id,text);
+    if(record.patient_id!==context().record?.patient_id)return;
+    event.target.reset();chatPage=1;await loadChat();say('Mensaje guardado en el círculo.');
+  },'Enviando mensaje…');});
+  $('invite-member').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
+    const record=context().record;if(!record?.is_owner)throw new Error('Solo el familiar responsable puede invitar.');
+    const data=await api.invite(record.patient_id,Object.fromEntries(new FormData(event.target)));
+    if(record.patient_id!==context().record?.patient_id)return;
+    $('invitation-code').value=data.token;$('invitation-result').hidden=false;say('Invitación creada para el correo indicado. Comparte el código con esa persona.');
+  },'Creando invitación…');});
+  $('accept-invitation').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
+    await api.acceptInvitation(new FormData(event.target).get('token').trim());event.target.reset();await onJoined();say('Te incorporaste al círculo. El rol asignado aparece al seleccionar su ficha.');
+  },'Aceptando invitación…');});
+  $('resend-email').addEventListener('click',()=>perform(async()=>{
+    const result=await api.resendConfirmation();
+    say(({sent:'Correo enviado. Revisa tu bandeja y la carpeta de spam.',verified:'Tu correo ya está confirmado.',cooldown:'Espera un minuto antes de pedir otro correo.',failed:'El envío falló. Tu cuenta se conserva; solicita otro correo más tarde.',not_configured:'El envío de correos todavía no está habilitado.'})[result.confirmation_status] || 'No pudimos determinar el estado del correo.');
+    if(result.confirmation_status==='verified')await onVerified();
+  },'Solicitando correo…'));
+  $('confirm-email').addEventListener('click',()=>perform(async()=>{
+    if(!confirmationToken)throw new Error('Abre el enlace de confirmación recibido por correo.');
+    await api.confirmEmail(confirmationToken);confirmationToken=null;$('email-confirmation').hidden=true;$('access').hidden=Boolean(api.token);
+    if(api.token){await onVerified();say('Correo confirmado. Tu cuenta está lista.');}else say('Correo confirmado. Puedes iniciar sesión e incorporarte a tu círculo.');
+  },'Confirmando correo…'));
+  $('back-to-login').addEventListener('click',()=>{confirmationToken=null;$('email-confirmation').hidden=true;$('access').hidden=Boolean(api.token);});
+  function readConfirmationLink(){
+    const token=new URLSearchParams(location.hash.slice(1)).get('confirmar');
+    if(!token)return;
+    history.replaceState(null,'',location.pathname+location.search);
+    if(token.length<32 || token.length>128){say('El enlace de confirmación no es válido.',true);return;}
+    confirmationToken=token;$('access').hidden=true;$('email-confirmation').hidden=false;
+  }
+  window.addEventListener('hashchange',readConfirmationLink);
+  return {open,reset,contextChanged,updateVerification,readConfirmationLink};
+}

@@ -9,8 +9,16 @@ Ruta de prueba: `/conectado`. Root Directory sigue siendo `demo-web`; no requier
 - Consulta de las condiciones/notas registradas y respuesta del asistente NVIDIA configurado en Render.
 - Estados de espera/error, sesión expirada, salida y preferencias de tema/tamaño de texto.
 - Token en memoria solamente: una recarga requiere iniciar sesión de nuevo. No hay revocación de token en servidor aún.
+- Entrada con Iniciar sesión/Crear cuenta y, después, composición de la interfaz original: Inicio, Salud, Rutina, Familia, Cuidadoras y Más. Reutiliza styles.css y el logo original.
+- Salud muestra las fichas básicas y notas reales; Más abre el asistente, la cuenta y accesibilidad. Inicio usa el nombre y notas de la ficha seleccionada, sin precargar medicinas, constantes ni personas ficticias.
+- Tres juegos locales existentes: puntos, rompecabezas de 4/9 piezas y diferencias. No envían datos ni producen resultados clínicos. Los controles admiten teclado/toque y el rompecabezas también arrastre.
+- Navegación inferior en móvil/tableta y lateral en escritorio. Con texto grande, el menú inferior se despliega mediante Secciones para no cubrir el contenido.
 
-No funcionan aquí las credenciales públicas del MVP visual: primero se registra una cuenta mediante el formulario conectado. Los roles médicos/cuidadoras, las invitaciones, salud detallada, documentos, calendario, chat y notificaciones persistentes no están implementados en el backend actual. Recuperación/verificación de correo y consentimientos para uso de datos reales siguen pendientes. Usar exclusivamente información ficticia.
+No funcionan aquí las credenciales públicas del MVP visual: primero se registra una cuenta mediante el formulario conectado. El incremento de perfiles/círculo requiere el PR correspondiente del backend. Incluye cuatro perfiles declarados, confirmación de correo, invitaciones ligadas al destinatario y chat textual guardado en la base. Elegir un perfil no concede acceso a una ficha: el familiar responsable asigna la membresía. La habilitación profesional del perfil Médico no está validada.
+
+Salud detallada, documentos, rutina/calendario compartidos, marketplace, fotos/voz compartidas y notificaciones push siguen pendientes. Recuperación de contraseña y consentimientos para uso de datos reales también. Usar exclusivamente información ficticia durante estas pruebas.
+
+Las secciones que dependen de esos módulos presentan En preparación y explican sus límites. Su presencia en el menú no significa que ya estén operativas. Este PR integra la composición visual con los servicios actuales; no completa las funciones del producto ni genera una APK.
 
 ## Conexión y privacidad
 
@@ -25,8 +33,31 @@ El limitador del backend sigue por IP/proceso. Al usar un proxy, verificar el tr
 1. Abrir la URL del Preview seguida de `/conectado` e iniciar sesión en Vercel si solicita acceso. Las solicitudes usan `credentials: 'same-origin'` para conservar la cookie de protección del Preview dentro del mismo origen; el token de AgeCare continúa en memoria.
 2. Registrar nombre/correo ficticios y contraseña propia de prueba.
 3. Añadir una ficha ficticia con fecha y hora de control en sus notas.
-4. Consultar al asistente; comprobar contra las notas originales.
+4. En Inicio comprobar la ficha seleccionada. Abrir Más → Asistente, consultar y comprobar contra las notas originales.
 5. Salir e iniciar sesión de nuevo para verificar que la ficha persiste.
 6. Comprobar en otra cuenta que no aparece esa ficha.
+7. Más → Accesibilidad: tema oscuro y texto al 200 %. En texto grande usar Secciones para navegar.
+8. Más → Diversión: completar puntos, rompecabezas y diferencias. Visitar las otras secciones y comprobar su estado En preparación.
+
+Verificación local de este incremento: 50 pruebas Node existentes aprobadas y recorrido Playwright con API simulada a 390×844, 1024×768 y 1280×900. Incluye registro/login, alta, selección, IA, 401, salida durante consulta, tokens no persistidos, navegación, cuenta, preferencias y los tres juegos. La integración real del Preview requiere comprobación manual del usuario; el agente tiene bloqueado el acceso a Vercel por una preferencia guardada.
+
+## Perfiles, correo y conversación: actualización del PR #2
+
+- El registro indica qué perfil se elige y cómo se accede a un círculo. El perfil actual se muestra también en móvil y en Mi cuenta; cada ficha usa su membresía real.
+- Mi cuenta permite pedir otro correo y aceptar el código de invitación después de confirmarlo. Mi círculo muestra integrantes y permite al responsable generar invitaciones de un solo uso, ligadas a correo/rol y válidas siete días.
+- El enlace de correo utiliza un fragmento que se retira del historial. Funciona también si la aplicación estaba abierta; confirmar no inicia sesión por sí solo.
+- Familia/Equipo abre un chat compartido textual con actualización cada cinco segundos mientras la sección está abierta. Autor/rol se obtienen del backend; el navegador no puede suplantarlos. Al salir se borran los mensajes y códigos mostrados y se vuelve a Iniciar sesión.
+- Se corrige la omisión de los estilos de juegos. games.css deriva de las reglas originales y presenta un tablero a la vez, posiciones correctas y el paisaje en las piezas. Se revisaron capturas de puntos, puzzle y diferencias; no solo clics sobre botones.
+- Se retiró “de prueba” de las etiquetas de nombre/ficha, pero el aviso de usar información ficticia sigue vigente para este piloto.
+
+**Dependencia obligatoria:** desplegar primero el nuevo backend. El envío externo no se habilita hasta que el usuario configure Brevo y un remitente verificado en Render. La interfaz distingue enviado, fallo, espera de reenvío y servicio no configurado; no simula la llegada de correo.
+
+Al publicarse este incremento, el dominio raíz redirige temporalmente a `/conectado`, para entrar directamente a Iniciar sesión/Crear cuenta. La presentación original con sus accesos simulados se conserva en `/presentacion`; sus archivos y funciones locales no se modificaron.
+
+Prueba integrada local aprobada con API real y SQLite efímera: cuatro registros/perfiles, confirmaciones de enlace, aceptación de invitaciones, cuatro integrantes intercambiando mensajes, consulta desde las cuatro sesiones, reingreso con fichas/mensajes conservados y juegos de Adulto mayor. Se sustituyó solamente el proveedor de correo; no se envió correo real ni se conectó esta prueba a Neon.
 
 Los tests de navegador locales usan respuestas simuladas; deben complementarse con la verificación del Preview y la prueba HTTP real que ya pasó en el backend. Las tres consultas de IA previas no constituyen validación clínica ni demuestran resistencia general a inyección de instrucciones.
+
+## Diagnóstico de espera en el acceso
+
+El cliente distingue timeout de inicio de sesión, registro, consulta y guardado. Un registro con respuesta incierta pide intentar iniciar sesión antes de volver a crearlo; no se reintentan escrituras automáticamente. Las respuestas HTML 502/503/504 de una pasarela muestran el estado HTTP sin atribuir el fallo a la contraseña. Se aprobaron las ocho pruebas enfocadas de `connected-api.test.mjs` y `git diff --check`. Este ajuste de mensajes no demuestra que el problema de conectividad del despliegue esté resuelto.

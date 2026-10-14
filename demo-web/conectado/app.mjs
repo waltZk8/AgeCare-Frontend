@@ -1,21 +1,130 @@
 import {ApiClient} from './api-client.mjs';
+import {createCircleUI,roleLabels} from './circle.mjs';
 const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
+let account=null,records=new Map(),currentView='today';
+let navigation = [['today','🏡','Inicio'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Familia'],['marketplace','🤝','Cuidadoras'],['more','⋯','Más']];
+const roleNavigation={
+  family:navigation,
+  caregiver:[['today','🌤️','Turno'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Familia'],['circle','👥','Equipo'],['more','⋯','Más']],
+  doctor:[['today','🩺','Resumen'],['health','❤️','Salud'],['medications','💊','Medicinas'],['calendar','📅','Agenda'],['chat','💬','Equipo'],['more','⋯','Más']],
+  elder:[['today','🏡','Inicio'],['chat','💬','Familia'],['routine','🗓️','Mi día'],['entertainment','🎈','Diversión'],['more','⋯','Más']]
+};
+function applyRole(){
+  const record=records.get($('patient-id').value),role=record?.role || account?.profile_role || 'family';
+  const label=roleLabels[role] || 'Integrante';
+  $('role-label').textContent=label;$('profile-description').textContent=`${label}${record?.is_owner?' · Familiar responsable':record?' · Integrante del círculo':' · Perfil de cuenta'}`;
+  $('account-role').textContent='Perfil de cuenta: '+(roleLabels[account?.profile_role] || 'Familia');
+  $('add-person').hidden=account?.profile_role !== 'family';
+  navigation=roleNavigation[role] || roleNavigation.family;
+  renderNavigation();
+}
+function renderNavigation(){
+  $('session').style.setProperty('--nav-count',navigation.length);
+  for (const target of ['nav','mobile-nav']) {
+    $(target).replaceChildren();
+    for (const [id,icon,label] of navigation) {
+      const button=document.createElement('button');button.type='button';button.dataset.page=id;button.disabled=busy;
+      const active=navigation.some(([key])=>key===currentView)?currentView:currentView==='calendar'?'routine':'more';
+      if(id===active){button.classList.add('active');button.setAttribute('aria-current','page');}
+      const symbol=document.createElement('span');symbol.textContent=icon;symbol.setAttribute('aria-hidden','true');
+      const text=document.createElement('span');text.className='nav-label';text.textContent=label;button.append(symbol,text);$(target).append(button);
+    }
+  }
+}
+const views = {
+  today:['🏡','Inicio','Observa, coordina y acompaña.'],
+  health:['❤️','Salud','Fichas básicas y notas de las personas a tu cuidado.'],
+  assistant:['✨','Asistente AgeCare','Consulta la información registrada.'],
+  more:['⋯','Más','Herramientas para acompañar el cuidado.'],
+  accessibility:['♿','Accesibilidad','Ajusta la lectura a tu comodidad.'],
+  account:['👤','Mi cuenta','Tu perfil y acceso al círculo de cuidado.'],
+  about:['💛','Acerca de AgeCare','El cuidado, en un mismo lugar.'],
+  routine:['🗓️','Rutina','Actividades y organización del día.'],
+  calendar:['📅','Calendario','Controles y encuentros.'],
+  chat:['💬','Familia','Contacto con el círculo de cuidado.'],
+  marketplace:['🤝','Cuidadoras','Acompañamiento y coordinación.'],
+  medications:['💊','Medicinas','Plan de medicamentos y confirmaciones.'],
+  photos:['🖼️','Fotos','Recuerdos compartidos.'],
+  entertainment:['🎈','Diversión','Juegos y actividades.'],
+  notifications:['🔔','Notificaciones','Avisos del círculo de cuidado.'],
+  circle:['👥','Mi círculo','Integrantes e invitaciones.']
+};
+const pending = {
+  routine:'La rutina compartida se habilitará en una próxima etapa. Por ahora puedes guardar información en las notas de la ficha.',
+  calendar:'El calendario compartido se habilitará en una próxima etapa. Las fechas escritas en las notas pueden consultarse con el asistente; todavía no generan citas ni recordatorios.',
+  marketplace:'Las consultas a cuidadoras se habilitarán en una próxima etapa. Todavía no puedes contactar ni contratar desde esta pantalla.',
+  medications:'El plan de medicamentos se habilitará en una próxima etapa. Esta pantalla todavía no registra dosis ni administraciones.',
+  photos:'Las fotos compartidas se habilitarán en una próxima etapa.',
+  notifications:'Los avisos y recordatorios se habilitarán en una próxima etapa. Todavía no se envían notificaciones desde esta cuenta.'
+};
+const games = AgeCareGames.create();
+function renderGames(focus) {
+  $('games').innerHTML = games.html().replaceAll('src="assets/','src="/assets/');
+  $('games').querySelectorAll('.puzzle-piece').forEach(piece=>piece.draggable=true);
+  if (focus) {
+    const buttons=Array.from($('games').querySelectorAll('button'));
+    let button=buttons.find(item=>item.dataset.action===focus.action && item.dataset.id===focus.id && item.dataset.index===focus.index && !item.disabled);
+    if (!button && focus.action==='game-dot') button=buttons.find(item=>item.dataset.action==='game-dot' && item.dataset.index===String(games.snapshot().next));
+    if (!button) button=buttons.find(item=>item.dataset.action==='game-puzzle-reset');
+    button?.focus({preventScroll:true});
+  }
+}
+$('games').addEventListener('click',event=>{
+  const button = event.target.closest('button[data-action]');
+  if (!button || !button.dataset.action.startsWith('game-')) return;
+  const focus={action:button.dataset.action,id:button.dataset.id,index:button.dataset.index};
+  games.act(button.dataset.action,{id:button.dataset.id,index:button.dataset.index}); renderGames(focus);
+});
+let draggedPiece = null;
+$('games').addEventListener('dragstart',event=>{const piece=event.target.closest('.puzzle-piece'); if(piece) draggedPiece=Number(piece.dataset.index);});
+$('games').addEventListener('dragover',event=>{if(event.target.closest('.puzzle-piece')) event.preventDefault();});
+$('games').addEventListener('drop',event=>{const piece=event.target.closest('.puzzle-piece');if(piece && draggedPiece !== null){event.preventDefault();games.swap(draggedPiece,Number(piece.dataset.index));draggedPiece=null;renderGames();}});
+renderNavigation();
+function showView(id, focus = true) {
+  if (!views[id]) return;
+  currentView=id;circle.open(id);
+  const [icon,title,description] = views[id];
+  const active = pending[id] ? 'pending' : id;
+  if (id === 'entertainment') renderGames();
+  document.querySelectorAll('[data-view]').forEach(view => view.hidden = view.dataset.view !== active);
+  $('page-icon').textContent = icon; $('page-title').textContent = title; $('page-description').textContent = description;
+  if (pending[id]) {$('pending-title').textContent = title; $('pending-message').textContent = pending[id];}
+  const menu = navigation.some(([key])=>key === id) ? id : ['calendar'].includes(id) ? 'routine' : 'more';
+  document.querySelectorAll('#nav button, #mobile-nav button').forEach(button => {
+    const selected = button.dataset.page === menu; button.classList.toggle('active',selected);
+    if (selected) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+  });
+  if (id === 'accessibility') $('session-preferences').append($('preferences'));
+  document.body.dataset.menuOpen = 'false'; $('menu-toggle').setAttribute('aria-expanded','false');
+  if (focus) {$('page-title').focus({preventScroll:true}); $('page-title').scrollIntoView({block:'start'});}
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-page]');if(button && !busy && !$('session').hidden)showView(button.dataset.page);});
+$('menu-toggle').addEventListener('click',()=>{const open=document.body.dataset.menuOpen !== 'true'; document.body.dataset.menuOpen=String(open); $('menu-toggle').setAttribute('aria-expanded',String(open));});
 const say = (message, error = false) => { $('status').textContent = message; $('status').classList.toggle('error', error); };
 function clearAnswer() { $('answer').textContent = ''; $('sources').textContent = ''; $('answer-panel').hidden = true; }
 function signedOut() {
   api.logout(); detailVersion++;
+  account=null;records.clear();circle.reset();
   document.body.dataset.signedIn = 'false';
+  document.body.dataset.menuOpen = 'false'; $('menu-toggle').setAttribute('aria-expanded','false');
+  $('entry').insertBefore($('status'),$('access')); $('access-topbar').append($('preferences'));
+  document.querySelector('.skip-link').href = '#access-title';
   $('session').hidden = true; $('access').hidden = false;
   $('patients').replaceChildren(); $('patient-id').replaceChildren(); $('patient-details').hidden = true;
   $('patient-details').textContent = ''; $('name').textContent = 'Mi cuenta';
+  $('account-name').textContent = ''; $('account-email').textContent = '';
+  $('home-person').textContent = 'Tu círculo de cuidado'; $('home-notes').textContent = 'Añade una ficha para comenzar.'; $('home-count').textContent = 'Sin registros en esta página.';
+  $('assistant-person').textContent = 'Selecciona una persona para consultar.'; $('person-avatar').textContent = 'AC'; $('no-record').hidden = false;
   for (const id of ['login', 'register', 'patient', 'assistant']) $(id).reset();
+  $('login').hidden=false;$('register').hidden=true;$('show-login').setAttribute('aria-selected','true');$('show-register').setAttribute('aria-selected','false');
+  $('registration-role-help').textContent='Como Familia podrás crear un círculo de cuidado y añadir a la persona que acompañas.';
   clearAnswer(); page = 1; $('ask').disabled = true;
 }
 function setBusy(value) {
   busy = value;
-  document.querySelectorAll('form button, #refresh, #next, #previous, .tabs button, .patient-card button').forEach(b => b.disabled = value);
+  document.querySelectorAll('form button, #refresh, #next, #previous, .tabs button, .patient-card button, [data-page], #patient-id').forEach(b => b.disabled = value);
   if (!value) {
     $('ask').disabled = !$('patient-id').value;
     $('previous').disabled = page <= 1;
@@ -32,7 +141,10 @@ async function perform(action, message = 'Procesando…') {
 }
 async function detail() {
   const id = $('patient-id').value, version = ++detailVersion;
+  applyRole();circle.contextChanged();
   clearAnswer(); $('patient-details').hidden = true; $('patient-details').textContent = ''; $('ask').disabled = !id || busy;
+  $('no-record').hidden = false; $('assistant-person').textContent = 'Selecciona una persona para consultar.';
+  $('home-person').textContent = 'Tu círculo de cuidado'; $('home-notes').textContent = 'Selecciona una ficha para consultar sus notas.'; $('person-avatar').textContent = 'AC';
   if (!id) return;
   try {
     const record = await api.patient(id);
@@ -40,18 +152,23 @@ async function detail() {
     const conditions = record.conditions?.length ? record.conditions.join(', ') : 'Sin condiciones registradas.';
     $('patient-details').textContent = `Condiciones: ${conditions}\nNotas: ${record.notes || 'Sin notas registradas.'}`;
     $('patient-details').hidden = false;
+    $('no-record').hidden = true; $('home-person').textContent = record.full_name;
+    $('home-notes').textContent = record.notes || 'Sin notas registradas.'; $('assistant-person').textContent = `Consulta sobre ${record.full_name}`;
+    $('person-avatar').textContent = record.full_name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
   } catch (e) { if (e.status === 401) {signedOut(); say('Tu sesión expiró. Vuelve a iniciar sesión.', true);} else if (!e.cancelled) say(e.message, true); }
 }
 async function patients() {
   const selected = $('patient-id').value;
   const result = await api.patients(page);
   if (!Array.isArray(result.items)) throw new Error('El listado no pudo leerse.');
+  records=new Map(result.items.map(record=>[record.patient_id,record]));
   $('patients').replaceChildren(); $('patient-id').replaceChildren();
   $('page-label').textContent = `Página ${page}`; $('next').dataset.more = String(result.items.length === 20);
+  $('home-count').textContent = result.items.length ? `${result.items.length} ${result.items.length === 1 ? 'persona registrada' : 'personas registradas'} en esta página.` : 'Sin registros en esta página.';
   for (const item of result.items) {
     const card = document.createElement('article'); card.className = 'patient-card';
     const name = document.createElement('strong'); name.textContent = item.full_name;
-    const birth = document.createElement('p'); birth.textContent = `Nacimiento: ${item.birth_date} · ${item.role === 'family' ? 'Familiar responsable' : 'Miembro del círculo'}`;
+    const birth = document.createElement('p'); birth.textContent = `Nacimiento: ${item.birth_date} · ${roleLabels[item.role] || 'Integrante'}${item.is_owner?' · Responsable':''}`;
     const choose = document.createElement('button'); choose.type = 'button'; choose.className = 'secondary'; choose.textContent = 'Consultar ficha';
     choose.addEventListener('click', () => {if (busy) return; $('patient-id').value = item.patient_id; detail(); $('patient-id').focus({preventScroll: true});});
     card.append(name, birth, choose); $('patients').append(card);
@@ -65,11 +182,15 @@ async function patients() {
 }
 async function signedIn() {
   const user = await api.me();
+  account={...user,profile_role:user.profile_role || 'family'};
   $('name').textContent = user.full_name;
+  $('account-name').textContent = user.full_name; $('account-email').textContent = user.email || '';
+  $('session-status').append($('status')); $('session-preferences').append($('preferences'));
+  document.querySelector('.skip-link').href = '#page-title';
   $('access').hidden = true; $('session').hidden = false;
   document.body.dataset.signedIn = 'true';
   $('login').reset(); $('register').reset(); page = 1;
-  await patients(); say('Sesión iniciada. Tus registros están listos.');
+  await patients(); showView('today',false);circle.updateVerification();say('Sesión iniciada. Tus registros están listos.');
 }
 function showForm(id) {
   if (busy) return;
@@ -82,7 +203,13 @@ $('login').addEventListener('submit', e => {e.preventDefault(); perform(async ()
 $('register').addEventListener('submit', e => {e.preventDefault(); perform(async () => {
   const data = Object.fromEntries(new FormData(e.target));
   if (!/[a-zA-Z]/.test(data.password) || !/[0-9]/.test(data.password)) throw new Error('La contraseña debe incluir una letra y un número.');
-  await api.register(data); await signedIn();
+  let options;try{options=await api.registrationOptions();}catch(error){if(error.status===404)throw new Error('El registro se está actualizando. Inténtalo más tarde; puedes iniciar sesión con una cuenta existente.');throw error;}
+  if(!Array.isArray(options.profiles) || !options.profiles.includes(data.profile_role))throw new Error('Este perfil todavía no está disponible para registrarse.');
+  const result=await api.register(data);
+  if(data.profile_role!=='family' && result.profile_role!==data.profile_role){api.logout();throw new Error('El servicio todavía no admite ese perfil. Necesita la actualización de perfiles antes de continuar.');}
+  await signedIn();
+  const status=({sent:'Cuenta creada. Te enviamos el correo de confirmación; revisa tu bandeja y spam.',not_configured:'Cuenta creada. El envío de correos todavía no está habilitado.',failed:'Cuenta creada. El correo no pudo enviarse; solicita otro desde Mi cuenta.',cooldown:'Cuenta creada. Puedes solicitar otro correo después de un minuto.'})[result.confirmation_status];
+  if(status)say(status);
 }, 'Creando tu cuenta…');});
 $('patient').addEventListener('submit', e => {e.preventDefault(); perform(async () => {
   const data = Object.fromEntries(new FormData(e.target));
@@ -112,6 +239,7 @@ let prefs = {theme: 'light', size: 18};
 try { const stored = JSON.parse(localStorage.getItem('agecare-connected-preferences')); if (stored?.theme === 'dark') prefs.theme = 'dark'; if (Number.isInteger(stored?.size) && stored.size >= 18 && stored.size <= 36 && stored.size % 2 === 0) prefs.size = stored.size; } catch {}
 function applyPreferences() {
   document.documentElement.dataset.theme = prefs.theme; document.documentElement.style.fontSize = prefs.size + 'px';
+  document.documentElement.dataset.largeText = String(prefs.size >= 26);
   $('theme').textContent = prefs.theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
   $('font-down').disabled = prefs.size === 18; $('font-up').disabled = prefs.size === 36;
   try {localStorage.setItem('agecare-connected-preferences', JSON.stringify(prefs));} catch {}
@@ -119,4 +247,14 @@ function applyPreferences() {
 $('theme').addEventListener('click', () => {prefs.theme = prefs.theme === 'dark' ? 'light' : 'dark'; applyPreferences();});
 $('font-down').addEventListener('click', () => {prefs.size = Math.max(18, prefs.size - 2); applyPreferences();});
 $('font-up').addEventListener('click', () => {prefs.size = Math.min(36, prefs.size + 2); applyPreferences();});
+const circle=createCircleUI({api,context:()=>({account,record:records.get($('patient-id').value)}),say,perform,
+  onJoined:async()=>{page=1;await patients();showView('today');},
+  onVerified:async()=>{account=await api.me();circle.updateVerification();},
+  onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
+});
+$('registration-role').addEventListener('change',()=>{
+  const role=$('registration-role').value;
+  $('registration-role-help').textContent=role==='family' ? 'Como Familia podrás crear un círculo de cuidado y añadir a la persona que acompañas.' : `Tu perfil será ${roleLabels[role]}. Para acceder a una persona, confirma tu correo y acepta la invitación del familiar responsable.${role==='doctor'?' Este perfil declarado no acredita una habilitación profesional.':''}`;
+});
 applyPreferences();
+circle.readConfirmationLink();

@@ -21,12 +21,16 @@ export class ApiClient {
       const r = await this.fetch(url.href, {method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store'});
       const data = await r.json().catch(() => null);
       if (epoch !== this.epoch) { const e = new Error('Sesión cerrada.'); e.cancelled = true; throw e; }
-      if (!r.ok) { if (r.status === 401 && auth) this.logout(); const message = data?.error?.message; const e = new Error(message === 'Protected deployment' ? 'El Preview requiere acceso de Vercel. Vuelve a abrir esta misma URL e inicia sesión en Vercel antes de reintentar.' : message || 'No se pudo completar la operación.'); e.status = r.status; throw e; }
+      if (!r.ok) { if (r.status === 401 && auth) this.logout(); const message = data?.error?.message; const fallback = [502,503,504].includes(r.status) ? `El servidor no está disponible temporalmente (HTTP ${r.status}). Espera a que Render esté listo y vuelve a intentarlo.` : 'No se pudo completar la operación.'; const e = new Error(message === 'Protected deployment' ? 'El Preview requiere acceso de Vercel. Vuelve a abrir esta misma URL e inicia sesión en Vercel antes de reintentar.' : message || fallback); e.status = r.status; throw e; }
       if (!data || typeof data !== 'object') throw new Error('El servidor no devolvió una respuesta válida.');
       return data;
     } catch (e) {
       if (epoch !== this.epoch) { const cancelled = new Error('Sesión cerrada.'); cancelled.cancelled = true; cancelled.status = e.status; throw cancelled; }
-      if (e.name === 'AbortError') throw new Error('La operación tardó demasiado. Actualiza el listado antes de repetir un guardado.');
+      if (e.name === 'AbortError') {
+        if (route === '/auth/login') throw new Error('El inicio de sesión tardó demasiado. Comprueba que Render esté listo y vuelve a iniciar sesión.');
+        if (route === '/auth/register') throw new Error('El registro tardó demasiado. Intenta iniciar sesión antes de volver a crear la cuenta.');
+        throw new Error(method === 'GET' ? 'La consulta tardó demasiado. Vuelve a intentarlo.' : 'La operación tardó demasiado. Actualiza el listado antes de repetir un guardado.');
+      }
       if (e instanceof TypeError) throw new Error('No pudimos conectar. Comprueba tu conexión e inténtalo de nuevo.');
       throw e;
     } finally {clearTimeout(timer); this.controllers.delete(controller);}
@@ -39,9 +43,17 @@ export class ApiClient {
   }
   login(email, password) { return this.authenticate('/auth/login', {email, password}); }
   register(body) { return this.authenticate('/auth/register', body); }
+  registrationOptions() { return this.request('/auth/options', {auth:false}); }
   me() { return this.request('/users/me'); }
   patients(page = 1) { return this.request('/patients', {query: {page, page_size: 20}}); }
   createPatient(body) { return this.request('/patients', {method: 'POST', body}); }
   patient(id) { return this.request(`/patients/${id}`); }
   assistant(id, text) { return this.request(`/patients/${id}/assistant/messages`, {method: 'POST', body: {text}}); }
+  resendConfirmation() { return this.request('/auth/confirmation-email', {method:'POST'}); }
+  confirmEmail(token) { return this.request('/auth/verify-email', {method:'POST',auth:false,body:{token}}); }
+  members(id) { return this.request(`/patients/${id}/members`); }
+  invite(id, body) { return this.request(`/patients/${id}/invitations`, {method:'POST',body}); }
+  acceptInvitation(token) { return this.request('/invitations/accept', {method:'POST',body:{token}}); }
+  messages(id, page = 1) { return this.request(`/patients/${id}/messages`, {query:{page,page_size:30}}); }
+  sendMessage(id, text) { return this.request(`/patients/${id}/messages`, {method:'POST',body:{text}}); }
 }
