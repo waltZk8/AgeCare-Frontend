@@ -43,3 +43,21 @@ test('respuesta inválida y timeout se presentan sin fallar silenciosamente', as
   const slow = new ApiClient('https://app.example.com', {timeout:5, fetchImpl: (_, options) => new Promise((_, reject) => options.signal.addEventListener('abort', () => {const e=new Error(); e.name='AbortError'; reject(e);} ))});
   await assert.rejects(slow.request('/auth/login', {auth:false}), /tardó demasiado/);
 });
+
+test('la espera de acceso y registro distingue reintentos de consultas y guardados', async () => {
+  const slow = new ApiClient('https://app.example.com', {timeout:5, fetchImpl: (_, options) => new Promise((_, reject) => options.signal.addEventListener('abort', () => {const e=new Error(); e.name='AbortError'; reject(e);} ))});
+  await assert.rejects(slow.login('familia@example.com', 'Synthetic123!'), /inicio de sesión.*Render/);
+  assert.equal(slow.token, null);
+  await assert.rejects(slow.register({email:'familia@example.com', password:'Synthetic123!'}), /Intenta iniciar sesión antes/);
+  slow.token='synthetic';
+  await assert.rejects(slow.patients(), /La consulta.*Vuelve a intentarlo/);
+  await assert.rejects(slow.createPatient({full_name:'Persona ficticia'}), /Actualiza el listado antes de repetir un guardado/);
+});
+
+test('un error HTML de la pasarela conserva el estado HTTP sin culpar a las credenciales', async () => {
+  for (const status of [502,503,504]) {
+    const api = new ApiClient('https://app.example.com', {fetchImpl: async () => ({ok:false,status,json:async()=>{throw new SyntaxError('HTML');}})});
+    await assert.rejects(api.login('familia@example.com', 'Synthetic123!'), e => e.status===status && e.message.includes(`HTTP ${status}`));
+    assert.equal(api.token,null);
+  }
+});

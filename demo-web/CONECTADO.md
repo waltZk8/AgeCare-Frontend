@@ -57,3 +57,7 @@ Al publicarse este incremento, el dominio raíz redirige temporalmente a `/conec
 Prueba integrada local aprobada con API real y SQLite efímera: cuatro registros/perfiles, confirmaciones de enlace, aceptación de invitaciones, cuatro integrantes intercambiando mensajes, consulta desde las cuatro sesiones, reingreso con fichas/mensajes conservados y juegos de Adulto mayor. Se sustituyó solamente el proveedor de correo; no se envió correo real ni se conectó esta prueba a Neon.
 
 Los tests de navegador locales usan respuestas simuladas; deben complementarse con la verificación del Preview y la prueba HTTP real que ya pasó en el backend. Las tres consultas de IA previas no constituyen validación clínica ni demuestran resistencia general a inyección de instrucciones.
+
+## Diagnóstico de espera en el acceso
+
+El cliente distingue timeout de inicio de sesión, registro, consulta y guardado. Un registro con respuesta incierta pide intentar iniciar sesión antes de volver a crearlo; no se reintentan escrituras automáticamente. Las respuestas HTML 502/503/504 de una pasarela muestran el estado HTTP sin atribuir el fallo a la contraseña. Se aprobaron las ocho pruebas enfocadas de `connected-api.test.mjs` y `git diff --check`. Este ajuste de mensajes no demuestra que el problema de conectividad del despliegue esté resuelto.
