@@ -66,3 +66,4 @@ body[data-view=marketplace] .connected-shell .patient-strip,body[data-view=marke
 .connected-shell dialog::backdrop{background:#0008}.connected-shell dialog button{min-height:48px}.connected-shell #market-inbox .item{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .connected-shell #market-thread{scroll-margin:24px}.connected-shell #market-messages{min-height:100px}.connected-shell #market-thread-title:focus{outline:2px solid var(--brand);outline-offset:4px}
 body[data-view=caregiver-profile] .connected-shell .patient-strip,body[data-view=caregiver-profile] .connected-shell #no-record{display:none}
+.connected-shell .routine-activity{margin-bottom:0}.connected-shell .routine-activity time{display:block;font-weight:750;color:var(--brand)}.connected-shell .routine-activity h3{margin-top:12px}.connected-shell .routine-activity p{white-space:pre-wrap;overflow-wrap:anywhere}

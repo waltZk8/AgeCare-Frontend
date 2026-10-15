@@ -26,6 +26,7 @@ const server=http.createServer(async(req,res)=>{
    else if(endpoint.endsWith('/members'))data={items:[{full_name:'Familia QA',role:'family',is_owner:true}]};
    else if(endpoint.endsWith('/messages')&&!endpoint.includes('/assistant/'))data={items:[]};
    else if(endpoint.endsWith('/controls'))data={items:[],has_more:false,can_edit:true};
+   else if(endpoint.endsWith('/activities'))data={items:[],has_more:false,can_edit:true};
    else if(endpoint.endsWith('/assistant/messages')){aiCalls++;if(delayed)await new Promise(r=>setTimeout(r,300));data={answer:'Control: 20 de octubre a las 10:30. <img src=x onerror=alert(1)>',sources:['Notas ficticias']};}
    else if(endpoint.endsWith('/patients')&&req.method()==='POST'){items.push({patient_id:pid,...req.postDataJSON(),role:'family',is_owner:true});data={patient_id:pid};}
    else if(endpoint.endsWith('/patients'))data={items};
@@ -52,7 +53,7 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(await page.locator('#assistant-shortcut').isVisible(),false);
   await go('chat');await page.getByText('Por ahora solo estás tú.',{exact:false}).waitFor();assert.equal(await page.locator('#chat-invite').isVisible(),true);
   await page.locator('#chat-invite').click();assert.equal(await page.locator('#invite-member').isVisible(),true);
-  await go('routine');assert.equal(await page.locator('#page-title').textContent(),'Controles');
+  await go('routine');assert.equal(await page.locator('#page-title').textContent(),'Rutina');
   await go('more');await go('assistant');
   await page.locator('#assistant textarea').fill('¿Cuándo es el control?');await page.locator('#ask').click();await page.getByText('Respuesta recibida. Compruébala con la ficha original.',{exact:true}).waitFor();assert.equal(await page.locator('#answer img').count(),0);assert.equal(aiCalls,1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

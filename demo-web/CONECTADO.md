@@ -1,6 +1,6 @@
 # Primera integración web con el backend
 
-El estado del producto y el orden de integración están en [docs/PLAN_INTEGRACION.md](docs/PLAN_INTEGRACION.md). El incremento de marketplace del 15 de octubre se documenta en [docs/MARKETPLACE.md](docs/MARKETPLACE.md): catálogo voluntario y consultas privadas persistentes. La existencia de una función en la presentación local no acredita su integración con el servidor. Las secciones fechadas más abajo conservan la evidencia de cada entrega.
+El estado del producto y el orden de integración están en [docs/PLAN_INTEGRACION.md](docs/PLAN_INTEGRACION.md). El incremento de marketplace del 15 de octubre se documenta en [docs/MARKETPLACE.md](docs/MARKETPLACE.md): catálogo voluntario y consultas privadas persistentes. La rutina compartida añade actividades por fecha/hora y cumplimiento: ver [docs/RUTINA.md](docs/RUTINA.md). La existencia de una función en la presentación local no acredita su integración con el servidor. Las secciones fechadas más abajo conservan la evidencia de cada entrega.
 
 Ruta de prueba: `/conectado`. Root Directory sigue siendo `demo-web`; no requiere variables nuevas en Vercel.
 
