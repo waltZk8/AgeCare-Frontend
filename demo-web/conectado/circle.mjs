@@ -8,7 +8,7 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
   function updateVerification() {
     const account=context().account;
     $('email-banner').hidden=!account || account.email_verified;
-    $('email-banner').textContent='Tu correo está pendiente de confirmación. Abre Más → Mi cuenta para solicitar el mensaje.';
+    $('email-banner').textContent='Tu correo está pendiente de confirmación. Abre Mi cuenta para solicitar el mensaje.';
     $('account-verification').textContent=account?.email_verified ? 'Correo confirmado.' : 'Correo pendiente de confirmación.';
     $('resend-email').hidden=Boolean(account?.email_verified);
   }

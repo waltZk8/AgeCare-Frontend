@@ -3,7 +3,7 @@ const labels={pending:'Pendiente',responded:'Respondida',accepted:'Aceptada',dis
 const node=(tag,text,className)=>{const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;return el;};
 
 export function createMarketplaceUI({api,context,perform,say,onError}){
-  let active=false,epoch=0,timer=null,profileVersion=0,catalogPage=1,inboxPage=1,historyPage=1,threadOpen=false;
+  let active=false,epoch=0,timer=null,profileVersion=0,catalogPage=1,inboxPage=1,historyPage=1,threadOpen=false,mode='';
   let inquiry=null,target=null,startId=null,retry=null,decision=null,inboxSnapshot='';
   const generations={catalog:0,inbox:0,history:0,profile:0};
   const valid=ticket=>active && epoch===ticket && context().account;
@@ -18,8 +18,8 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
   }
   function panels(){
     const role=context().account?.profile_role;
-    $('market-catalog-card').hidden=threadOpen||role!=='family';$('market-profile-card').hidden=threadOpen||role!=='caregiver';
-    $('market-inbox-card').hidden=threadOpen;$('market-thread').hidden=!threadOpen;
+    $('market-catalog-card').hidden=threadOpen||role!=='family';$('market-profile-card').hidden=threadOpen||role!=='caregiver'||mode!=='caregiver-profile';
+    $('market-inbox-card').hidden=threadOpen||mode==='caregiver-profile';$('market-thread').hidden=!threadOpen;
     $('market-information').hidden=threadOpen;
   }
   function showThread(name){
@@ -84,12 +84,13 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
     }catch(error){if(valid(ticket))fail(error);}
   }
   function open(view){
-    active=view==='marketplace';epoch++;clearInterval(timer);timer=null;
+    active=['marketplace','caregiver-profile'].includes(view);mode=view;epoch++;clearInterval(timer);timer=null;
     if(!active)return;
     const role=context().account?.profile_role;
     if(!['family','caregiver'].includes(role)){say('Esta sección está disponible para cuentas Familia y Cuidador.',true);return;}
+    if(view==='caregiver-profile'){threadOpen=false;inquiry=null;panels();loadProfile();return;}
     panels();
-    if(role==='family')loadCatalog();else loadProfile();
+    if(role==='family')loadCatalog();
     loadInbox();if(inquiry)loadHistory();
     timer=setInterval(()=>{if(active&&!document.hidden&&!context().busy){loadInbox();if(inquiry)loadHistory();}},10000);
   }

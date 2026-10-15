@@ -3,11 +3,19 @@
 ## Qué puede hacer cada cuenta
 
 - Familia: Cuidadoras → catálogo con búsqueda por comuna/servicio, ficha declarada y consulta privada. En Mis consultas ve respuestas y acepta disponibilidad o descarta.
-- Cuidador: Consultas → perfil propio con publicación voluntaria, disponibilidad, servicios y experiencia declarada; bandeja de consultas para responder. Puede retirar el perfil desmarcando su publicación y guardando.
+- Cuidador: Consultas abre la bandeja para responder; Mi perfil permite editar presentación, disponibilidad y publicación voluntaria. Puede retirar el perfil desmarcando su publicación y guardando.
 - Ambas cuentas conservan el historial al volver a entrar. Aceptar o descartar cierra la consulta; aceptar no constituye un pago, contrato o incorporación al círculo. El responsable usa Mi círculo para una invitación separada.
 - La sección depende del perfil de cuenta. Médico y Adulto mayor no participan en el marketplace. Los permisos se vuelven a comprobar en el servidor.
 
 El catálogo muestra únicamente perfiles publicados por cuentas Cuidador con correo confirmado. No se precargan cuidadoras de la presentación, fotos ajenas, reseñas ni calificaciones inventadas. Por ello estará vacío hasta que un cuidador publique voluntariamente. Correo/teléfono no forman parte de la ficha del catálogo.
+
+## Incorporación del cuidador
+
+Una cuenta Cuidador sin membresías inicia directamente en Consultas de familias y tiene cuatro entradas: Consultas, Mi perfil, Mi cuenta y Accesibilidad. La interfaz oculta las herramientas de cuidado, el selector de pacientes, notificaciones y el acceso flotante al asistente. Solicitar desde la interfaz una sección de cuidado redirige a Consultas. El perfil se edita en una pantalla separada para que el formulario no desplace la bandeja de consultas.
+
+Aceptar disponibilidad del marketplace conserva este estado sin círculo. Solo aceptar una invitación válida del responsable recarga las membresías y habilita navegación de cuidado según el rol de la ficha. Se conserva acceso a Consultas y al perfil propio. El servidor sigue siendo responsable de autorizar cada recurso; ocultar opciones no reemplaza esa validación. Una página vacía posterior de la lista de pacientes no debe interpretarse como ausencia de todas las membresías.
+
+Verificación adicional: recorrido local con API/base reales entre Familia y dos cuidadores, correo sustituido. Cuenta Cuidador sin círculo solo ve cuatro entradas; aceptar disponibilidad no habilita Salud; tras invitación aceptada aparecen herramientas y el chat se comparte con Familia. 53 pruebas Node y QA de regresión de navegación aprobados. Sin cambios de backend, migraciones o variables. Pendiente publicación de este ajuste y prueba en dispositivo físico.
 
 Una consulta por pareja Familia–Cuidador y hasta 300 mensajes en el piloto. Abrirla de nuevo muestra su historial sin duplicar el mensaje inicial. Las consultas cerradas no se reabren en esta entrega. Las consultas comerciales no incluyen el paciente seleccionado y no envían datos al asistente IA.
 
