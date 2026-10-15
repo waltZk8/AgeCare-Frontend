@@ -92,6 +92,7 @@
           <p class="field-note">Comprueba las respuestas con el registro original. El asistente no sustituye al equipo de salud.</p>
         </section></section>
         <section data-view="more" hidden><div class="more-menu">
+          <button id="market-entry" class="item item-button" data-page="marketplace" hidden><span class="item-icon" aria-hidden="true">🤝</span><span class="grow"><strong>Cuidados y consultas</strong><small>Perfiles y conversaciones privadas</small></span></button>
           <button class="item item-button" data-page="assistant"><span class="item-icon" aria-hidden="true">✨</span><span class="grow"><strong>Asistente AgeCare</strong><small>Consulta lo que está registrado</small></span></button>
           <button class="item item-button" data-page="calendar"><span class="item-icon" aria-hidden="true">📅</span><span class="grow"><strong>Controles</strong><small>Fechas y notas compartidas</small></span></button>
           <button class="item item-button" data-page="medications"><span class="item-icon" aria-hidden="true">💊</span><span class="grow"><strong>Medicinas</strong><small>Plan y confirmaciones</small></span></button>
@@ -124,6 +125,42 @@
           <form id="photo-form" class="card" hidden><h2>Compartir una foto</h2><label>Descripción<input name="caption" required maxlength="200" placeholder="Un recuerdo para compartir"></label><label>Foto<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary" type="submit">Subir foto al círculo</button><p class="field-note">Los integrantes de este círculo podrán verla. Usa imágenes ficticias durante estas pruebas.</p></form>
         </section>
         <section data-view="about" hidden><article class="card about-card"><img src="/assets/agecare-logo-transparente.png" class="about-logo" alt="AgeCare"><h2>AgeCare</h2><p>Un espacio para organizar el cuidado y mantener el contacto.</p><p>En esta etapa puedes guardar fichas básicas y consultar sus notas con el asistente. La integración del resto de las secciones continúa.</p></article></section>
+        <section data-view="marketplace" hidden>
+          <details id="market-information"><summary>Sobre los perfiles y la privacidad</summary><p class="field-note">Coordina disponibilidad con una persona cuidadora. Los perfiles contienen información declarada por sus autores; AgeCare no acredita sus antecedentes. Usa datos ficticios durante el piloto.</p></details>
+          <article id="market-profile-card" class="card" hidden>
+            <h2>Mi perfil de cuidador</h2><p id="market-publication" role="status"></p>
+            <p>Elige qué mostrar a las cuentas Familia. Tu correo y teléfono no se incluyen en el catálogo.</p>
+            <form id="market-profile">
+              <label>Nombre para mostrar<input name="display_name" minlength="2" maxlength="80" required autocomplete="off"></label>
+              <label>Comuna o zona<input name="commune" minlength="2" maxlength="80" required></label>
+              <label>Presentación<textarea name="introduction" minlength="10" maxlength="1200" required></textarea></label>
+              <label>Servicios que ofreces<input name="services" minlength="2" maxlength="400" required></label>
+              <label>Disponibilidad<input name="availability" minlength="2" maxlength="200" required></label>
+              <label>Años de experiencia declarados<input name="years_experience" type="number" min="0" max="60" step="1" required></label>
+              <label class="market-consent"><input name="published" type="checkbox"> Mostrar voluntariamente este perfil en el catálogo de Familia</label>
+              <button class="primary" type="submit">Guardar mi perfil</button>
+            </form>
+            <button id="market-profile-refresh" class="secondary" type="button">Actualizar perfil guardado</button>
+          </article>
+          <article id="market-catalog-card" class="card" hidden>
+            <h2>Encuentra acompañamiento</h2>
+            <form id="market-search"><label>Buscar por comuna o servicio<input name="q" maxlength="80" type="search" placeholder="Por ejemplo: Santiago o paseos"></label><button class="secondary" type="submit">Buscar</button></form>
+            <p id="market-empty" role="status"></p><div id="market-catalog" class="market-catalog"></div>
+            <div class="record-actions"><button id="market-previous" class="secondary" type="button" disabled>Anterior</button><span id="market-page"></span><button id="market-next" class="secondary" type="button" disabled>Siguiente</button></div>
+          </article>
+          <article id="market-inbox-card" class="card"><div class="record-actions"><h2>Mis consultas</h2><button id="market-inbox-refresh" class="secondary" type="button">Actualizar consultas</button></div><p id="market-inbox-empty"></p><div id="market-inbox" class="list"></div><div class="record-actions"><button id="market-inbox-previous" class="secondary" type="button" disabled>Anterior</button><span id="market-inbox-page"></span><button id="market-inbox-next" class="secondary" type="button" disabled>Siguiente</button></div></article>
+          <article id="market-thread" class="card" hidden>
+            <button id="market-back" class="secondary" type="button">Volver a consultas</button><h2 id="market-thread-title" tabindex="-1">Consulta privada</h2><span id="market-state" class="badge"></span>
+            <p>Esta conversación es entre tú y la otra cuenta. Aceptar disponibilidad no realiza un pago ni da acceso al círculo de cuidado.</p>
+            <div id="market-messages" class="circle-chat" aria-label="Mensajes de la consulta"></div>
+            <div class="record-actions"><button id="market-history-previous" class="secondary" type="button" disabled>Más recientes</button><span id="market-history-page"></span><button id="market-history-next" class="secondary" type="button" disabled>Más antiguos</button><button id="market-thread-refresh" class="secondary" type="button">Actualizar conversación</button></div>
+            <form id="market-message"><label>Tu mensaje<textarea name="text" maxlength="2000" required></textarea></label><button class="primary" type="submit">Enviar mensaje</button></form>
+            <p id="market-closed" hidden>Consulta cerrada. El historial se conserva. Para compartir una ficha, el responsable debe crear una invitación desde Mi círculo.</p>
+            <div class="record-actions"><button id="market-accept" class="primary" type="button" hidden>Aceptar disponibilidad</button><button id="market-discard" class="secondary" type="button" hidden>Descartar consulta</button></div>
+          </article>
+          <dialog id="market-compose"><h2>Consultar a <span id="market-recipient"></span></h2><p>Describe el acompañamiento y horario que buscas. Evita incluir antecedentes clínicos o datos privados de otra persona.</p><form id="market-start"><label>Consulta<textarea name="text" maxlength="2000" required></textarea></label><div class="record-actions"><button class="primary" type="submit">Enviar consulta</button><button id="market-compose-cancel" class="secondary" type="button">Cancelar</button></div></form></dialog>
+          <dialog id="market-state-dialog"><h2>Confirmar cambio</h2><p id="market-state-description"></p><div class="record-actions"><button id="market-state-confirm" class="primary" type="button">Confirmar</button><button id="market-state-cancel" class="secondary" type="button">Cancelar</button></div></dialog>
+        </section>
         <section data-view="pending" hidden><article class="card"><span class="badge">En preparación</span><h2 id="pending-title"></h2><p id="pending-message"></p><button class="secondary" data-page="health">Consultar fichas y notas</button></article></section>
         <footer>Usa información ficticia durante estas pruebas. Las secciones indicadas como «En preparación» todavía no realizan operaciones.</footer>
       </div>

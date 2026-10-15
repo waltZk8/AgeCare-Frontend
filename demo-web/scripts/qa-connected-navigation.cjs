@@ -22,6 +22,7 @@ const server=http.createServer(async(req,res)=>{
   else{assert.equal(req.headers().authorization,'Bearer synthetic-ui-token');
    if(expired){status=401;data={error:{message:'Sesión expirada'}};expired=false;}
    else if(endpoint.endsWith('/users/me'))data={full_name:'Familia QA',profile_role:'family',email_verified:true};
+   else if(endpoint.startsWith('/api/v1/marketplace/'))data={items:[],has_more:false};
    else if(endpoint.endsWith('/members'))data={items:[{full_name:'Familia QA',role:'family',is_owner:true}]};
    else if(endpoint.endsWith('/messages')&&!endpoint.includes('/assistant/'))data={items:[]};
    else if(endpoint.endsWith('/controls'))data={items:[],has_more:false,can_edit:true};
