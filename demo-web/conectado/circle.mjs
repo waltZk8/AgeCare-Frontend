@@ -1,8 +1,9 @@
 export const roleLabels = {family:'Familia',caregiver:'Cuidador',doctor:'Médico',elder:'Adulto mayor'};
 const $ = id => document.getElementById(id);
 export function createCircleUI({api,context,say,perform,onJoined,onVerified,onError}) {
-  let view = '', timer = null, chatPage = 1, loading = false, previousPatient = null, confirmationToken = null, lastChatSnapshot='';
+  let view = '', timer = null, chatPage = 1, loading = false, previousPatient = null, confirmationToken = null, lastChatSnapshot='', memberVersion=0;
   const signature = () => `${context().account?.user_id || ''}/${context().record?.patient_id || ''}/${chatPage}`;
+  const circleSignature = () => `${context().account?.user_id || ''}/${context().record?.patient_id || ''}`;
   function stop() {clearInterval(timer);timer=null;}
   function updateVerification() {
     const account=context().account;
@@ -31,11 +32,30 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
         const time=document.createElement('small');const date=new Date(item.created_at);time.textContent=Number.isNaN(date.getTime()) ? '' : date.toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'short',timeStyle:'short'});
         message.append(author,text,time);list.append(message);
       }
-      if(!data.items.length) list.textContent='Todavía no hay mensajes. Puedes iniciar la conversación.';
+      if(!data.items.length) list.textContent='Aún no hay mensajes. Escribe el primero; quedará guardado en este círculo.';
       if(nearEnd) list.scrollTop=list.scrollHeight;
       $('chat-older').disabled=data.items.length<30;
-    }catch(error){if(key===signature() && view==='chat' && !error.cancelled) onError(error);}
+    }catch(error){if(key===signature() && view==='chat' && (!error.cancelled || error.status===401)) onError(error);}
     finally{loading=false;}
+  }
+  async function chatMembers(){
+    const record=context().record,key=circleSignature(),version=++memberVersion;
+    $('chat-invite').hidden=!record?.is_owner;
+    $('chat-members-summary').textContent=record?'Consultando integrantes…':'Para conversar, selecciona una persona. Si aún no perteneces a su círculo, acepta una invitación desde Mi cuenta.';
+    if(!record)return;
+    try{
+      const data=await api.members(record.patient_id);
+      if(version!==memberVersion || key!==circleSignature() || view!=='chat')return;
+      if(!Array.isArray(data.items))throw new Error('Los integrantes no pudieron consultarse.');
+      $('chat-members-summary').textContent=data.items.length===1
+        ? record.is_owner?'Por ahora solo estás tú. Invita a un familiar o cuidador para conversar entre cuentas.':'Por ahora hay un integrante en este círculo.'
+        : `${data.items.length} integrantes pueden participar. Los mensajes se comparten solo con este círculo.`;
+    }catch(error){
+      if(version===memberVersion && key===circleSignature() && view==='chat' && (!error.cancelled || error.status===401)){
+        if(error.status===401){onError(error);return;}
+        $('chat-members-summary').textContent='No pudimos actualizar los integrantes. Puedes reintentarlo con Actualizar.';
+      }
+    }
   }
   async function loadMembers(){
     const record=context().record,key=signature(); $('members-list').replaceChildren();$('invite-card').hidden=!record?.is_owner;
@@ -44,25 +64,26 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
       const data=await api.members(record.patient_id);if(key!==signature() || view!=='circle')return;
       if(!Array.isArray(data.items))throw new Error('Los integrantes no pudieron leerse.');
       for(const item of data.items){const row=document.createElement('p');row.textContent=`${item.full_name} · ${roleLabels[item.role] || 'Integrante'}${item.is_owner?' · Responsable':''}`;$('members-list').append(row);}
-    }catch(error){if(key===signature() && view==='circle' && !error.cancelled)onError(error);}
+    }catch(error){if(key===signature() && view==='circle' && (!error.cancelled || error.status===401))onError(error);}
   }
   function open(id){
     view=id;stop();updateVerification();
-    if(id==='chat'){loadChat();timer=setInterval(()=>{if(chatPage===1)loadChat();},5000);}
+    if(id==='chat'){chatMembers();loadChat();timer=setInterval(()=>{if(chatPage===1)loadChat();},5000);}
     if(id==='circle')loadMembers();
   }
   function contextChanged(){
     const id=context().record?.patient_id || null;
     if(id!==previousPatient){previousPatient=id;chatPage=1;lastChatSnapshot='';$('chat-list').replaceChildren();$('chat-form').reset();$('invitation-code').value='';$('invitation-result').hidden=true;}
-    if(view==='chat')loadChat();if(view==='circle')loadMembers();
+    if(view==='chat'){chatMembers();loadChat();}if(view==='circle')loadMembers();
   }
   function reset(){
-    stop();view='';previousPatient=null;chatPage=1;lastChatSnapshot='';
+    stop();view='';previousPatient=null;chatPage=1;lastChatSnapshot='';memberVersion++;
     for(const id of ['chat-list','members-list'])$(id).replaceChildren();
     for(const id of ['chat-form','invite-member','accept-invitation'])$(id).reset();
     $('invitation-code').value='';$('invitation-result').hidden=true;$('email-banner').hidden=true;
+    $('chat-members-summary').textContent='';$('chat-invite').hidden=true;
   }
-  $('chat-refresh').addEventListener('click',()=>{chatPage=1;loadChat();});
+  $('chat-refresh').addEventListener('click',()=>{chatPage=1;chatMembers();loadChat();});
   $('chat-older').addEventListener('click',()=>{chatPage++;loadChat();});
   $('chat-latest').addEventListener('click',()=>{chatPage=Math.max(1,chatPage-1);loadChat();});
   $('chat-form').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{

@@ -1,4 +1,14 @@
 /* Composición de la interfaz original con el acceso y datos conectados. */
+.connected-shell .assistant-shortcut{position:fixed;right:16px;bottom:var(--assistant-bottom,16px);z-index:11;width:auto;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:10px;min-height:56px;background:var(--brand);color:var(--on-brand);border:2px solid var(--paper);border-radius:999px;box-shadow:0 6px 24px #0003;font-size:.85rem;padding:12px 20px}
+.connected-shell .shell-content{padding-bottom:120px!important}
+body[data-profile=elder] .connected-shell .assistant-shortcut{min-height:64px}
+body[data-menu-open=true] .connected-shell .assistant-shortcut{visibility:hidden}
+.connected-shell .assistant-prompts{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0;min-width:0}
+.connected-shell .assistant-prompts legend{font-size:.85rem;color:var(--muted);margin-bottom:8px}
+.connected-shell .assistant-prompts button{font-size:.85rem;min-height:48px;white-space:normal;text-align:left}
+.connected-shell .chat-onboarding{background:var(--blue);border-radius:16px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
+.connected-shell .chat-onboarding p{margin:0 0 12px}
+.connected-shell .chat-onboarding p:last-child{margin-bottom:0}
 :root{--cream:var(--bg);--navy:var(--ink);--teal:var(--brand);--teal-soft:var(--blue);--coral-soft:var(--lavender);--surface-subtle:var(--bg);--brand-deep:#28378f}
 .skip-link{position:absolute;left:16px;top:-100px;z-index:100}.skip-link:focus{top:16px;background:var(--paper);padding:12px}
 #access-topbar{height:auto;position:static;background:transparent;border:0;backdrop-filter:none;grid-column:auto}#access-topbar .brand{margin:0}
