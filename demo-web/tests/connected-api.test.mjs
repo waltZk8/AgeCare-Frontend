@@ -61,3 +61,9 @@ test('un error HTML de la pasarela conserva el estado HTTP sin culpar a las cred
     assert.equal(api.token,null);
   }
 });
+
+test('eliminar un control o una foto acepta 204 y conserva autorización y versión', async () => {
+  const calls=[];const api=new ApiClient('https://app.example.com',{fetchImpl:async(url,options)=>{calls.push({url,options});return {ok:true,status:204,json:async()=>{throw new SyntaxError('Empty');}};}});
+  api.token='synthetic';await api.deleteControl('patient-id','control-id',3);await api.deletePhoto('patient-id','photo-id');
+  assert.equal(calls[0].options.method,'DELETE');assert.match(calls[0].url,/controls\/control-id\?version=3$/);assert.equal(calls[1].options.headers.Authorization,'Bearer synthetic');
+});

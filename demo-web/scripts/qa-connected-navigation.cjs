@@ -24,6 +24,7 @@ const server=http.createServer(async(req,res)=>{
    else if(endpoint.endsWith('/users/me'))data={full_name:'Familia QA',profile_role:'family',email_verified:true};
    else if(endpoint.endsWith('/members'))data={items:[{full_name:'Familia QA',role:'family',is_owner:true}]};
    else if(endpoint.endsWith('/messages')&&!endpoint.includes('/assistant/'))data={items:[]};
+   else if(endpoint.endsWith('/controls'))data={items:[],has_more:false,can_edit:true};
    else if(endpoint.endsWith('/assistant/messages')){aiCalls++;if(delayed)await new Promise(r=>setTimeout(r,300));data={answer:'Control: 20 de octubre a las 10:30. <img src=x onerror=alert(1)>',sources:['Notas ficticias']};}
    else if(endpoint.endsWith('/patients')&&req.method()==='POST'){items.push({patient_id:pid,...req.postDataJSON(),role:'family',is_owner:true});data={patient_id:pid};}
    else if(endpoint.endsWith('/patients'))data={items};
@@ -50,7 +51,7 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(await page.locator('#assistant-shortcut').isVisible(),false);
   await go('chat');await page.getByText('Por ahora solo estás tú.',{exact:false}).waitFor();assert.equal(await page.locator('#chat-invite').isVisible(),true);
   await page.locator('#chat-invite').click();assert.equal(await page.locator('#invite-member').isVisible(),true);
-  await go('routine');assert.equal(await page.getByText('En preparación',{exact:true}).isVisible(),true);
+  await go('routine');assert.equal(await page.locator('#page-title').textContent(),'Controles');
   await go('more');await go('assistant');
   await page.locator('#assistant textarea').fill('¿Cuándo es el control?');await page.locator('#ask').click();await page.getByText('Respuesta recibida. Compruébala con la ficha original.',{exact:true}).waitFor();assert.equal(await page.locator('#answer img').count(),0);assert.equal(aiCalls,1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -95,5 +96,6 @@ const server=http.createServer(async(req,res)=>{
   await go('chat');expired=true;await page.locator('#chat-refresh').click();await page.getByText('Tu sesión expiró. Vuelve a iniciar sesión.',{exact:true}).waitFor();
   assert.equal(await page.locator('#assistant-shortcut').isVisible(),false);assert.equal(await page.locator('#access-topbar #preferences').isVisible(),true);assert.deepEqual(errors,[]);
   console.log('QA shell aprobado: navegación original, página inicial, ficha en Salud, asistente desde Más, secciones pendientes explícitas, cuenta, preferencias, responsive 390/1024/1280;  acceso incorrecto, registro, alta, ficha, IA, texto seguro, 200%, tema persistente, re-login, 401 y salida durante consulta. Backend simulado.');
- }finally{await browser.close();await new Promise(r=>server.close(r));}
+ }catch(error){await page.screenshot({path:path.join(evidence,'qa-failure.png')});console.error(await page.evaluate(()=>({viewport:innerWidth,sessionHidden:document.getElementById('session').hidden,status:document.getElementById('status').textContent,navHidden:getComputedStyle(document.getElementById('nav')).display,body:document.body.dataset})));throw error;}
+ finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

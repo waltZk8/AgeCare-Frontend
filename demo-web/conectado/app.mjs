@@ -1,5 +1,7 @@
 import {ApiClient} from './api-client.mjs';
 import {createCircleUI,roleLabels} from './circle.mjs';
+import {createComfortUI} from './comfort.mjs';
+import {createSharedCareUI} from './shared-care.mjs';
 const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
@@ -43,7 +45,7 @@ const views = {
   account:['👤','Mi cuenta','Tu perfil y acceso al círculo de cuidado.'],
   about:['💛','Acerca de AgeCare','El cuidado, en un mismo lugar.'],
   routine:['🗓️','Rutina','Actividades y organización del día.'],
-  calendar:['📅','Calendario','Controles y encuentros.'],
+  calendar:['📅','Controles','Fechas y notas compartidas con el círculo de cuidado.'],
   chat:['💬','Chat familiar','Conversa con las personas invitadas al círculo de cuidado.'],
   marketplace:['🤝','Cuidadoras','Acompañamiento y coordinación.'],
   medications:['💊','Medicinas','Plan de medicamentos y confirmaciones.'],
@@ -53,11 +55,8 @@ const views = {
   circle:['👥','Mi círculo','Integrantes e invitaciones.']
 };
 const pending = {
-  routine:'La rutina compartida se habilitará en una próxima etapa. Por ahora puedes guardar información en las notas de la ficha.',
-  calendar:'El calendario compartido se habilitará en una próxima etapa. Las fechas escritas en las notas pueden consultarse con el asistente; todavía no generan citas ni recordatorios.',
   marketplace:'Las consultas a cuidadoras se habilitarán en una próxima etapa. Todavía no puedes contactar ni contratar desde esta pantalla.',
   medications:'El plan de medicamentos se habilitará en una próxima etapa. Esta pantalla todavía no registra dosis ni administraciones.',
-  photos:'Las fotos compartidas se habilitarán en una próxima etapa.',
   notifications:'Los avisos y recordatorios se habilitarán en una próxima etapa. Todavía no se envían notificaciones desde esta cuenta.'
 };
 const games = AgeCareGames.create();
@@ -84,13 +83,15 @@ $('games').addEventListener('dragover',event=>{if(event.target.closest('.puzzle-
 $('games').addEventListener('drop',event=>{const piece=event.target.closest('.puzzle-piece');if(piece && draggedPiece !== null){event.preventDefault();games.swap(draggedPiece,Number(piece.dataset.index));draggedPiece=null;renderGames();}});
 renderNavigation();
 function showView(id, focus = true) {
+  if(id==='routine')id='calendar';
   if (!views[id]) return;
-  currentView=id;circle.open(id);
+  document.body.dataset.view=id;
+  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);
   $('assistant-shortcut').hidden=id==='assistant';
   const [icon,title,description] = views[id];
   const active = pending[id] ? 'pending' : id;
   if (id === 'entertainment') renderGames();
-  document.querySelectorAll('[data-view]').forEach(view => view.hidden = view.dataset.view !== active);
+  document.querySelectorAll('#session [data-view]').forEach(view => view.hidden = view.dataset.view !== active);
   $('page-icon').textContent = icon; $('page-title').textContent = title; $('page-description').textContent = description;
   if (pending[id]) {$('pending-title').textContent = title; $('pending-message').textContent = pending[id];}
   const menu = navigation.some(([key])=>key === id) ? id : ['calendar'].includes(id) ? 'routine' : 'more';
@@ -100,16 +101,17 @@ function showView(id, focus = true) {
   });
   if (id === 'accessibility') $('session-preferences').append($('preferences'));
   document.body.dataset.menuOpen = 'false'; $('menu-toggle').setAttribute('aria-expanded','false');
-  if (focus) {$('page-title').focus({preventScroll:true}); $('page-title').scrollIntoView({block:'start'});}
+  if (focus) {say('');$('page-title').focus({preventScroll:true});document.querySelector('.shell-content').scrollTo({top:0,behavior:'instant'});window.scrollTo({top:0,behavior:'instant'});}
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-page]');if(button && !busy && !$('session').hidden)showView(button.dataset.page);});
 $('menu-toggle').addEventListener('click',()=>{const open=document.body.dataset.menuOpen !== 'true'; document.body.dataset.menuOpen=String(open); $('menu-toggle').setAttribute('aria-expanded',String(open));});
-const say = (message, error = false) => { $('status').textContent = message; $('status').classList.toggle('error', error); };
+const say = (message, error = false) => { $('status').textContent = message; $('status').hidden=!message; $('status').classList.toggle('error', error); };
 function clearAnswer() { $('answer').textContent = ''; $('sources').textContent = ''; $('answer-panel').hidden = true; }
 function signedOut() {
   api.logout(); detailVersion++;
-  account=null;records.clear();circle.reset();
+  account=null;records.clear();circle.reset();sharedCare.reset();comfort.stop();
   document.body.dataset.signedIn = 'false';
+  delete document.documentElement.dataset.appActive;
   delete document.body.dataset.profile;
   document.body.dataset.menuOpen = 'false'; $('menu-toggle').setAttribute('aria-expanded','false');
   $('entry').insertBefore($('status'),$('access')); $('access-topbar').append($('preferences'));
@@ -145,7 +147,7 @@ async function perform(action, message = 'Procesando…') {
 }
 async function detail() {
   const id = $('patient-id').value, version = ++detailVersion;
-  applyRole();circle.contextChanged();
+  applyRole();circle.contextChanged();sharedCare.contextChanged();comfort.stop();
   clearAnswer(); $('patient-details').hidden = true; $('patient-details').textContent = ''; $('ask').disabled = !id || busy;
   $('no-record').hidden = false; $('assistant-person').textContent = 'Selecciona una persona para consultar.';
   document.querySelectorAll('[data-assistant-question]').forEach(button=>button.disabled=busy || !id);
@@ -194,6 +196,7 @@ async function signedIn() {
   document.querySelector('.skip-link').href = '#page-title';
   $('access').hidden = true; $('session').hidden = false;
   document.body.dataset.signedIn = 'true';
+  document.documentElement.dataset.appActive='true';
   $('login').reset(); $('register').reset(); page = 1;
   await patients(); showView('today',false);circle.updateVerification();say('Sesión iniciada. Tus registros están listos.');
 }
@@ -225,7 +228,7 @@ $('patient').addEventListener('submit', e => {e.preventDefault(); perform(async 
 $('patient-id').addEventListener('change', detail);
 document.querySelectorAll('[data-assistant-question]').forEach(button=>button.addEventListener('click',()=>{
   if(busy || !$('patient-id').value)return;
-  const input=$('assistant').elements.namedItem('text');input.value=button.dataset.assistantQuestion;input.focus();
+  const input=$('assistant').elements.namedItem('text');input.value=button.dataset.assistantQuestion;input.focus({preventScroll:true});
 }));
 $('assistant').addEventListener('submit', e => {e.preventDefault(); const id = $('patient-id').value;
   perform(async () => {
@@ -261,6 +264,10 @@ const circle=createCircleUI({api,context:()=>({account,record:records.get($('pat
   onVerified:async()=>{account=await api.me();circle.updateVerification();},
   onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
 });
+const sharedCare=createSharedCareUI({api,context:()=>({account,record:records.get($('patient-id').value),busy}),say,perform,
+  onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
+});
+const comfort=createComfortUI();
 $('registration-role').addEventListener('change',()=>{
   const role=$('registration-role').value;
   $('registration-role-help').textContent=role==='family' ? 'Como Familia podrás crear un círculo de cuidado y añadir a la persona que acompañas.' : `Tu perfil será ${roleLabels[role]}. Para acceder a una persona, confirma tu correo y acepta la invitación del familiar responsable.${role==='doctor'?' Este perfil declarado no acredita una habilitación profesional.':''}`;
@@ -268,8 +275,9 @@ $('registration-role').addEventListener('change',()=>{
 applyPreferences();
 circle.readConfirmationLink();
 function positionAssistantShortcut(){
-  const navigationHeight=Math.max($('mobile-nav').getBoundingClientRect().height,$('menu-toggle').getBoundingClientRect().height);
+  const navigationHeight=$('menu-toggle').getBoundingClientRect().height || $('mobile-nav').getBoundingClientRect().height;
   document.documentElement.style.setProperty('--assistant-bottom',`${navigationHeight+16}px`);
+  document.documentElement.style.setProperty('--navigation-height',`${navigationHeight}px`);
 }
 const shortcutPosition=new ResizeObserver(positionAssistantShortcut);
 for(const id of ['mobile-nav','menu-toggle'])shortcutPosition.observe($(id));

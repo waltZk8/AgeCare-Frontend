@@ -21,6 +21,7 @@ export class ApiClient {
       const r = await this.fetch(url.href, {method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store'});
       const data = await r.json().catch(() => null);
       if (epoch !== this.epoch) { const e = new Error('Sesión cerrada.'); e.cancelled = true; throw e; }
+      if (r.ok && r.status === 204) return {};
       if (!r.ok) { if (r.status === 401 && auth) this.logout(); const message = data?.error?.message; const fallback = [502,503,504].includes(r.status) ? `El servidor no está disponible temporalmente (HTTP ${r.status}). Espera a que Render esté listo y vuelve a intentarlo.` : 'No se pudo completar la operación.'; const e = new Error(message === 'Protected deployment' ? 'El Preview requiere acceso de Vercel. Vuelve a abrir esta misma URL e inicia sesión en Vercel antes de reintentar.' : message || fallback); e.status = r.status; throw e; }
       if (!data || typeof data !== 'object') throw new Error('El servidor no devolvió una respuesta válida.');
       return data;
@@ -56,4 +57,12 @@ export class ApiClient {
   acceptInvitation(token) { return this.request('/invitations/accept', {method:'POST',body:{token}}); }
   messages(id, page = 1) { return this.request(`/patients/${id}/messages`, {query:{page,page_size:30}}); }
   sendMessage(id, text) { return this.request(`/patients/${id}/messages`, {method:'POST',body:{text}}); }
+  controls(id, page=1) { return this.request(`/patients/${id}/controls`, {query:{page}}); }
+  createControl(id, body) { return this.request(`/patients/${id}/controls`, {method:'POST',body}); }
+  updateControl(id, controlId, body) { return this.request(`/patients/${id}/controls/${controlId}`, {method:'PATCH',body}); }
+  deleteControl(id, controlId, version) { return this.request(`/patients/${id}/controls/${controlId}`, {method:'DELETE',query:{version}}); }
+  photos(id) { return this.request(`/patients/${id}/photos`); }
+  photo(id, photoId) { return this.request(`/patients/${id}/photos/${photoId}`); }
+  uploadPhoto(id, body) { return this.request(`/patients/${id}/photos`, {method:'POST',body}); }
+  deletePhoto(id, photoId) { return this.request(`/patients/${id}/photos/${photoId}`, {method:'DELETE'}); }
 }
