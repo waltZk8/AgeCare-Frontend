@@ -6,7 +6,10 @@ import {createMarketplaceUI} from './marketplace.mjs';
 const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
-let account=null,records=new Map(),currentView='today';
+let account=null,records=new Map(),currentView='today',hasCareMembership=false;
+const caregiverEntryNavigation=[['marketplace','💬','Consultas'],['caregiver-profile','🤝','Mi perfil'],['account','👤','Mi cuenta'],['accessibility','♿','Accesibilidad']];
+const caregiverEntryViews=new Set(caregiverEntryNavigation.map(([id])=>id));
+const caregiverWaiting=()=>account?.profile_role==='caregiver' && !hasCareMembership;
 let navigation = [['today','🏡','Inicio'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Chat'],['marketplace','🤝','Cuidadoras'],['more','⋯','Más']];
 const roleNavigation={
   family:navigation,
@@ -17,12 +20,21 @@ const roleNavigation={
 function applyRole(){
   const record=records.get($('patient-id').value),role=record?.role || account?.profile_role || 'family';
   const label=roleLabels[role] || 'Integrante';
+  const waiting=caregiverWaiting();document.body.dataset.caregiverWaiting=String(waiting);
   document.body.dataset.profile=role;
   $('role-label').textContent=label;$('profile-description').textContent=`${label}${record?.is_owner?' · Familiar responsable':record?' · Integrante del círculo':' · Perfil de cuenta'}`;
+  if(waiting)$('profile-description').textContent='Cuidador · Sin círculo vinculado';
+  document.querySelector('.page-head .badge').textContent=waiting?'Tu espacio profesional':'Mi círculo de cuidado';
+  document.querySelector('.mobile-brand').dataset.page=waiting?'marketplace':'today';
+  document.querySelector('.shell-topbar [data-page=notifications]').hidden=waiting;
+  document.querySelectorAll('[data-view=more] [data-page]').forEach(button=>button.hidden=waiting && !caregiverEntryViews.has(button.dataset.page));
   $('account-role').textContent='Perfil de cuenta: '+(roleLabels[account?.profile_role] || 'Familia');
   $('add-person').hidden=account?.profile_role !== 'family';
   $('market-entry').hidden=!['family','caregiver'].includes(account?.profile_role);
-  navigation=roleNavigation[role] || roleNavigation.family;
+  $('market-profile-entry').hidden=account?.profile_role!=='caregiver';
+  $('caregiver-entry-note').hidden=!waiting;
+  $('assistant-shortcut').hidden=waiting || currentView==='assistant';
+  navigation=waiting?caregiverEntryNavigation:roleNavigation[role] || roleNavigation.family;
   renderNavigation();
 }
 function renderNavigation(){
@@ -50,6 +62,7 @@ const views = {
   calendar:['📅','Controles','Fechas y notas compartidas con el círculo de cuidado.'],
   chat:['💬','Chat familiar','Conversa con las personas invitadas al círculo de cuidado.'],
   marketplace:['🤝','Cuidadoras','Acompañamiento y coordinación.'],
+  'caregiver-profile':['🤝','Mi perfil de cuidador','Decide cómo presentarte y si quieres publicar tu perfil.'],
   medications:['💊','Medicinas','Plan de medicamentos y confirmaciones.'],
   photos:['🖼️','Fotos','Recuerdos compartidos.'],
   entertainment:['🎈','Diversión','Juegos y actividades.'],
@@ -86,11 +99,12 @@ renderNavigation();
 function showView(id, focus = true) {
   if(id==='routine')id='calendar';
   if (!views[id]) return;
+  if(caregiverWaiting() && !caregiverEntryViews.has(id))id='marketplace';
   document.body.dataset.view=id;
   currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);marketplace.open(id);
-  $('assistant-shortcut').hidden=id==='assistant';
-  const [icon,title,description] = views[id];
-  const active = pending[id] ? 'pending' : id;
+  $('assistant-shortcut').hidden=caregiverWaiting() || id==='assistant';
+  const [icon,title,description] = id==='marketplace' && account?.profile_role==='caregiver' ? ['💬','Consultas de familias','Recibe consultas y coordina tu disponibilidad.'] : views[id];
+  const active = pending[id] ? 'pending' : id==='caregiver-profile'?'marketplace':id;
   if (id === 'entertainment') renderGames();
   document.querySelectorAll('#session [data-view]').forEach(view => view.hidden = view.dataset.view !== active);
   $('page-icon').textContent = icon; $('page-title').textContent = title; $('page-description').textContent = description;
@@ -110,10 +124,11 @@ const say = (message, error = false) => { $('status').textContent = message; $('
 function clearAnswer() { $('answer').textContent = ''; $('sources').textContent = ''; $('answer-panel').hidden = true; }
 function signedOut() {
   api.logout(); detailVersion++;
-  account=null;records.clear();circle.reset();sharedCare.reset();marketplace.reset();comfort.stop();
+  account=null;hasCareMembership=false;records.clear();circle.reset();sharedCare.reset();marketplace.reset();comfort.stop();
   document.body.dataset.signedIn = 'false';
   delete document.documentElement.dataset.appActive;
   delete document.body.dataset.profile;
+  delete document.body.dataset.caregiverWaiting;
   document.body.dataset.menuOpen = 'false'; $('menu-toggle').setAttribute('aria-expanded','false');
   $('entry').insertBefore($('status'),$('access')); $('access-topbar').append($('preferences'));
   document.querySelector('.skip-link').href = '#access-title';
@@ -169,6 +184,8 @@ async function patients() {
   const selected = $('patient-id').value;
   const result = await api.patients(page);
   if (!Array.isArray(result.items)) throw new Error('El listado no pudo leerse.');
+  if(page===1)hasCareMembership=result.items.length>0;
+  else if(result.items.length)hasCareMembership=true;
   records=new Map(result.items.map(record=>[record.patient_id,record]));
   $('patients').replaceChildren(); $('patient-id').replaceChildren();
   $('page-label').textContent = `Página ${page}`; $('next').dataset.more = String(result.items.length === 20);
@@ -191,6 +208,7 @@ async function patients() {
 async function signedIn() {
   const user = await api.me();
   account={...user,profile_role:user.profile_role || 'family'};
+  hasCareMembership=false;applyRole();
   $('name').textContent = user.full_name;
   $('account-name').textContent = user.full_name; $('account-email').textContent = user.email || '';
   $('session-status').append($('status')); $('session-preferences').append($('preferences'));
