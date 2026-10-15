@@ -4,16 +4,17 @@ const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
 let account=null,records=new Map(),currentView='today';
-let navigation = [['today','🏡','Inicio'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Familia'],['marketplace','🤝','Cuidadoras'],['more','⋯','Más']];
+let navigation = [['today','🏡','Inicio'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Chat'],['marketplace','🤝','Cuidadoras'],['more','⋯','Más']];
 const roleNavigation={
   family:navigation,
-  caregiver:[['today','🌤️','Turno'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Familia'],['circle','👥','Equipo'],['more','⋯','Más']],
-  doctor:[['today','🩺','Resumen'],['health','❤️','Salud'],['medications','💊','Medicinas'],['calendar','📅','Agenda'],['chat','💬','Equipo'],['more','⋯','Más']],
-  elder:[['today','🏡','Inicio'],['chat','💬','Familia'],['routine','🗓️','Mi día'],['entertainment','🎈','Diversión'],['more','⋯','Más']]
+  caregiver:[['today','🌤️','Turno'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Chat'],['circle','👥','Equipo'],['more','⋯','Más']],
+  doctor:[['today','🩺','Resumen'],['health','❤️','Salud'],['medications','💊','Medicinas'],['calendar','📅','Agenda'],['chat','💬','Chat'],['more','⋯','Más']],
+  elder:[['today','🏡','Inicio'],['chat','💬','Chat'],['routine','🗓️','Mi día'],['entertainment','🎈','Diversión'],['more','⋯','Más']]
 };
 function applyRole(){
   const record=records.get($('patient-id').value),role=record?.role || account?.profile_role || 'family';
   const label=roleLabels[role] || 'Integrante';
+  document.body.dataset.profile=role;
   $('role-label').textContent=label;$('profile-description').textContent=`${label}${record?.is_owner?' · Familiar responsable':record?' · Integrante del círculo':' · Perfil de cuenta'}`;
   $('account-role').textContent='Perfil de cuenta: '+(roleLabels[account?.profile_role] || 'Familia');
   $('add-person').hidden=account?.profile_role !== 'family';
@@ -43,7 +44,7 @@ const views = {
   about:['💛','Acerca de AgeCare','El cuidado, en un mismo lugar.'],
   routine:['🗓️','Rutina','Actividades y organización del día.'],
   calendar:['📅','Calendario','Controles y encuentros.'],
-  chat:['💬','Familia','Contacto con el círculo de cuidado.'],
+  chat:['💬','Chat familiar','Conversa con las personas invitadas al círculo de cuidado.'],
   marketplace:['🤝','Cuidadoras','Acompañamiento y coordinación.'],
   medications:['💊','Medicinas','Plan de medicamentos y confirmaciones.'],
   photos:['🖼️','Fotos','Recuerdos compartidos.'],
@@ -85,6 +86,7 @@ renderNavigation();
 function showView(id, focus = true) {
   if (!views[id]) return;
   currentView=id;circle.open(id);
+  $('assistant-shortcut').hidden=id==='assistant';
   const [icon,title,description] = views[id];
   const active = pending[id] ? 'pending' : id;
   if (id === 'entertainment') renderGames();
@@ -108,6 +110,7 @@ function signedOut() {
   api.logout(); detailVersion++;
   account=null;records.clear();circle.reset();
   document.body.dataset.signedIn = 'false';
+  delete document.body.dataset.profile;
   document.body.dataset.menuOpen = 'false'; $('menu-toggle').setAttribute('aria-expanded','false');
   $('entry').insertBefore($('status'),$('access')); $('access-topbar').append($('preferences'));
   document.querySelector('.skip-link').href = '#access-title';
@@ -130,6 +133,7 @@ function setBusy(value) {
     $('previous').disabled = page <= 1;
     $('next').disabled = $('next').dataset.more !== 'true';
   }
+  document.querySelectorAll('[data-assistant-question]').forEach(button=>button.disabled=value || !$('patient-id').value);
 }
 async function perform(action, message = 'Procesando…') {
   if (busy) return;
@@ -144,6 +148,7 @@ async function detail() {
   applyRole();circle.contextChanged();
   clearAnswer(); $('patient-details').hidden = true; $('patient-details').textContent = ''; $('ask').disabled = !id || busy;
   $('no-record').hidden = false; $('assistant-person').textContent = 'Selecciona una persona para consultar.';
+  document.querySelectorAll('[data-assistant-question]').forEach(button=>button.disabled=busy || !id);
   $('home-person').textContent = 'Tu círculo de cuidado'; $('home-notes').textContent = 'Selecciona una ficha para consultar sus notas.'; $('person-avatar').textContent = 'AC';
   if (!id) return;
   try {
@@ -218,6 +223,10 @@ $('patient').addEventListener('submit', e => {e.preventDefault(); perform(async 
   await api.createPatient(data); e.target.reset(); $('add-person').open = false; page = 1; await patients(); say('La ficha quedó guardada. Puedes volver a consultarla al iniciar sesión.');
 }, 'Guardando ficha…');});
 $('patient-id').addEventListener('change', detail);
+document.querySelectorAll('[data-assistant-question]').forEach(button=>button.addEventListener('click',()=>{
+  if(busy || !$('patient-id').value)return;
+  const input=$('assistant').elements.namedItem('text');input.value=button.dataset.assistantQuestion;input.focus();
+}));
 $('assistant').addEventListener('submit', e => {e.preventDefault(); const id = $('patient-id').value;
   perform(async () => {
     clearAnswer(); const text = new FormData(e.target).get('text').trim();
@@ -258,3 +267,11 @@ $('registration-role').addEventListener('change',()=>{
 });
 applyPreferences();
 circle.readConfirmationLink();
+function positionAssistantShortcut(){
+  const navigationHeight=Math.max($('mobile-nav').getBoundingClientRect().height,$('menu-toggle').getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--assistant-bottom',`${navigationHeight+16}px`);
+}
+const shortcutPosition=new ResizeObserver(positionAssistantShortcut);
+for(const id of ['mobile-nav','menu-toggle'])shortcutPosition.observe($(id));
+window.addEventListener('resize',positionAssistantShortcut);
+positionAssistantShortcut();

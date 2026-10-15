@@ -1,5 +1,7 @@
 # Primera integración web con el backend
 
+El estado del producto y el orden de integración están en [docs/PLAN_INTEGRACION.md](docs/PLAN_INTEGRACION.md). La existencia de una función en la presentación local no acredita su integración con el servidor.
+
 Ruta de prueba: `/conectado`. Root Directory sigue siendo `demo-web`; no requiere variables nuevas en Vercel.
 
 ## Implementado en esta ruta
@@ -61,3 +63,15 @@ Los tests de navegador locales usan respuestas simuladas; deben complementarse c
 ## Diagnóstico de espera en el acceso
 
 El cliente distingue timeout de inicio de sesión, registro, consulta y guardado. Un registro con respuesta incierta pide intentar iniciar sesión antes de volver a crearlo; no se reintentan escrituras automáticamente. Las respuestas HTML 502/503/504 de una pasarela muestran el estado HTTP sin atribuir el fallo a la contraseña. Se aprobaron las ocho pruebas enfocadas de `connected-api.test.mjs` y `git diff --check`. Este ajuste de mensajes no demuestra que el problema de conectividad del despliegue esté resuelto.
+
+## Chat y asistente visibles — siguiente incremento
+
+La navegación identifica el Chat y el responsable puede abrir invitaciones desde esa pantalla. El número de integrantes y el estado de un círculo con una sola persona proceden de la API; no se precargan conversaciones de la presentación. El chat sigue compartiendo texto entre las cuentas autorizadas. Audio/fotos y el marketplace real permanecen pendientes.
+
+Una respuesta 401 durante la consulta de mensajes o integrantes devuelve al acceso y limpia la sesión visible, incluso cuando el cliente ya canceló las solicitudes al borrar el token. Las respuestas tardías de otro círculo no sobrescriben su resumen de integrantes.
+
+El botón flotante Asistente IA abre la consulta de la persona seleccionada. Se sitúa sobre la navegación móvil, desaparece fuera de sesión y cuando el asistente ya está abierto, y mantiene tamaño táctil con texto grande. Las preguntas sugeridas rellenan el campo para revisar/editar antes de enviar; tocar una sugerencia no consulta automáticamente al proveedor. Esta mejora de acceso no incorpora memoria conversacional ni nuevas fuentes de datos.
+
+Verificación de este incremento: 52/52 pruebas Node aprobadas, QA local de acceso/navegación/preguntas/estado vacío a 390×844, 1024×768 y 1280×900, tema oscuro y texto al 200 %. Se repitió el recorrido de cuatro cuentas con API/base efímera reales y correo sustituido: confirmaciones, invitaciones, mensajes compartidos y persistencia al reingresar. Las capturas se revisaron localmente; esto no acredita validación en dispositivos físicos ni el fallo concreto comunicado por Walter en producción.
+
+QA reproducible de interfaz: `node scripts/qa-connected-navigation.cjs` desde `demo-web`, con Playwright disponible y `QA_OUTPUT_DIR` apuntando fuera del repositorio. `PLAYWRIGHT_MODULE` permite indicar una instalación existente de Playwright. Usa un servidor local y API simulada; no registra cuentas, manda correos ni consulta NVIDIA en producción.
