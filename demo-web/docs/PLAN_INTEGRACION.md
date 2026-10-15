@@ -15,7 +15,7 @@ Estado revisado: 15 de octubre de 2026. Este archivo describe la integración we
 | Chistes y lectura en voz alta | Seis chistes, lectura de pantalla/mensajes/respuesta con voz local española. Conexión probada con síntesis sustituida. | Pendiente probar sonido en teléfono y WebView; depende de una voz local disponible. |
 | Fotos familiares | Carga por Familia y consulta privada por integrantes; recorrido local entre dos cuentas con API/base reales. | Pendiente desplegar y revisar. 20 fotos/círculo, 200 globales en PostgreSQL para el piloto. |
 | Controles | Fecha y notas compartidas, edición con versión y permisos de servidor; pruebas locales entre cuentas. | Sin archivos, horas ni recordatorios, según elección de Walter. Pendiente desplegar. |
-| Marketplace | Solo existe el flujo local de la presentación; la interfaz conectada indica En preparación. | Catálogo, consultas y respuestas reales pendientes. |
+| Marketplace | Implementado en rama: perfil voluntario, catálogo, consulta/respuesta privada, aceptación/descarte y reingreso. QA local de tres cuentas y seis pruebas de API. | Publicación pendiente; una consulta por pareja, sin pagos ni acreditación profesional. Ver MARKETPLACE.md. |
 | Actividades de rutina, Salud detallada, medicinas y alertas | Experiencia local de referencia conservada. | Pendientes de integración con permisos y persistencia del servidor. Los controles simples tienen su propio incremento. |
 
 ## Regla de trabajo
@@ -33,7 +33,7 @@ Cada módulo debe completar un recorrido de principio a fin, con permisos en ser
 
 Cierre: recorrido de cuatro cuentas en QA local, revisión a 390×844 y 1024×768, 200 % de texto y comprobación posterior del usuario en Preview/producción.
 
-## 2. Marketplace Familia ↔ Cuidador — siguiente módulo funcional
+## 2. Marketplace Familia ↔ Cuidador — implementado, pendiente de publicación
 
 Primero cerrar el incremento solicitado de fotos, fecha/notas de controles y recuperación de lectura/chistes: 53 pruebas Node, 48 Python y recorrido local entre Familia/Adulto mayor aprobados; falta despliegue del backend, Preview y comprobación del usuario. No requiere configuración nueva ni entrega APK. Después continúa este módulo de marketplace.
 
@@ -71,4 +71,4 @@ Cierre: criterios por módulo, auditoría y casos de acceso indebido antes de pr
 
 ## Evidencia y publicación
 
-Entregar PR revisable por repositorio cuando hay dependencia API/interfaz. No fusionar ni desplegar main desde el agente. Antes de fusionar, indicar qué se implementó, qué se probó localmente, qué comprobó el usuario y qué queda pendiente. Después de publicar y comprobar el incremento solicitado de fotos/controles/lectura, continúa el marketplace; no retrasarlo mediante retoques visuales sin un defecto concreto.
+Entregar PR revisable por repositorio cuando hay dependencia API/interfaz. Walter autorizó el 15 de octubre avanzar y publicar autónomamente sin gastos. Se conserva trabajo en ramas y PR, pruebas previas y comprobación del despliegue; no editar main directamente. Antes de fusionar, indicar qué se implementó, qué se probó localmente, qué comprobó el usuario y qué queda pendiente. Después de publicar y comprobar el incremento solicitado de fotos/controles/lectura, continúa el marketplace; no retrasarlo mediante retoques visuales sin un defecto concreto.

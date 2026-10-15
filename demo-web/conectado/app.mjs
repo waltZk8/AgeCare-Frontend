@@ -2,6 +2,7 @@ import {ApiClient} from './api-client.mjs';
 import {createCircleUI,roleLabels} from './circle.mjs';
 import {createComfortUI} from './comfort.mjs';
 import {createSharedCareUI} from './shared-care.mjs';
+import {createMarketplaceUI} from './marketplace.mjs';
 const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
@@ -9,7 +10,7 @@ let account=null,records=new Map(),currentView='today';
 let navigation = [['today','🏡','Inicio'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Chat'],['marketplace','🤝','Cuidadoras'],['more','⋯','Más']];
 const roleNavigation={
   family:navigation,
-  caregiver:[['today','🌤️','Turno'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Chat'],['circle','👥','Equipo'],['more','⋯','Más']],
+  caregiver:[['today','🌤️','Turno'],['health','❤️','Salud'],['routine','🗓️','Rutina'],['chat','💬','Chat'],['marketplace','🤝','Consultas'],['more','⋯','Más']],
   doctor:[['today','🩺','Resumen'],['health','❤️','Salud'],['medications','💊','Medicinas'],['calendar','📅','Agenda'],['chat','💬','Chat'],['more','⋯','Más']],
   elder:[['today','🏡','Inicio'],['chat','💬','Chat'],['routine','🗓️','Mi día'],['entertainment','🎈','Diversión'],['more','⋯','Más']]
 };
@@ -20,6 +21,7 @@ function applyRole(){
   $('role-label').textContent=label;$('profile-description').textContent=`${label}${record?.is_owner?' · Familiar responsable':record?' · Integrante del círculo':' · Perfil de cuenta'}`;
   $('account-role').textContent='Perfil de cuenta: '+(roleLabels[account?.profile_role] || 'Familia');
   $('add-person').hidden=account?.profile_role !== 'family';
+  $('market-entry').hidden=!['family','caregiver'].includes(account?.profile_role);
   navigation=roleNavigation[role] || roleNavigation.family;
   renderNavigation();
 }
@@ -55,7 +57,6 @@ const views = {
   circle:['👥','Mi círculo','Integrantes e invitaciones.']
 };
 const pending = {
-  marketplace:'Las consultas a cuidadoras se habilitarán en una próxima etapa. Todavía no puedes contactar ni contratar desde esta pantalla.',
   medications:'El plan de medicamentos se habilitará en una próxima etapa. Esta pantalla todavía no registra dosis ni administraciones.',
   notifications:'Los avisos y recordatorios se habilitarán en una próxima etapa. Todavía no se envían notificaciones desde esta cuenta.'
 };
@@ -86,7 +87,7 @@ function showView(id, focus = true) {
   if(id==='routine')id='calendar';
   if (!views[id]) return;
   document.body.dataset.view=id;
-  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);
+  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);marketplace.open(id);
   $('assistant-shortcut').hidden=id==='assistant';
   const [icon,title,description] = views[id];
   const active = pending[id] ? 'pending' : id;
@@ -109,7 +110,7 @@ const say = (message, error = false) => { $('status').textContent = message; $('
 function clearAnswer() { $('answer').textContent = ''; $('sources').textContent = ''; $('answer-panel').hidden = true; }
 function signedOut() {
   api.logout(); detailVersion++;
-  account=null;records.clear();circle.reset();sharedCare.reset();comfort.stop();
+  account=null;records.clear();circle.reset();sharedCare.reset();marketplace.reset();comfort.stop();
   document.body.dataset.signedIn = 'false';
   delete document.documentElement.dataset.appActive;
   delete document.body.dataset.profile;
@@ -268,6 +269,9 @@ const sharedCare=createSharedCareUI({api,context:()=>({account,record:records.ge
   onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
 });
 const comfort=createComfortUI();
+const marketplace=createMarketplaceUI({api,context:()=>({account,busy}),perform,say,
+  onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
+});
 $('registration-role').addEventListener('change',()=>{
   const role=$('registration-role').value;
   $('registration-role-help').textContent=role==='family' ? 'Como Familia podrás crear un círculo de cuidado y añadir a la persona que acompañas.' : `Tu perfil será ${roleLabels[role]}. Para acceder a una persona, confirma tu correo y acepta la invitación del familiar responsable.${role==='doctor'?' Este perfil declarado no acredita una habilitación profesional.':''}`;

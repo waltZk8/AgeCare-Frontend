@@ -65,4 +65,12 @@ export class ApiClient {
   photo(id, photoId) { return this.request(`/patients/${id}/photos/${photoId}`); }
   uploadPhoto(id, body) { return this.request(`/patients/${id}/photos`, {method:'POST',body}); }
   deletePhoto(id, photoId) { return this.request(`/patients/${id}/photos/${photoId}`, {method:'DELETE'}); }
+  marketProfile() { return this.request('/marketplace/profile'); }
+  saveMarketProfile(body) { return this.request('/marketplace/profile', {method:'PUT',body}); }
+  caregivers(page=1,q='') { return this.request('/marketplace/caregivers', {query:{page,q}}); }
+  inquiries(page=1) { return this.request('/marketplace/inquiries', {query:{page}}); }
+  startInquiry(body) { return this.request('/marketplace/inquiries', {method:'POST',body}); }
+  inquiryMessages(id,page=1) { return this.request(`/marketplace/inquiries/${id}/messages`, {query:{page}}); }
+  sendInquiryMessage(id,body) { return this.request(`/marketplace/inquiries/${id}/messages`, {method:'POST',body}); }
+  changeInquiry(id,body) { return this.request(`/marketplace/inquiries/${id}`, {method:'PATCH',body}); }
 }
