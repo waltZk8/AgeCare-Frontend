@@ -30,7 +30,8 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
         const author=document.createElement('strong');author.textContent=`${item.author} · ${roleLabels[item.author_role] || 'Integrante'}`;
         const text=document.createElement('p');text.textContent=item.text;
         const time=document.createElement('small');const date=new Date(item.created_at);time.textContent=Number.isNaN(date.getTime()) ? '' : date.toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'short',timeStyle:'short'});
-        message.append(author,text,time);list.append(message);
+        const listen=document.createElement('button');listen.type='button';listen.className='secondary';listen.dataset.readMessage='';listen.textContent='Escuchar mensaje';
+        message.append(author,text,time,listen);list.append(message);
       }
       if(!data.items.length) list.textContent='Aún no hay mensajes. Escribe el primero; quedará guardado en este círculo.';
       if(nearEnd) list.scrollTop=list.scrollHeight;

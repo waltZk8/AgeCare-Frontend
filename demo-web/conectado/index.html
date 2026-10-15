@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>AgeCare</title>
   <link rel="stylesheet" href="/styles.css">
@@ -57,6 +57,7 @@
         <div id="session-status"></div>
         <p id="email-banner" class="status" hidden></p>
         <section class="page-head"><span id="page-icon" class="page-symbol" aria-hidden="true">🏡</span><div><span class="badge">Mi círculo de cuidado</span><h1 id="page-title" tabindex="-1">Inicio</h1><p id="page-description">Observa, coordina y acompaña.</p></div></section>
+        <div class="reading-toolbar" aria-label="Lectura en voz alta"><button id="read-screen" class="secondary" type="button" title="Leer con una voz local en español, si está disponible">🔊 Escuchar pantalla</button><button id="stop-reading" class="secondary" type="button">Detener</button><span id="reading-status" role="status" aria-live="polite"></span></div>
         <section class="patient-strip context-strip"><div class="avatar" id="person-avatar" aria-hidden="true">AC</div><label class="grow">Persona a mi cuidado<select id="patient-id"><option value="">Añade una persona para comenzar</option></select></label><button class="secondary" data-page="health" type="button">Ver ficha</button></section>
         <section data-view="today">
           <div class="grid shell-grid">
@@ -80,19 +81,19 @@
           </details>
         </section><section class="card selected-record"><h2>Ficha seleccionada</h2><div id="patient-details" class="record" hidden></div><p id="no-record">Selecciona o añade una persona para consultar su ficha.</p></section></section>
         <section data-view="assistant" hidden><section class="card assistant-card" aria-labelledby="assistant-title">
-          <span class="badge accent">Asistente AgeCare</span><h3 id="assistant-title">Consulta lo que está registrado</h3><p>El asistente puede resumir la ficha básica y sus notas. Si falta información, debe indicarlo.</p>
+          <span class="badge accent">Asistente AgeCare</span><h3 id="assistant-title">Consulta lo que está registrado</h3><p>Consulta la ficha, sus notas y hasta 20 controles por fecha. Si falta información, el asistente debe indicarlo.</p>
           <form id="assistant">
             <p id="assistant-person" class="record">Selecciona una persona para consultar.</p>
             <fieldset class="assistant-prompts"><legend>Puedes empezar con una pregunta</legend><button type="button" class="secondary" data-assistant-question="Resume la información registrada de esta persona.">Resumir ficha</button><button type="button" class="secondary" data-assistant-question="¿Qué próximo control aparece en las notas? Si no hay uno registrado, indícalo.">Próximo control</button><button type="button" class="secondary" data-assistant-question="¿Qué condiciones están registradas en esta ficha?">Condiciones registradas</button></fieldset>
             <label>Tu pregunta<textarea name="text" required minlength="1" maxlength="500" placeholder="¿Cuándo es el próximo control registrado?"></textarea></label>
             <button id="ask" type="submit" class="primary" disabled>Consultar al asistente</button>
           </form>
-          <div id="answer-panel" class="answer-panel" hidden><h4>Respuesta</h4><p id="answer" aria-live="polite"></p><p id="sources" class="field-note"></p></div>
+          <div id="answer-panel" class="answer-panel" hidden><h4>Respuesta</h4><p id="answer" aria-live="polite"></p><p id="sources" class="field-note"></p><button type="button" class="secondary" data-read-answer>Escuchar respuesta</button></div>
           <p class="field-note">Comprueba las respuestas con el registro original. El asistente no sustituye al equipo de salud.</p>
         </section></section>
         <section data-view="more" hidden><div class="more-menu">
           <button class="item item-button" data-page="assistant"><span class="item-icon" aria-hidden="true">✨</span><span class="grow"><strong>Asistente AgeCare</strong><small>Consulta lo que está registrado</small></span></button>
-          <button class="item item-button" data-page="calendar"><span class="item-icon" aria-hidden="true">📅</span><span class="grow"><strong>Calendario</strong><small>Controles y encuentros</small></span></button>
+          <button class="item item-button" data-page="calendar"><span class="item-icon" aria-hidden="true">📅</span><span class="grow"><strong>Controles</strong><small>Fechas y notas compartidas</small></span></button>
           <button class="item item-button" data-page="medications"><span class="item-icon" aria-hidden="true">💊</span><span class="grow"><strong>Medicinas</strong><small>Plan y confirmaciones</small></span></button>
           <button class="item item-button" data-page="photos"><span class="item-icon" aria-hidden="true">🖼️</span><span class="grow"><strong>Fotos</strong><small>Recuerdos compartidos</small></span></button>
           <button class="item item-button" data-page="entertainment"><span class="item-icon" aria-hidden="true">🎈</span><span class="grow"><strong>Diversión</strong><small>Juegos y actividades</small></span></button>
@@ -113,7 +114,15 @@
             <p class="field-note">Solo los integrantes pueden acceder. Los mensajes nuevos se consultan automáticamente mientras tienes esta sección abierta. Aquí se comparten mensajes de texto; fotos y audio se incorporarán en otra etapa.</p>
           </article>
         </section>
-        <section data-view="entertainment" hidden><p>Actividades tranquilas, sin cronómetro ni evaluación clínica.</p><div id="games"></div></section>
+        <section data-view="entertainment" hidden><article class="card joke-card"><span aria-hidden="true">😄</span><h2>Un momento para sonreír</h2><p id="joke-text" aria-live="polite"></p><div class="record-actions"><button id="next-joke" class="primary" type="button">Otro chiste</button><button id="listen-joke" class="secondary" type="button">🔊 Escuchar chiste</button></div></article><p>Actividades tranquilas, sin cronómetro ni evaluación clínica.</p><div id="games"></div></section>
+        <section data-view="calendar" hidden>
+          <article class="card"><div class="card-heading"><h2>Controles registrados</h2><button id="controls-refresh" class="secondary" type="button">Actualizar</button></div><p>Registra la fecha y las notas del control. Los integrantes del círculo podrán consultarlas.</p><p id="control-empty">Selecciona una persona.</p><div id="control-list" class="list"></div><div class="pagination"><button id="control-previous" class="secondary" type="button" disabled>Anterior</button><span id="control-page">Página 1</span><button id="control-next" class="secondary" type="button" disabled>Siguiente</button></div></article>
+          <article class="card"><form id="control-form" hidden><h2>Añadir o editar control</h2><label>Fecha del control<input name="control_date" type="date" required></label><label>Notas<textarea name="notes" required maxlength="1200" placeholder="Por ejemplo: control de seguimiento en el centro de salud."></textarea></label><div class="record-actions"><button id="control-save" class="primary" type="submit">Guardar control</button><button id="control-cancel" class="secondary" type="button" hidden>Cancelar edición</button></div></form><p class="field-note">Aquí se guardan fecha y notas. Todavía no se generan recordatorios ni se adjuntan documentos.</p></article>
+        </section>
+        <section data-view="photos" hidden>
+          <article class="card"><div class="card-heading"><h2>Fotos de mi familia</h2><button id="photos-refresh" class="secondary" type="button">Actualizar</button></div><p id="photo-empty">Selecciona una persona para ver las fotos de su círculo.</p><figure class="family-gallery"><img id="family-photo" alt="" hidden><figcaption id="photo-caption"></figcaption></figure><div class="pagination"><button id="photo-previous" class="secondary" type="button" disabled>Anterior</button><span id="photo-position"></span><button id="photo-next" class="secondary" type="button" disabled>Siguiente</button></div><button id="photo-delete" class="secondary" type="button" hidden>Eliminar foto</button></article>
+          <form id="photo-form" class="card" hidden><h2>Compartir una foto</h2><label>Descripción<input name="caption" required maxlength="200" placeholder="Un recuerdo para compartir"></label><label>Foto<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary" type="submit">Subir foto al círculo</button><p class="field-note">Los integrantes de este círculo podrán verla. Usa imágenes ficticias durante estas pruebas.</p></form>
+        </section>
         <section data-view="about" hidden><article class="card about-card"><img src="/assets/agecare-logo-transparente.png" class="about-logo" alt="AgeCare"><h2>AgeCare</h2><p>Un espacio para organizar el cuidado y mantener el contacto.</p><p>En esta etapa puedes guardar fichas básicas y consultar sus notas con el asistente. La integración del resto de las secciones continúa.</p></article></section>
         <section data-view="pending" hidden><article class="card"><span class="badge">En preparación</span><h2 id="pending-title"></h2><p id="pending-message"></p><button class="secondary" data-page="health">Consultar fichas y notas</button></article></section>
         <footer>Usa información ficticia durante estas pruebas. Las secciones indicadas como «En preparación» todavía no realizan operaciones.</footer>
@@ -121,10 +130,12 @@
       <nav id="mobile-nav" class="mobile-nav" aria-label="Navegación principal"></nav>
       <button id="menu-toggle" class="shell-menu" type="button" aria-controls="mobile-nav" aria-expanded="false">☰ Secciones</button>
       <button id="assistant-shortcut" class="assistant-shortcut" type="button" data-page="assistant" aria-controls="assistant" aria-label="Abrir asistente IA de AgeCare"><span aria-hidden="true">✨</span> Asistente IA</button>
+      <dialog id="delete-record" aria-labelledby="delete-description"><p id="delete-description"></p><div class="record-actions"><button id="delete-cancel" class="secondary" type="button">Cancelar</button><button id="delete-confirm" class="primary" type="button">Eliminar</button></div></dialog>
     </section>
     <footer id="entry-footer">Pruebas con información ficticia. <a href="/presentacion">Ver la presentación visual de AgeCare</a></footer>
   </main>
   <script src="/mvp-games.js"></script>
+  <script src="/mvp-accessibility.js"></script>
   <script type="module" src="/conectado/app.mjs"></script>
 </body>
 </html>

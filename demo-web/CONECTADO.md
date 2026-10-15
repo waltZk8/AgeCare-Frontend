@@ -18,7 +18,7 @@ Ruta de prueba: `/conectado`. Root Directory sigue siendo `demo-web`; no requier
 
 No funcionan aquí las credenciales públicas del MVP visual: primero se registra una cuenta mediante el formulario conectado. El incremento de perfiles/círculo requiere el PR correspondiente del backend. Incluye cuatro perfiles declarados, confirmación de correo, invitaciones ligadas al destinatario y chat textual guardado en la base. Elegir un perfil no concede acceso a una ficha: el familiar responsable asigna la membresía. La habilitación profesional del perfil Médico no está validada.
 
-Salud detallada, documentos, rutina/calendario compartidos, marketplace, fotos/voz compartidas y notificaciones push siguen pendientes. Recuperación de contraseña y consentimientos para uso de datos reales también. Usar exclusivamente información ficticia durante estas pruebas.
+Salud detallada, documentos, actividades de rutina, marketplace, mensajes de audio y notificaciones push siguen pendientes. Los controles por fecha/notas, la galería del círculo y la lectura local se describen en la actualización del 15 de octubre al final. Recuperación de contraseña y consentimientos para uso de datos reales también siguen pendientes. Usar exclusivamente información ficticia durante estas pruebas.
 
 Las secciones que dependen de esos módulos presentan En preparación y explican sus límites. Su presencia en el menú no significa que ya estén operativas. Este PR integra la composición visual con los servicios actuales; no completa las funciones del producto ni genera una APK.
 
@@ -66,7 +66,7 @@ El cliente distingue timeout de inicio de sesión, registro, consulta y guardado
 
 ## Chat y asistente visibles — siguiente incremento
 
-La navegación identifica el Chat y el responsable puede abrir invitaciones desde esa pantalla. El número de integrantes y el estado de un círculo con una sola persona proceden de la API; no se precargan conversaciones de la presentación. El chat sigue compartiendo texto entre las cuentas autorizadas. Audio/fotos y el marketplace real permanecen pendientes.
+La navegación identifica el Chat y el responsable puede abrir invitaciones desde esa pantalla. El número de integrantes y el estado de un círculo con una sola persona proceden de la API; no se precargan conversaciones de la presentación. El chat sigue compartiendo texto entre las cuentas autorizadas. Mensajes de audio, adjuntos dentro del chat y el marketplace real permanecen pendientes; la galería familiar es una sección independiente.
 
 Una respuesta 401 durante la consulta de mensajes o integrantes devuelve al acceso y limpia la sesión visible, incluso cuando el cliente ya canceló las solicitudes al borrar el token. Las respuestas tardías de otro círculo no sobrescriben su resumen de integrantes.
 
@@ -75,3 +75,19 @@ El botón flotante Asistente IA abre la consulta de la persona seleccionada. Se 
 Verificación de este incremento: 52/52 pruebas Node aprobadas, QA local de acceso/navegación/preguntas/estado vacío a 390×844, 1024×768 y 1280×900, tema oscuro y texto al 200 %. Se repitió el recorrido de cuatro cuentas con API/base efímera reales y correo sustituido: confirmaciones, invitaciones, mensajes compartidos y persistencia al reingresar. Las capturas se revisaron localmente; esto no acredita validación en dispositivos físicos ni el fallo concreto comunicado por Walter en producción.
 
 QA reproducible de interfaz: `node scripts/qa-connected-navigation.cjs` desde `demo-web`, con Playwright disponible y `QA_OUTPUT_DIR` apuntando fuera del repositorio. `PLAYWRIGHT_MODULE` permite indicar una instalación existente de Playwright. Usa un servidor local y API simulada; no registra cuentas, manda correos ni consulta NVIDIA en producción.
+
+## Fotos, controles y lectura — 15 de octubre de 2026
+
+Este incremento requiere desplegar primero [AgeCare-Backend PR #7](https://github.com/waltZk8/AgeCare-Backend/pull/7) y su migración `shared_care_20261014`. No necesita variables nuevas. Todavía no acredita funcionamiento en producción ni genera una APK.
+
+- Rutina/Mi día y Agenda abren Controles: fecha y notas, sin archivos, horas ni recordatorios. Familia, Cuidador y Médico del círculo pueden crear, editar y eliminar; Adulto mayor consulta. Se comprueba la versión al modificar para evitar sobrescribir cambios ajenos. El listado se actualiza cada 15 segundos mientras está abierto y sin un borrador en edición; también dispone de Actualizar.
+- Más → Fotos permite al familiar publicar JPEG/PNG/WebP con descripción. Los integrantes autorizados ven la galería del mismo paciente. El navegador reduce la imagen y el servidor vuelve a validarla/normalizarla; no hay URL pública. El autor familiar o responsable pueden eliminarla tras confirmación. Se borra la imagen visible al salir/cambiar de paciente. Límite piloto: 20 fotos por círculo y 200 globales; los JPEG se guardan en PostgreSQL. Ampliar el volumen requiere almacenamiento de objetos privado.
+- Más → Diversión recupera seis chistes y su botón de escucha. Escuchar pantalla, Detener, Escuchar mensaje y Escuchar respuesta usan la voz española local del dispositivo, tras pulsar el botón. Si no hay voz local compatible, informa el límite; no reproduce ni envía texto a un servicio externo automáticamente.
+- El contenido móvil tiene desplazamiento interno y cabecera estable; la navegación enfoca el título sin desplazar la ventana. Los juegos y los chistes conservan la posición al interactuar. Se mantiene el logo, tema y texto ajustable, así como la entrada Iniciar sesión/Crear cuenta.
+- El asistente puede consultar hasta 20 controles del paciente ordenados por fecha descendente, además de ficha/notas. No recibe las fotos ni crea controles a partir de una respuesta.
+
+Verificación: 53/53 pruebas Node y 48/48 pruebas Python. Recorrido local con API y SQLite efímeras reales entre Familia y Adulto mayor: registro, confirmación, invitación, alta/edición de control, lectura desde otra cuenta, carga/lectura/eliminación de foto, cancelación de borrado, permisos y limpieza al salir. Correo y síntesis de voz sustituidos en esa prueba; no se enviaron correos ni se usaron Neon/NVIDIA. QA de navegación adicional con API simulada incluye secciones pendientes, sesión expirada y salida durante consulta.
+
+Se revisaron 360×780, 390×844, 1024×768, 1280×900 y 844×390, sin desbordamiento horizontal ni desplazamiento de la ventana móvil; texto al 200 % y tema oscuro. No se verificó sonido en teléfono físico, WebView Android ni concurrencia real PostgreSQL. Revisar manualmente ambos perfiles en Preview después de desplegar el backend.
+
+Para repetir el recorrido integrado: `node scripts/qa-shared-care.cjs` desde `demo-web`, con `PLAYWRIGHT_MODULE`, `QA_OUTPUT_DIR` externo y `QA_BACKEND_URL` apuntando exclusivamente al servidor de pruebas local. Requiere base efímera limpia y el sustituto de correo `/__qa/mail`; no instalar ese endpoint en producción.
