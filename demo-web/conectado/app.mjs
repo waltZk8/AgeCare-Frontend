@@ -3,6 +3,7 @@ import {createCircleUI,roleLabels} from './circle.mjs';
 import {createComfortUI} from './comfort.mjs';
 import {createSharedCareUI} from './shared-care.mjs';
 import {createMarketplaceUI} from './marketplace.mjs';
+import {createRoutineUI} from './routine.mjs';
 const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
@@ -97,11 +98,10 @@ $('games').addEventListener('dragover',event=>{if(event.target.closest('.puzzle-
 $('games').addEventListener('drop',event=>{const piece=event.target.closest('.puzzle-piece');if(piece && draggedPiece !== null){event.preventDefault();games.swap(draggedPiece,Number(piece.dataset.index));draggedPiece=null;renderGames();}});
 renderNavigation();
 function showView(id, focus = true) {
-  if(id==='routine')id='calendar';
   if (!views[id]) return;
   if(caregiverWaiting() && !caregiverEntryViews.has(id))id='marketplace';
   document.body.dataset.view=id;
-  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);marketplace.open(id);
+  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);marketplace.open(id);routine.open(id);
   $('assistant-shortcut').hidden=caregiverWaiting() || id==='assistant';
   const [icon,title,description] = id==='marketplace' && account?.profile_role==='caregiver' ? ['💬','Consultas de familias','Recibe consultas y coordina tu disponibilidad.'] : views[id];
   const active = pending[id] ? 'pending' : id==='caregiver-profile'?'marketplace':id;
@@ -124,7 +124,7 @@ const say = (message, error = false) => { $('status').textContent = message; $('
 function clearAnswer() { $('answer').textContent = ''; $('sources').textContent = ''; $('answer-panel').hidden = true; }
 function signedOut() {
   api.logout(); detailVersion++;
-  account=null;hasCareMembership=false;records.clear();circle.reset();sharedCare.reset();marketplace.reset();comfort.stop();
+  account=null;hasCareMembership=false;records.clear();circle.reset();sharedCare.reset();marketplace.reset();routine.reset();comfort.stop();
   document.body.dataset.signedIn = 'false';
   delete document.documentElement.dataset.appActive;
   delete document.body.dataset.profile;
@@ -163,7 +163,7 @@ async function perform(action, message = 'Procesando…') {
 }
 async function detail() {
   const id = $('patient-id').value, version = ++detailVersion;
-  applyRole();circle.contextChanged();sharedCare.contextChanged();comfort.stop();
+  applyRole();circle.contextChanged();sharedCare.contextChanged();routine.contextChanged();comfort.stop();
   clearAnswer(); $('patient-details').hidden = true; $('patient-details').textContent = ''; $('ask').disabled = !id || busy;
   $('no-record').hidden = false; $('assistant-person').textContent = 'Selecciona una persona para consultar.';
   document.querySelectorAll('[data-assistant-question]').forEach(button=>button.disabled=busy || !id);
@@ -287,6 +287,9 @@ const sharedCare=createSharedCareUI({api,context:()=>({account,record:records.ge
   onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
 });
 const comfort=createComfortUI();
+const routine=createRoutineUI({api,context:()=>({account,record:records.get($('patient-id').value),busy}),perform,say,
+  onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
+});
 const marketplace=createMarketplaceUI({api,context:()=>({account,busy}),perform,say,
   onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
 });

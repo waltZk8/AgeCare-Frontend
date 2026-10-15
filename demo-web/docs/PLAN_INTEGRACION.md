@@ -16,7 +16,8 @@ Estado revisado: 15 de octubre de 2026. Este archivo describe la integración we
 | Fotos familiares | Carga por Familia y consulta privada por integrantes; recorrido local entre dos cuentas con API/base reales. | Pendiente desplegar y revisar. 20 fotos/círculo, 200 globales en PostgreSQL para el piloto. |
 | Controles | Fecha y notas compartidas, edición con versión y permisos de servidor; pruebas locales entre cuentas. | Sin archivos, horas ni recordatorios, según elección de Walter. Pendiente desplegar. |
 | Marketplace | Implementado en rama: perfil voluntario, catálogo, consulta/respuesta privada, aceptación/descarte y reingreso. QA local de tres cuentas y seis pruebas de API. | Publicación pendiente; una consulta por pareja, sin pagos ni acreditación profesional. Ver MARKETPLACE.md. |
-| Actividades de rutina, Salud detallada, medicinas y alertas | Experiencia local de referencia conservada. | Pendientes de integración con permisos y persistencia del servidor. Los controles simples tienen su propio incremento. |
+| Rutina compartida | Implementada en rama y probada: actividades con fecha/hora, cumplimiento, edición y permisos. | Pendiente de publicación; sin recurrencias ni recordatorios. Ver RUTINA.md. |
+| Salud detallada, medicinas y alertas | Experiencia local de referencia conservada. | Pendientes de integración con permisos y persistencia del servidor. |
 
 ## Regla de trabajo
 
@@ -45,7 +46,7 @@ Primero cerrar el incremento solicitado de fotos, fecha/notas de controles y rec
 
 Cierre: Familia envía a Cuidadora A, A responde, Familia ve la respuesta; Cuidadora B no puede leer ni responder cambiando IDs. Aceptar/descartar conserva el estado tras recarga y no concede acceso clínico. La base y ambos clientes muestran el mismo resultado.
 
-## 3. Rutina y calendario compartidos
+## 3. Rutina y calendario compartidos — incremento de actividades
 
 - Controles simples de fecha/notas: implementados en el incremento del 15 de octubre, pendientes de publicación. Walter descartó adjuntar archivos para este recorrido.
 - Actividades de rutina con fecha/hora, validación, edición y estado compartido por paciente: siguiente ampliación por acordar; no se presume incluida en los controles simples.

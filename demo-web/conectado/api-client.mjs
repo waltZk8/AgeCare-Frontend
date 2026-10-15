@@ -73,4 +73,9 @@ export class ApiClient {
   inquiryMessages(id,page=1) { return this.request(`/marketplace/inquiries/${id}/messages`, {query:{page}}); }
   sendInquiryMessage(id,body) { return this.request(`/marketplace/inquiries/${id}/messages`, {method:'POST',body}); }
   changeInquiry(id,body) { return this.request(`/marketplace/inquiries/${id}`, {method:'PATCH',body}); }
+  activities(id,on,page=1) { return this.request(`/patients/${id}/activities`, {query:{on,page}}); }
+  createActivity(id,body) { return this.request(`/patients/${id}/activities`, {method:'POST',body}); }
+  editActivity(id,activity,body) { return this.request(`/patients/${id}/activities/${activity}`, {method:'PATCH',body}); }
+  activityStatus(id,activity,body) { return this.request(`/patients/${id}/activities/${activity}/status`, {method:'PATCH',body}); }
+  deleteActivity(id,activity,version) { return this.request(`/patients/${id}/activities/${activity}`, {method:'DELETE',query:{version}}); }
 }
