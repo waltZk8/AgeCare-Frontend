@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import {ApiClient} from '../conectado/api-client.mjs';
 
 const response = (status, data) => ({ok: status < 400, status, json: async () => data});
+
+test('pulsera conserva círculo, fecha, autorización, versión y clave de reintento', async () => {
+  const calls=[];
+  const api=new ApiClient('https://app.example.com',{fetchImpl:async(url,options)=>{calls.push({url,options});return response(200,{items:[]});}});
+  api.token='synthetic';
+  await api.wearable('patient-fixture','2026-10-01',2);
+  await api.configureWearable('patient-fixture',{mode:'simulated',version:0,acknowledge_simulation:true});
+  await api.syncWearable('patient-fixture',{day:'2026-10-01',version:1,client_id:'nonce-fixture'});
+  assert.match(calls[0].url,/patients\/patient-fixture\/wearable\?on=2026-10-01&page=2$/);
+  assert.equal(calls[1].options.method,'PUT');
+  assert.deepEqual(JSON.parse(calls[1].options.body),{mode:'simulated',version:0,acknowledge_simulation:true});
+  assert.equal(JSON.parse(calls[2].options.body).client_id,'nonce-fixture');
+  assert.ok(calls.every(call=>call.options.headers.Authorization==='Bearer synthetic'&&call.options.cache==='no-store'));
+});
 test('el cliente rechaza destinos inseguros y URLs con credenciales', () => {
   for (const url of ['http://example.com', 'https://user:pass@example.com', 'https://example.com/sub', 'https://example.com/?key=x']) assert.throws(() => new ApiClient(url));
   assert.doesNotThrow(() => new ApiClient('http://127.0.0.1:8080'));

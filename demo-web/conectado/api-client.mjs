@@ -49,6 +49,9 @@ export class ApiClient {
   patients(page = 1) { return this.request('/patients', {query: {page, page_size: 20}}); }
   createPatient(body) { return this.request('/patients', {method: 'POST', body}); }
   patient(id) { return this.request(`/patients/${id}`); }
+  wearable(id,on,page=1) { return this.request(`/patients/${id}/wearable`, {query:{on,page}}); }
+  configureWearable(id,body) { return this.request(`/patients/${id}/wearable/configuration`, {method:'PUT',body}); }
+  syncWearable(id,body) { return this.request(`/patients/${id}/wearable/sync`, {method:'POST',body}); }
   assistant(id, text) { return this.request(`/patients/${id}/assistant/messages`, {method: 'POST', body: {text}}); }
   resendConfirmation() { return this.request('/auth/confirmation-email', {method:'POST'}); }
   confirmEmail(token) { return this.request('/auth/verify-email', {method:'POST',auth:false,body:{token}}); }

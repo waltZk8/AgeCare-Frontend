@@ -79,7 +79,7 @@
               <button type="submit" class="primary">Guardar persona</button>
             </form>
           </details>
-        </section><section class="card selected-record"><h2>Ficha seleccionada</h2><div id="patient-details" class="record" hidden></div><p id="no-record">Selecciona o añade una persona para consultar su ficha.</p></section></section>
+        </section><section class="card selected-record"><h2>Ficha seleccionada</h2><div id="patient-details" class="record" hidden></div><p id="no-record">Selecciona o añade una persona para consultar su ficha.</p><button type="button" class="secondary" data-page="wearable">Consultar pulsera</button></section></section>
         <section data-view="assistant" hidden><section class="card assistant-card" aria-labelledby="assistant-title">
           <span class="badge accent">Asistente AgeCare</span><h3 id="assistant-title">Consulta lo que está registrado</h3><p>Consulta la ficha, sus notas, hasta 20 controles y la rutina registrada de los próximos siete días. Si falta información, el asistente debe indicarlo.</p>
           <form id="assistant">
@@ -92,6 +92,7 @@
           <p class="field-note">Comprueba las respuestas con el registro original. El asistente no sustituye al equipo de salud.</p>
         </section></section>
         <section data-view="more" hidden><div class="more-menu">
+          <button class="item item-button" data-page="wearable"><span class="item-icon" aria-hidden="true">⌚</span><span class="grow"><strong>Pulsera</strong><small>Lecturas y simulación de prueba</small></span></button>
           <button class="item item-button" data-page="routine"><span class="item-icon" aria-hidden="true">🗓️</span><span class="grow"><strong>Rutina compartida</strong><small>Actividades del día y cumplimiento</small></span></button>
           <button id="market-profile-entry" class="item item-button" data-page="caregiver-profile" hidden><span class="item-icon" aria-hidden="true">🤝</span><span class="grow"><strong>Mi perfil de cuidador</strong><small>Presentación y publicación voluntaria</small></span></button>
           <button id="market-entry" class="item item-button" data-page="marketplace" hidden><span class="item-icon" aria-hidden="true">🤝</span><span class="grow"><strong>Cuidados y consultas</strong><small>Perfiles y conversaciones privadas</small></span></button>
@@ -118,6 +119,21 @@
           </article>
         </section>
         <section data-view="entertainment" hidden><article class="card joke-card"><span aria-hidden="true">😄</span><h2>Un momento para sonreír</h2><p id="joke-text" aria-live="polite"></p><div class="record-actions"><button id="next-joke" class="primary" type="button">Otro chiste</button><button id="listen-joke" class="secondary" type="button">🔊 Escuchar chiste</button></div></article><p>Actividades tranquilas, sin cronómetro ni evaluación clínica.</p><div id="games"></div></section>
+        <section data-view="wearable" hidden>
+          <article class="card"><div class="card-heading"><h2>Lecturas de la pulsera</h2><button id="wearable-refresh" type="button" class="secondary">Actualizar</button></div>
+            <p id="wearable-mode" class="badge">Sin configurar</p><p id="wearable-explanation">Selecciona una persona para consultar sus lecturas.</p>
+            <label>Fecha de las lecturas · Santiago<input id="wearable-date" type="date" min="2000-01-01" max="2100-12-30" required></label>
+            <p id="wearable-last-sync" class="field-note"></p>
+            <div id="wearable-settings" hidden>
+              <label id="wearable-consent-label"><input id="wearable-consent" type="checkbox"> Entiendo que la simulación genera datos ficticios y no representa mediciones de una persona.</label>
+              <div class="record-actions"><button id="wearable-enable-simulation" type="button" class="secondary" disabled>Activar simulación</button><button id="wearable-enable-spike" type="button" class="secondary" hidden>Usar conexión Spike habilitada</button><button id="wearable-disable" type="button" class="secondary" hidden>Desactivar pulsera</button></div>
+            </div>
+            <button id="wearable-sync" type="button" class="primary" hidden>Generar lecturas simuladas</button>
+            <p class="field-note">Estas lecturas no generan diagnósticos, alertas ni avisos de emergencia. Los datos simulados se mantienen separados de las lecturas del proveedor.</p>
+          </article>
+          <p id="wearable-empty" role="status"></p><div id="wearable-list" class="wearable-readings"></div>
+          <div class="record-actions"><button id="wearable-previous" type="button" class="secondary" disabled>Anterior</button><span id="wearable-page"></span><button id="wearable-next" type="button" class="secondary" disabled>Siguiente</button></div>
+        </section>
         <section data-view="routine" hidden>
           <article class="card"><h2>Actividades del día</h2><p class="field-note">Horarios de Santiago (America/Santiago). El cumplimiento se comparte con tu círculo. Esta sección no envía recordatorios ni registra administración de medicamentos.</p><label>Día de la rutina<input id="routine-date" type="date" min="2000-01-01" max="2100-12-31" required></label><div class="record-actions"><button id="routine-day-previous" type="button" class="secondary">Día anterior</button><button id="routine-today" type="button" class="secondary">Hoy</button><button id="routine-day-next" type="button" class="secondary">Día siguiente</button></div><div class="record-actions"><button id="routine-refresh" type="button" class="secondary">Actualizar rutina</button><button id="routine-add" type="button" class="primary" hidden>Añadir actividad</button></div></article>
           <p id="routine-empty" role="status"></p><div id="routine-list" class="list"></div><div class="record-actions"><button id="routine-previous" type="button" class="secondary" disabled>Anterior</button><span id="routine-page"></span><button id="routine-next" type="button" class="secondary" disabled>Siguiente</button></div>

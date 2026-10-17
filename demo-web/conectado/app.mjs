@@ -4,6 +4,7 @@ import {createComfortUI} from './comfort.mjs';
 import {createSharedCareUI} from './shared-care.mjs';
 import {createMarketplaceUI} from './marketplace.mjs';
 import {createRoutineUI} from './routine.mjs';
+import {createWearableUI} from './wearable.mjs';
 const $ = id => document.getElementById(id);
 const api = new ApiClient(location.origin);
 let page = 1, busy = false, detailVersion = 0;
@@ -68,7 +69,8 @@ const views = {
   photos:['🖼️','Fotos','Recuerdos compartidos.'],
   entertainment:['🎈','Diversión','Juegos y actividades.'],
   notifications:['🔔','Notificaciones','Avisos del círculo de cuidado.'],
-  circle:['👥','Mi círculo','Integrantes e invitaciones.']
+  circle:['👥','Mi círculo','Integrantes e invitaciones.'],
+  wearable:['⌚','Pulsera','Lecturas compartidas con tu círculo de cuidado.']
 };
 const pending = {
   medications:'El plan de medicamentos se habilitará en una próxima etapa. Esta pantalla todavía no registra dosis ni administraciones.',
@@ -101,7 +103,7 @@ function showView(id, focus = true) {
   if (!views[id]) return;
   if(caregiverWaiting() && !caregiverEntryViews.has(id))id='marketplace';
   document.body.dataset.view=id;
-  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);marketplace.open(id);routine.open(id);
+  currentView=id;comfort.stop();circle.open(id);sharedCare.open(id);marketplace.open(id);routine.open(id);wearable.open(id);
   $('assistant-shortcut').hidden=caregiverWaiting() || id==='assistant';
   const [icon,title,description] = id==='marketplace' && account?.profile_role==='caregiver' ? ['💬','Consultas de familias','Recibe consultas y coordina tu disponibilidad.'] : views[id];
   const active = pending[id] ? 'pending' : id==='caregiver-profile'?'marketplace':id;
@@ -124,7 +126,7 @@ const say = (message, error = false) => { $('status').textContent = message; $('
 function clearAnswer() { $('answer').textContent = ''; $('sources').textContent = ''; $('answer-panel').hidden = true; }
 function signedOut() {
   api.logout(); detailVersion++;
-  account=null;hasCareMembership=false;records.clear();circle.reset();sharedCare.reset();marketplace.reset();routine.reset();comfort.stop();
+  account=null;hasCareMembership=false;records.clear();circle.reset();sharedCare.reset();marketplace.reset();routine.reset();wearable.reset();comfort.stop();
   document.body.dataset.signedIn = 'false';
   delete document.documentElement.dataset.appActive;
   delete document.body.dataset.profile;
@@ -163,7 +165,7 @@ async function perform(action, message = 'Procesando…') {
 }
 async function detail() {
   const id = $('patient-id').value, version = ++detailVersion;
-  applyRole();circle.contextChanged();sharedCare.contextChanged();routine.contextChanged();comfort.stop();
+  applyRole();circle.contextChanged();sharedCare.contextChanged();routine.contextChanged();wearable.contextChanged();comfort.stop();
   clearAnswer(); $('patient-details').hidden = true; $('patient-details').textContent = ''; $('ask').disabled = !id || busy;
   $('no-record').hidden = false; $('assistant-person').textContent = 'Selecciona una persona para consultar.';
   document.querySelectorAll('[data-assistant-question]').forEach(button=>button.disabled=busy || !id);
@@ -296,6 +298,9 @@ const marketplace=createMarketplaceUI({api,context:()=>({account,busy}),perform,
 $('registration-role').addEventListener('change',()=>{
   const role=$('registration-role').value;
   $('registration-role-help').textContent=role==='family' ? 'Como Familia podrás crear un círculo de cuidado y añadir a la persona que acompañas.' : `Tu perfil será ${roleLabels[role]}. Para acceder a una persona, confirma tu correo y acepta la invitación del familiar responsable.${role==='doctor'?' Este perfil declarado no acredita una habilitación profesional.':''}`;
+});
+const wearable=createWearableUI({api,context:()=>({account,record:records.get($('patient-id').value),busy}),perform,say,
+  onError:error=>{if(error.status===401){signedOut();say('Tu sesión expiró. Vuelve a iniciar sesión.',true);}else if(!error.cancelled)say(error.message,true);}
 });
 applyPreferences();
 circle.readConfirmationLink();

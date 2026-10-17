@@ -1,5 +1,9 @@
 # AgeCare — Frontend Flutter (auth + patients)
 
+## Incremento propuesto: Pulsera
+
+[Más → Pulsera](demo-web/docs/PULSERA.md) permite activar y consultar lecturas ficticias persistentes del círculo. Requiere el incremento y migración del backend. La integración real Spike permanece pendiente de acceso y vinculación de dispositivo; los datos simulados se rotulan explícitamente.
+
 ## Primera integración conectada
 
 La ruta web `/conectado` integra cuentas/perfiles, correo, fichas, chat del círculo, controles, fotos y asistente mediante la API de Render. El marketplace agrega publicación voluntaria y consultas privadas entre Familia y Cuidador; ver [su alcance y pruebas](demo-web/docs/MARKETPLACE.md). [CONECTADO.md](demo-web/CONECTADO.md) y [PLAN_INTEGRACION.md](demo-web/docs/PLAN_INTEGRACION.md) distinguen funciones conectadas y pendientes. La raíz redirige a `/conectado`; `/presentacion` conserva los flujos locales de referencia. Flutter sigue independiente de ambas rutas web.
