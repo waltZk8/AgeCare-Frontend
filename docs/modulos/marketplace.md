@@ -1,5 +1,7 @@
 # Marketplace conectado — 15 de octubre de 2026
 
+**Estado:** publicado mediante Frontend #5 (marketplace) y #6 (entrada del cuidador), sobre Backend #8. Las pruebas corresponden al incremento original. [Índice](../README.md) · [Estado actual](../estado-y-plan.md).
+
 ## Qué puede hacer cada cuenta
 
 - Familia: Cuidadoras → catálogo con búsqueda por comuna/servicio, ficha declarada y consulta privada. En Mis consultas ve respuestas y acepta disponibilidad o descarta.
@@ -15,7 +17,7 @@ Una cuenta Cuidador sin membresías inicia directamente en Consultas de familias
 
 Aceptar disponibilidad del marketplace conserva este estado sin círculo. Solo aceptar una invitación válida del responsable recarga las membresías y habilita navegación de cuidado según el rol de la ficha. Se conserva acceso a Consultas y al perfil propio. El servidor sigue siendo responsable de autorizar cada recurso; ocultar opciones no reemplaza esa validación. Una página vacía posterior de la lista de pacientes no debe interpretarse como ausencia de todas las membresías.
 
-Verificación adicional: recorrido local con API/base reales entre Familia y dos cuidadores, correo sustituido. Cuenta Cuidador sin círculo solo ve cuatro entradas; aceptar disponibilidad no habilita Salud; tras invitación aceptada aparecen herramientas y el chat se comparte con Familia. 53 pruebas Node y QA de regresión de navegación aprobados. Sin cambios de backend, migraciones o variables. Pendiente publicación de este ajuste y prueba en dispositivo físico.
+Verificación adicional: recorrido local con API/base reales entre Familia y dos cuidadores, correo sustituido. Cuenta Cuidador sin círculo solo ve cuatro entradas; aceptar disponibilidad no habilita Salud; tras invitación aceptada aparecen herramientas y el chat se comparte con Familia. 53 pruebas Node y QA de regresión de navegación aprobados. Sin cambios de backend, migraciones o variables. Ajuste publicado mediante Frontend #6. La prueba en dispositivo físico sigue pendiente.
 
 Una consulta por pareja Familia–Cuidador y hasta 300 mensajes en el piloto. Abrirla de nuevo muestra su historial sin duplicar el mensaje inicial. Las consultas cerradas no se reabren en esta entrega. Las consultas comerciales no incluyen el paciente seleccionado y no envían datos al asistente IA.
 
@@ -33,4 +35,4 @@ Para repetir QA: servidor backend exclusivamente local con base limpia y sustitu
 
 Requiere [Backend PR #8](https://github.com/waltZk8/AgeCare-Backend/pull/8), con migración `marketplace_20261015`. Primero comprobar Render Live y las rutas `/api/v1/marketplace` en OpenAPI; después fusionar/desplegar este frontend. Sin nuevas variables, paquetes del frontend, cuentas ni pagos.
 
-Pendientes del producto: moderación/verificación profesional, reapertura, recuperación de contraseña, revocación de sesiones, actividades de rutina, medicación/avisos y validación APK. La publicación de este módulo no acredita esos recorridos.
+Pendientes del producto: moderación/verificación profesional, reapertura, recuperación de contraseña, revocación de sesiones, medicación/avisos y validación APK. La rutina compartida ya está publicada; no incluye recordatorios automáticos. La publicación de este módulo no acredita esos recorridos.

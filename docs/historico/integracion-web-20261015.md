@@ -1,6 +1,8 @@
+> **Documento histórico.** Describe una entrega anterior; sus pendientes, pruebas e instrucciones no representan el estado actual. Consultar el [índice vigente](../README.md). Los enlaces históricos apuntan a la revisión conservada.
+
 # Primera integración web con el backend
 
-El estado del producto y el orden de integración están en [docs/PLAN_INTEGRACION.md](docs/PLAN_INTEGRACION.md). El incremento de marketplace del 15 de octubre se documenta en [docs/MARKETPLACE.md](docs/MARKETPLACE.md): catálogo voluntario y consultas privadas persistentes. La rutina compartida añade actividades por fecha/hora y cumplimiento: ver [docs/RUTINA.md](docs/RUTINA.md). La existencia de una función en la presentación local no acredita su integración con el servidor. Las secciones fechadas más abajo conservan la evidencia de cada entrega.
+El estado del producto y el orden de integración están en [docs/PLAN_INTEGRACION.md](https://github.com/waltZk8/AgeCare-Frontend/blob/6c7b659a600a3095cb47f4f42181a45badc0e831/demo-web/docs/PLAN_INTEGRACION.md). El incremento de marketplace del 15 de octubre se documenta en [docs/MARKETPLACE.md](https://github.com/waltZk8/AgeCare-Frontend/blob/6c7b659a600a3095cb47f4f42181a45badc0e831/demo-web/docs/MARKETPLACE.md): catálogo voluntario y consultas privadas persistentes. La rutina compartida añade actividades por fecha/hora y cumplimiento: ver [docs/RUTINA.md](https://github.com/waltZk8/AgeCare-Frontend/blob/6c7b659a600a3095cb47f4f42181a45badc0e831/demo-web/docs/RUTINA.md). La existencia de una función en la presentación local no acredita su integración con el servidor. Las secciones fechadas más abajo conservan la evidencia de cada entrega.
 
 Ruta de prueba: `/conectado`. Root Directory sigue siendo `demo-web`; no requiere variables nuevas en Vercel.
 

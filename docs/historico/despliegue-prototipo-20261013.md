@@ -1,3 +1,5 @@
+> **Documento histórico.** Describe una entrega anterior; sus pendientes, pruebas e instrucciones no representan el estado actual. Consultar el [índice vigente](../README.md). Los enlaces históricos apuntan a la revisión conservada.
+
 # Despliegue del MVP AgeCare
 
 ## Vercel

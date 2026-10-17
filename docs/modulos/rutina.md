@@ -1,5 +1,7 @@
 # Rutina conectada — 15 de octubre de 2026
 
+**Estado:** publicado mediante Frontend #7 y Backend #9. Conserva resultados de las pruebas del incremento del 15/10; no certifica ejecución en dispositivo físico. [Índice](../README.md) · [Estado actual](../estado-y-plan.md).
+
 Rutina/Mi día muestra actividades por fecha; Más → Controles conserva el registro simple de controles médicos con fecha/notas. Más incluye una entrada a Rutina para el perfil Médico. El cuidador sin círculo sigue en su vista de incorporación y no puede abrir herramientas de cuidado.
 
 Familia, Cuidador y Médico pueden añadir/editar/eliminar actividades del círculo; el Adulto mayor puede consultarlas y marcar cumplimiento. Se muestra estado, hora y notas de forma segura como texto. Crear/editar usa un diálogo; eliminar requiere confirmación. Las marcas de otra persona no se deshacen desde Adulto mayor. Una actividad realizada debe volver a Pendiente antes de editar el contenido.
@@ -20,4 +22,4 @@ Repetir desde demo-web: `node scripts/qa-shared-care.cjs`, con PLAYWRIGHT_MODULE
 
 ## Publicación
 
-Requiere [Backend PR #9](https://github.com/waltZk8/AgeCare-Backend/pull/9), migración routine_20261015. Publicar backend y comprobar Live antes del frontend; no necesita variables ni servicios nuevos. La publicación pendiente y los resultados de despliegue se registran en la entrega del incremento. Siguen pendientes medicación, avisos, recuperación de contraseña y validación/compilación APK.
+Requiere [Backend PR #9](https://github.com/waltZk8/AgeCare-Backend/pull/9), migración routine_20261015. Publicar backend y comprobar Live antes del frontend; no necesita variables ni servicios nuevos. Publicación registrada mediante Backend #9 y Frontend #7; el despliegue y los archivos publicados se comprobaron por separado del recorrido local. Siguen pendientes medicación, avisos, recuperación de contraseña y validación/compilación APK.
