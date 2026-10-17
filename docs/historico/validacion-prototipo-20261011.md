@@ -1,3 +1,5 @@
+> **Documento histórico.** Describe una entrega anterior; sus pendientes, pruebas e instrucciones no representan el estado actual. Consultar el [índice vigente](../README.md). Los enlaces históricos apuntan a la revisión conservada.
+
 # Validación del MVP · 2026-10-11
 
 44 pruebas automatizadas de lógica superadas. Se ejecutaron 28 grupos de comprobaciones de navegador sobre la entrega local original y una repetición focalizada final. Los scripts para repetirlos están en scripts/. Las capturas generadas no se incluyen en GitHub.

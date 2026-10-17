@@ -1,3 +1,5 @@
+> **Documento histórico.** Describe una entrega anterior; sus pendientes, pruebas e instrucciones no representan el estado actual. Consultar el [índice vigente](../README.md). Los enlaces históricos apuntan a la revisión conservada.
+
 # Plan de integración de AgeCare
 
 Estado revisado: 15 de octubre de 2026. Este archivo describe la integración web real; `VALIDACION.md` y el README del MVP documentan también pruebas del prototipo local y no acreditan funciones del servidor. El orden siguiente es una propuesta de ejecución del incremento, no una sustitución de los requisitos de la empresa. Walter priorizó recuperar chistes/lectura, fotos compartidas, controles de fecha/notas y corregir el salto móvil antes del marketplace.

@@ -1,97 +1,56 @@
-# AgeCare — Frontend Flutter (auth + patients)
+<img src="demo-web/assets/agecare-logo-transparente.png" alt="AgeCare" width="100">
 
-## Primera integración conectada
+# AgeCare · Interfaz de coordinación del cuidado
 
-La ruta web `/conectado` integra cuentas/perfiles, correo, fichas, chat del círculo, controles, fotos y asistente mediante la API de Render. El marketplace agrega publicación voluntaria y consultas privadas entre Familia y Cuidador; ver [su alcance y pruebas](demo-web/docs/MARKETPLACE.md). [CONECTADO.md](demo-web/CONECTADO.md) y [PLAN_INTEGRACION.md](demo-web/docs/PLAN_INTEGRACION.md) distinguen funciones conectadas y pendientes. La raíz redirige a `/conectado`; `/presentacion` conserva los flujos locales de referencia. Flutter sigue independiente de ambas rutas web.
+Aplicación web adaptable para coordinar a Familia, Cuidador, Médico y Adulto mayor. La experiencia prioriza teléfono y tablet, con cuentas, círculos privados y herramientas compartidas.
 
-## MVP web para Vercel
+**Web del piloto:** [Abrir AgeCare](https://agecarevercelmvp.vercel.app/conectado) · **API:** [AgeCare-Backend](https://github.com/waltZk8/AgeCare-Backend)
 
-La interfaz web del MVP está en [`demo-web/`](demo-web/). Es un sitio estático
-con datos ficticios y acceso simulado para Familia, Cuidador, Médico y Adulto
-mayor. Incluye el logo oficial, conversación Familia–Cuidador, marketplace,
-agenda, Salud editable para Familia y Médico, siete accesos de cuidadoras, juegos variados y asistente local guiado. La IA generativa todavía no está conectada. Para Vercel configura **Root Directory** como
-`demo-web` y **Framework Preset** como `Other`. Las instrucciones de despliegue
-están en [`demo-web/DEPLOY.md`](demo-web/DEPLOY.md).
+## Funcionalidades integradas
 
-El proyecto Flutter de esta raíz es independiente del MVP web y corresponde
-a Codemagic. La presentación local conserva sus simulaciones; la ruta conectada
-usa FastAPI para persistencia y sincronización entre cuentas autorizadas.
+- Registro, inicio de sesión, perfil visible y confirmación de correo.
+- Invitaciones, integrantes y chat textual privado por círculo.
+- Fichas básicas, controles con fecha/notas y galería familiar privada.
+- Rutina compartida con horario de Santiago y registro de cumplimiento.
+- Marketplace de cuidadores con publicación voluntaria, consultas, respuestas y estados.
+- Asistente contextual, juegos, chistes, lectura en voz alta y ajustes de texto/tema.
 
-Este entregable implementa la arquitectura feature-first pedida, alineada
-1:1 con el backend FastAPI adjunto (`app/features/auth`, `app/features/patients`).
+Una cuenta Cuidador sin círculo inicia en consultas y perfil profesional. Aceptar disponibilidad no concede acceso a una persona; se requiere la invitación del responsable. Elegir un perfil Médico tampoco acredita habilitación profesional.
 
-## Estructura
+## Tecnologías y alcance móvil
 
-```
-lib/
-├── core/
-│   ├── config/app_config.dart      # variables --dart-define (USE_MOCKS, API_BASE_URL, ...)
-│   ├── domain/enums.dart           # RoleType, SexType — equivalente a app/models/enums.py
-│   ├── network/
-│   │   ├── api_client.dart         # Dio + interceptor de auth + parseo de errores
-│   │   └── api_exception.dart      # modelo del error estándar + guardApiCall()
-│   ├── providers/core_providers.dart
-│   ├── router/app_router.dart      # GoRouter
-│   ├── storage/token_storage.dart  # flutter_secure_storage
-│   └── theme/                      # tokens y ThemeData de la Guía de Diseño v1.0
-├── features/
-│   ├── auth/
-│   │   ├── domain/                 # UserModel, AuthResultModel
-│   │   ├── data/auth_repository.dart
-│   │   └── presentation/           # providers (Riverpod) + RegisterScreen, LoginScreen
-│   ├── patients/
-│   │   ├── domain/                 # PatientModel, PatientMemberModel
-│   │   ├── data/patients_repository.dart
-│   │   └── presentation/           # providers (Riverpod) + CreatePatientScreen
-│   └── shell/presentation/screens/ # MainShell (bottom nav), DashboardScreen, PlaceholderTab
-└── main.dart
+La **web publicada** utiliza HTML, CSS y JavaScript modular y se despliega en Vercel. Consume FastAPI/PostgreSQL mediante un proxy del mismo origen. Brevo y NVIDIA se integran exclusivamente desde el backend.
+
+El repositorio también conserva una **base Flutter/Dart** en `lib/`, con Riverpod, GoRouter, Dio y almacenamiento seguro. Su cobertura es independiente: los incrementos de la web no están trasladados automáticamente a Flutter. La APK y su validación en dispositivos físicos siguen pendientes.
+
+## Estructura del repositorio
+
+```text
+demo-web/
+  conectado/     Aplicación web con API y cuentas
+  presentacion.html  Acceso al prototipo local de referencia
+  assets/        Logo, tipografía e imágenes
+  tests/         Pruebas de lógica y cliente HTTP
+  scripts/       Recorridos de navegador y comprobaciones locales
+lib/             Base Flutter organizada por funcionalidades
+android/, ios/   Proyectos de plataforma Flutter
+test/            Pruebas de la base Flutter
+docs/            Estado, arquitectura, módulos y antecedentes
 ```
 
-## Dependencias a agregar en `pubspec.yaml`
+## Documentación
 
-Este código asume estos paquetes (ajusta versiones a lo que ya use el
-proyecto Flutter existente, si `agecare_app` ya tiene un `pubspec.yaml`):
+- [Índice de guías](docs/README.md)
+- [Estado publicado y plan pendiente](docs/estado-y-plan.md)
+- [Arquitectura web y base Flutter](docs/arquitectura.md)
+- [Despliegue en Vercel](docs/despliegue-vercel.md)
+- [Uso y desarrollo de la web conectada](docs/web-conectada.md)
+- [Pruebas y evidencia para la presentación](docs/pruebas-y-evidencia.md)
 
-```yaml
-dependencies:
-  flutter_riverpod: ^2.5.0
-  go_router: ^14.0.0
-  dio: ^5.4.0
-  flutter_secure_storage: ^9.0.0
-  google_fonts: ^6.2.0
-```
+## Estado de entrega
 
-Si prefieres no depender de red para la tipografía (más confiable para
-demos sin conexión), reemplaza `google_fonts` por los archivos de Nunito
-Sans como assets — la propia Guía de Diseño (5.1) lo deja como alternativa
-válida.
+La línea publicada incorpora el marketplace, la entrada del cuidador y la rutina compartida hasta el [PR #7](https://github.com/waltZk8/AgeCare-Frontend/pull/7). `/conectado` usa cuentas y datos persistentes del servidor; `/presentacion` conserva una referencia local con datos simulados.
 
-## Endpoints realmente conectados
+Pulsera permanece en el [PR #8, en borrador](https://github.com/waltZk8/AgeCare-Frontend/pull/8) y depende del [Backend #10](https://github.com/waltZk8/AgeCare-Backend/pull/10). No está incorporada a la aplicación publicada. Medicación conectada, push, recuperación de contraseña y APK continúan pendientes.
 
-| Pantalla | Endpoint | Estado en el backend adjunto |
-|---|---|---|
-| `RegisterScreen` | `POST /api/v1/auth/register` | ✅ implementado |
-| `CreatePatientScreen` | `POST /api/v1/patients` → `GET /api/v1/patients/{id}` | ✅ implementado |
-| `DashboardScreen` | `GET /api/v1/patients` (listado) | ⚠️ no implementado — la pantalla degrada a un estado vacío en vez de fallar |
-| `LoginScreen` | `POST /api/v1/auth/login` | ⚠️ no implementado — pantalla marcador de posición |
-| Refresh de sesión (`ApiClient`) | `POST /api/v1/auth/refresh` | ⚠️ no implementado — el interceptor 401 queda listo pero hoy no tiene qué llamar |
-
-No se inventó ninguno de estos tres endpoints pendientes: se dejó el
-código de cliente (repositorio/interceptor) preparado contra la forma que
-describe la Especificación de Endpoints Backend v1, para no tener que
-reescribir la capa de datos cuando el equipo BE los agregue (AGE-104 y
-AGE-201 del Plan de Desarrollo).
-
-## Decisiones de diseño
-
-- **Modelos escritos a mano** (sin `freezed`/`json_serializable`): así el
-  código compila sin un paso de `build_runner`. Si el equipo adopta
-  `freezed`, los campos y `fromJson`/`toJson` ya siguen esa convención y
-  la migración es mecánica.
-- **Manejo de errores centralizado**: `ApiClient` traduce cualquier
-  `DioException` a `ApiException` (mismo `code`/`message`/`details` que
-  documenta la sección 2.4 de la especificación), y `guardApiCall()` es el
-  único punto donde los repositorios necesitan capturar excepciones.
-- **Tema**: los colores viven en `AppColors` con los mismos nombres de
-  token que el Anexo A de la Guía de Diseño (`teal600`, `navy800`, ...),
-  para que un cambio de paleta futuro sea un solo archivo.
+El piloto utiliza datos ficticios. Los recorridos locales, pruebas automáticas y revisión adaptable no equivalen a validación clínica ni a evaluación con usuarios mayores en dispositivos físicos.
