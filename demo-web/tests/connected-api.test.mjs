@@ -89,7 +89,7 @@ test('un nuevo inicio espera a que termine el cierre remoto anterior',async()=>{
  let release;const calls=[];const api=new ApiClient('https://app.example.com',{fetchImpl:async(url)=>{
   calls.push(url.split('/').at(-1));if(url.endsWith('/auth/logout'))return new Promise(resolve=>release=resolve);
   return response(200,{access_token:'new-account'});
- }});api.logout();const pending=api.login('other@example.org','Synthetic123!');
+ }});api.token='old-account';api.logout();const pending=api.login('other@example.org','Synthetic123!');
  await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(calls,['logout']);release(response(204,{}));
  await pending;assert.deepEqual(calls,['logout','login']);assert.equal(api.token,'new-account');
 });

@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const labels={pending:'Pendiente',responded:'Respondida',accepted:'Aceptada',discarded:'Descartada'};
 const node=(tag,text,className)=>{const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;return el;};
 
-export function createMarketplaceUI({api,context,perform,say,onError}){
+export function createMarketplaceUI({api,context,perform,say,onError,onAvatarUpdated=()=>{}}){
   let active=false,epoch=0,timer=null,profileVersion=0,catalogPage=1,inboxPage=1,historyPage=1,threadOpen=false,mode='';
   let inquiry=null,target=null,startId=null,retry=null,decision=null,inboxSnapshot='';
   const generations={catalog:0,inbox:0,history:0,profile:0};
@@ -51,13 +51,13 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
       for(const row of data.items){
         const card=node('article','','caregiver-listing');
         card.append(node('span',row.display_name.slice(0,1).toUpperCase(),'avatar'),node('h3',row.display_name),node('p',row.commune,'field-note'),node('p',row.introduction),node('p','Servicios: '+row.services),node('p','Disponibilidad: '+row.availability),node('p',row.years_experience+' años de experiencia declarados.','field-note'));
-        if(row.has_avatar)api.professionalAsset(row.caregiver_id,'avatar').then(asset=>{if(valid(ticket)&&asset.media_type==='image/jpeg'){const image=node('img','','professional-avatar');image.alt='Foto profesional de '+row.display_name;image.src='data:image/jpeg;base64,'+asset.content_base64;card.prepend(image);}}).catch(()=>{});
+        if(row.has_avatar)api.professionalAsset(row.caregiver_id,'avatar').then(asset=>{if(valid(ticket)&&request===generations.catalog&&asset.media_type==='image/jpeg'){const image=node('img','','professional-avatar');image.alt='Foto profesional de '+row.display_name;image.classList.add('avatar-photo');image.onload=()=>{if(valid(ticket)&&request===generations.catalog)card.querySelector('.avatar')?.replaceWith(image);};image.src='data:image/jpeg;base64,'+asset.content_base64;}}).catch(()=>{});
         if(row.has_certificate){
           card.append(node('p','Documentación adjunta por el cuidador. No verificada por AgeCare.','field-note'));
           const documentButton=node('button','Ver documento compartido','secondary');documentButton.type='button';documentButton.addEventListener('click',()=>perform(async()=>downloadAsset(await api.professionalAsset(row.caregiver_id,'certificate'))));card.append(documentButton);
         }
-        const button=node('button','Consultar','primary');button.type='button';button.addEventListener('click',()=>{
-          if(context().busy)return;target=row;startId=crypto.randomUUID();$('market-start').reset();$('market-recipient').textContent=row.display_name;$('market-compose').showModal();
+        const button=node('button',row.existing_inquiry?['accepted','discarded'].includes(row.existing_inquiry.status)?'Ver conversación cerrada':'Continuar conversación':'Consultar','primary');button.type='button';button.addEventListener('click',()=>{
+          if(context().busy)return;if(row.existing_inquiry){inquiry=row.existing_inquiry;historyPage=1;retry=null;$('market-message').reset();showThread(row.display_name);loadHistory(true);return;}target=row;startId=crypto.randomUUID();$('market-start').reset();$('market-recipient').textContent=row.display_name;$('market-compose').showModal();
         });card.append(button);$('market-catalog').append(card);
       }
     }catch(error){if(valid(ticket))fail(error);}
@@ -81,13 +81,14 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
     if(!inquiry)return;const id=inquiry.inquiry_id,ticket=epoch,request=++generations.history;
     try{
       const data=await api.inquiryMessages(id,historyPage);if(!valid(ticket)||request!==generations.history||inquiry?.inquiry_id!==id)return;
+      if(data.viewer_user_id!==context().account?.user_id || ![data.family_id,data.caregiver_id].includes(context().account?.user_id))throw new Error('La identidad de la conversación no coincide. Vuelve a iniciar sesión.');
       const box=$('market-messages'),oldScroll=box.scrollTop,atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<48;
       inquiry={...inquiry,...data};box.replaceChildren();
-      for(const row of data.items){const card=node('article','','circle-message'+(row.is_mine?' mine':''));card.append(node('strong',row.is_mine?'Tú':'Otra persona'),node('p',row.text),node('small',new Date(row.created_at).toLocaleString('es-CL')));box.append(card);}
+      for(const row of data.items){const card=node('article','','circle-message'+(row.is_mine?' mine':''));card.append(node('strong',row.is_mine?'Tú · '+row.author_name:row.author_name||'Integrante'),node('p',row.text),node('small',new Date(row.created_at).toLocaleString('es-CL')));box.append(card);}
       box.scrollTop=focus||atBottom?box.scrollHeight:oldScroll;
       $('market-state').textContent=labels[data.status]||data.status;
       const closed=['accepted','discarded'].includes(data.status);$('market-message').hidden=closed;$('market-closed').hidden=!closed;
-      $('market-accept').hidden=!data.can_accept;$('market-discard').hidden=closed;
+      $('market-reopen').hidden=!data.can_reopen;$('market-accept').hidden=!data.can_accept;$('market-discard').hidden=closed;
       $('market-history-previous').disabled=historyPage===1;$('market-history-next').disabled=!data.has_more;$('market-history-page').textContent=`Página ${historyPage}`;
       if(focus)$('market-thread-title').focus({preventScroll:true});
     }catch(error){if(valid(ticket))fail(error);}
@@ -117,7 +118,7 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
       $('professional-avatar-delete').hidden=!avatar;$('professional-certificate-view').hidden=!certificate;$('professional-certificate-delete').hidden=!certificate;
       $('professional-certificate-share').checked=certificate?.share_with_families===true;
       $('professional-avatar-preview').hidden=!avatar;
-      if(avatar){const image=await api.ownProfessionalAsset('avatar');if(valid(ticket))$('professional-avatar-preview').src='data:image/jpeg;base64,'+image.content_base64;}
+      if(avatar){const image=await api.ownProfessionalAsset('avatar');if(valid(ticket)){$('professional-avatar-preview').src='data:image/jpeg;base64,'+image.content_base64;onAvatarUpdated(image);}}else onAvatarUpdated(null);
     }catch(error){if(valid(ticket))fail(error);}
   }
   async function fileData(file){
@@ -145,18 +146,23 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
   $('market-inbox-refresh').addEventListener('click',loadInbox);$('market-thread-refresh').addEventListener('click',()=>loadHistory());
   $('market-compose-cancel').addEventListener('click',()=>{$('market-compose').close();target=null;});
   $('market-start').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
-    if(!target)return;const ticket=epoch,name=target.display_name,data=await api.startInquiry({caregiver_id:target.caregiver_id,text:event.target.elements.text.value.trim(),client_id:startId});
-    if(!valid(ticket))return;$('market-compose').close();target=null;inquiry=data;historyPage=1;showThread(name);
-    await loadInbox();await loadHistory(true);say(data.existing?'Ya tenías una consulta con esta persona. Se abrió su historial; no se repitió el mensaje.':'Consulta enviada. La respuesta aparecerá aquí.');
+    if(!target)return;const ticket=epoch,name=target.display_name,text=event.target.elements.text.value.trim();
+    const data=await api.startInquiry({caregiver_id:target.caregiver_id,text,client_id:startId});if(!valid(ticket))return;
+    if(data.existing&&!data.message_saved){
+      if(['accepted','discarded'].includes(data.status)){$('market-compose').close();target=null;$('market-message').elements.text.value=text;inquiry=data;historyPage=1;showThread(name);await loadHistory(true);say('La conversación está cerrada. Conservamos tu texto; puedes reabrirla desde el historial.',true);return;}
+      await api.sendInquiryMessage(data.inquiry_id,{text,client_id:startId});if(!valid(ticket))return;
+    }
+    $('market-compose').close();target=null;event.target.reset();inquiry=data;historyPage=1;showThread(name);
+    await loadInbox();await loadHistory(true);say('Consulta enviada y guardada en la conversación.');
   },'Enviando consulta…');});
   $('market-message').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
     if(!inquiry)return;const ticket=epoch,id=inquiry.inquiry_id,text=event.target.elements.text.value.trim();
     if(!retry||retry.inquiry!==id||retry.text!==text)retry={inquiry:id,text,client_id:crypto.randomUUID()};
     await api.sendInquiryMessage(id,{text,client_id:retry.client_id});if(!valid(ticket))return;retry=null;event.target.reset();historyPage=1;await loadHistory();await loadInbox();say('Mensaje enviado.');
   },'Enviando mensaje…');});
-  for(const [id,status] of [['market-accept','accepted'],['market-discard','discarded']])$(id).addEventListener('click',()=>{
+  for(const [id,status] of [['market-accept','accepted'],['market-discard','discarded'],['market-reopen','pending']])$(id).addEventListener('click',()=>{
     if(context().busy||!inquiry)return;decision={id:inquiry.inquiry_id,status,version:inquiry.version,epoch};
-    $('market-state-description').textContent=status==='accepted'?'¿Aceptar esta disponibilidad y cerrar la consulta? Esto no realiza un pago ni incorpora a la persona al círculo.':'¿Descartar y cerrar esta consulta? Conservarás su historial.';$('market-state-dialog').showModal();
+    $('market-state-description').textContent=status==='pending'?'¿Reabrir la conversación? Se conservará el historial anterior.':status==='accepted'?'¿Aceptar esta disponibilidad y cerrar la consulta? Esto no realiza un pago ni incorpora a la persona al círculo.':'¿Descartar y cerrar esta consulta? Conservarás su historial.';$('market-state-dialog').showModal();
   });
   $('market-state-cancel').addEventListener('click',()=>{$('market-state-dialog').close();decision=null;});
   $('market-back').addEventListener('click',()=>{if(context().busy)return;threadOpen=false;inquiry=null;retry=null;$('market-message').reset();$('market-messages').replaceChildren();panels();loadInbox();document.querySelector('.shell-content').scrollTo({top:0,behavior:'instant'});});
