@@ -50,3 +50,11 @@ test('figuras y diferencias varían sin conservar los aciertos anteriores',()=>{
  for(let i=1;i<=10;i++) game.act('game-dot',{index:i});
  assert.equal(game.snapshot().next,11);
 });
+
+
+test('paisajes fotográficos alternan y las diferencias incluyen formas y objetos',()=>{
+ const game=create();assert.match(game.html(),/game-lake.jpg/);game.act('game-puzzle-image');
+ assert.equal(game.snapshot().landscape,1);assert.match(game.html(),/game-mountains.jpg/);
+ assert.equal(game.snapshot().solved,false);assert.match(game.html(),/M345 32A27/);
+ game.act('game-differences-reset');assert.match(game.html(),/cx="55" cy="76"/);
+});

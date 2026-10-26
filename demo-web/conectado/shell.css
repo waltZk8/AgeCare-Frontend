@@ -67,3 +67,12 @@ body[data-view=marketplace] .connected-shell .patient-strip,body[data-view=marke
 .connected-shell #market-thread{scroll-margin:24px}.connected-shell #market-messages{min-height:100px}.connected-shell #market-thread-title:focus{outline:2px solid var(--brand);outline-offset:4px}
 body[data-view=caregiver-profile] .connected-shell .patient-strip,body[data-view=caregiver-profile] .connected-shell #no-record{display:none}
 .connected-shell .routine-activity{margin-bottom:0}.connected-shell .routine-activity time{display:block;font-weight:750;color:var(--brand)}.connected-shell .routine-activity h3{margin-top:12px}.connected-shell .routine-activity p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Panel de consulta y primera incorporación: sin datos persistidos en navegador. */
+.assistant-dialog{position:fixed;inset:auto 1rem 1rem auto;margin:0;width:min(38rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:1px solid var(--line);border-radius:1.25rem;padding:1.25rem;background:var(--paper);color:var(--ink)}
+.assistant-dialog::backdrop{background:rgb(15 20 40 / .4)}
+.dialog-close{float:right;margin-bottom:1rem}.assistant-card{clear:both}.assistant-card p{overflow-wrap:anywhere}#answer{white-space:pre-wrap}#answer-question{font-weight:700}
+.onboarding{border-left:5px solid #5c54bc}.onboarding h2{font-size:1.1em}#account-edit input{max-width:100%}
+.professional-avatar{display:block;width:5rem;height:5rem;object-fit:cover;border-radius:50%;margin:.5rem 0}.professional-files{margin-top:1.5rem;border-top:1px solid var(--line);padding-top:1rem}.professional-files form{margin-bottom:1rem}.professional-files input[type=checkbox]{width:auto}
+.notification-badge:not(:empty){display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;min-height:1.5em;margin-left:.3em;background:var(--brand);color:var(--on-brand);border-radius:50%;font-size:.8em;padding:.1em}.notification-item.read{opacity:.75}.notification-item button{margin-top:.5rem}#notification-sound{width:auto}
+@media(max-width:600px){.assistant-dialog{inset:auto .5rem .5rem .5rem;width:auto;max-height:90dvh}.assistant-dialog textarea{min-height:6rem}}

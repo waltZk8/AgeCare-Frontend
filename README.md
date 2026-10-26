@@ -47,10 +47,14 @@ docs/            Estado, arquitectura, módulos y antecedentes
 - [Uso y desarrollo de la web conectada](docs/web-conectada.md)
 - [Pruebas y evidencia para la presentación](docs/pruebas-y-evidencia.md)
 
+## Correcciones del 26/10/2026
+
+[Detalle de permisos, sesiones, invitaciones, avisos, archivos y verificación](docs/correcciones-20261026.md). Esta guía actualiza el alcance de las referencias históricas siguientes.
+
 ## Estado de entrega
 
 La línea publicada incorpora el marketplace, la entrada del cuidador y la rutina compartida hasta el [PR #7](https://github.com/waltZk8/AgeCare-Frontend/pull/7). `/conectado` usa cuentas y datos persistentes del servidor; `/presentacion` conserva una referencia local con datos simulados.
 
-Pulsera permanece en el [PR #8, en borrador](https://github.com/waltZk8/AgeCare-Frontend/pull/8) y depende del [Backend #10](https://github.com/waltZk8/AgeCare-Backend/pull/10). No está incorporada a la aplicación publicada. Medicación conectada, push, recuperación de contraseña y APK continúan pendientes.
+Pulsera permanece en el [PR #8, en borrador](https://github.com/waltZk8/AgeCare-Frontend/pull/8) y depende del [Backend #10](https://github.com/waltZk8/AgeCare-Backend/pull/10). No está incorporada a la aplicación publicada. Medicación conectada, recuperación de contraseña y APK continúan pendientes. Avisos web y sesiones revocables se incorporan en la corrección del 26/10; su entrega en dispositivos físicos requiere validación.
 
 El piloto utiliza datos ficticios. Los recorridos locales, pruebas automáticas y revisión adaptable no equivalen a validación clínica ni a evaluación con usuarios mayores en dispositivos físicos.

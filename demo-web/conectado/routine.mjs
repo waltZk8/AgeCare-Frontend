@@ -21,6 +21,8 @@ export function createRoutineUI({api,context,perform,say,onError}){
     try{
       const data=await api.activities(record.patient_id,$('routine-date').value,page);if(!valid(ticket,key)||request!==requestVersion)return;
       if(!Array.isArray(data.items))throw new Error('No se pudo leer la rutina.');
+      $('routine-sync').textContent='Consultado a las '+new Date().toLocaleTimeString('es-CL',{timeZone:'America/Santiago'})+' · Fecha '+$('routine-date').value;
+      if(!data.items.length && page>1){page--;return load();}
       const snapshot=JSON.stringify([key,page,data]);if(snapshot===lastSnapshot)return;lastSnapshot=snapshot;
       canEdit=data.can_edit===true;$('routine-add').hidden=!canEdit;$('routine-list').replaceChildren();$('routine-empty').textContent=data.items.length?'':'No hay actividades registradas en este día y página.';
       $('routine-page').textContent=`Página ${page}`;$('routine-previous').disabled=page===1;$('routine-next').disabled=!data.has_more;
@@ -51,6 +53,9 @@ export function createRoutineUI({api,context,perform,say,onError}){
   $('routine-add').addEventListener('click',()=>{if(!context().busy)showEditor();});
   $('routine-cancel').addEventListener('click',()=>{$('routine-editor').close();editing=null;retry=null;$('routine-form').reset();});
   $('routine-refresh').addEventListener('click',load);
+  document.addEventListener('visibilitychange',()=>{if(active && !document.hidden && !context().busy)load();});
+  window.addEventListener('focus',()=>{if(active && !document.hidden && !context().busy)load();});
+  window.addEventListener('online',()=>{if(active && !context().busy)load();});
   $('routine-date').value=today();
   $('routine-date').addEventListener('change',()=>{page=1;load();});
   $('routine-today').addEventListener('click',()=>{$('routine-date').value=today();page=1;load();});
