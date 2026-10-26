@@ -1,6 +1,16 @@
 const $=id=>document.getElementById(id);
 const textNode=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node;};
 
+export async function registerPushWorker(serviceWorker=navigator.serviceWorker,timeout=15000){
+  let timer;
+  const registration=(async()=>{
+    const worker=await serviceWorker.register('/conectado/sw.js',{scope:'/conectado'});
+    await serviceWorker.ready;return worker;
+  })();
+  try{return await Promise.race([registration,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Los avisos no pudieron iniciarse. Actualiza la app y vuelve a intentarlo.')),timeout);})]);}
+  finally{clearTimeout(timer);}
+}
+
 export function createNotifications({api,context,perform,onNavigate,onError}){
   let active=false,epoch=0,timer=null,known=null,sound=false,audio=null,view='';
   try{sound=localStorage.getItem('agecare-notification-sound')==='true';}catch{}
@@ -46,13 +56,12 @@ export function createNotifications({api,context,perform,onNavigate,onError}){
     const permission=await Notification.requestPermission();
     if(permission!=='granted'){$('push-feedback').textContent='No se activaron avisos del dispositivo. La bandeja sigue disponible.';return;}
     const config=await api.pushConfig();if(!config.enabled)throw new Error('Los avisos del dispositivo no están configurados.');
-    const registration=await navigator.serviceWorker.register('/conectado/sw.js',{scope:'/conectado/'});
-    await navigator.serviceWorker.ready;
+    const registration=await registerPushWorker();
     const subscription=await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:applicationKey(config.public_key)});
     await api.subscribePush(subscription.toJSON());$('push-feedback').textContent='Avisos del dispositivo activados para esta sesión. No incluyen datos del paciente en la pantalla bloqueada.';
   }));
   $('deactivate-push').addEventListener('click',()=>perform(async()=>{
-    await api.unsubscribePush();const registration=await navigator.serviceWorker.getRegistration('/conectado/');
+    await api.unsubscribePush();const registration=await navigator.serviceWorker.getRegistration('/conectado');
     const subscription=await registration?.pushManager.getSubscription();if(subscription)await subscription.unsubscribe();
     $('push-feedback').textContent='Avisos del dispositivo desactivados.';
   }));

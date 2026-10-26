@@ -1,9 +1,9 @@
 {
-  "id": "/conectado/",
+  "id": "/conectado",
   "name": "AgeCare",
   "short_name": "AgeCare",
-  "start_url": "/conectado/",
-  "scope": "/conectado/",
+  "start_url": "/conectado",
+  "scope": "/conectado",
   "display": "standalone",
   "background_color": "#fffdf8",
   "theme_color": "#3545b4",
