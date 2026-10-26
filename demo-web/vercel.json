@@ -31,6 +31,12 @@
       ]
     },
     {
+      "source": "/conectado/sw.js",
+      "headers": [
+        { "key": "Service-Worker-Allowed", "value": "/conectado" }
+      ]
+    },
+    {
       "source": "/api/v1/:path*",
       "headers": [
         { "key": "Cache-Control", "value": "private, no-store" },
