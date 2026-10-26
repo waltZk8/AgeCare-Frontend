@@ -11,6 +11,8 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
   function reset(){
     active=false;epoch++;clearInterval(timer);timer=null;inquiry=null;target=null;retry=null;decision=null;profileVersion=0;catalogPage=inboxPage=historyPage=1;threadOpen=false;inboxSnapshot='';
     for(const id of ['market-profile','market-search','market-start','market-message'])$(id).reset();
+    for(const id of ['professional-avatar-form','professional-certificate-form'])$(id).reset();
+    $('professional-avatar-preview').removeAttribute('src');$('professional-avatar-preview').hidden=true;$('professional-feedback').textContent='';
     for(const id of ['market-catalog','market-inbox','market-messages'])$(id).replaceChildren();
     for(const id of ['market-thread','market-profile-card','market-catalog-card'])$(id).hidden=true;
     for(const id of ['market-compose','market-state-dialog'])if($(id).open)$(id).close();
@@ -35,6 +37,8 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
       if(profile)for(const [name,value] of Object.entries(profile)){const field=form.elements.namedItem(name);if(field){if(field.type==='checkbox')field.checked=value;else field.value=value;}}
       $('market-publication').textContent=profile?.published?'Tu perfil está visible para Familia.':'Tu perfil no está publicado.';
       form.hidden=false;
+      if(context().account?.email_verified)loadAssets();
+      else $('professional-feedback').textContent='Confirma tu correo en Mi cuenta antes de subir archivos profesionales.';
     }catch(error){if(valid(ticket))fail(error);}
   }
   async function loadCatalog(){
@@ -47,6 +51,11 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
       for(const row of data.items){
         const card=node('article','','caregiver-listing');
         card.append(node('span',row.display_name.slice(0,1).toUpperCase(),'avatar'),node('h3',row.display_name),node('p',row.commune,'field-note'),node('p',row.introduction),node('p','Servicios: '+row.services),node('p','Disponibilidad: '+row.availability),node('p',row.years_experience+' años de experiencia declarados.','field-note'));
+        if(row.has_avatar)api.professionalAsset(row.caregiver_id,'avatar').then(asset=>{if(valid(ticket)&&asset.media_type==='image/jpeg'){const image=node('img','','professional-avatar');image.alt='Foto profesional de '+row.display_name;image.src='data:image/jpeg;base64,'+asset.content_base64;card.prepend(image);}}).catch(()=>{});
+        if(row.has_certificate){
+          card.append(node('p','Documentación adjunta por el cuidador. No verificada por AgeCare.','field-note'));
+          const documentButton=node('button','Ver documento compartido','secondary');documentButton.type='button';documentButton.addEventListener('click',()=>perform(async()=>downloadAsset(await api.professionalAsset(row.caregiver_id,'certificate'))));card.append(documentButton);
+        }
         const button=node('button','Consultar','primary');button.type='button';button.addEventListener('click',()=>{
           if(context().busy)return;target=row;startId=crypto.randomUUID();$('market-start').reset();$('market-recipient').textContent=row.display_name;$('market-compose').showModal();
         });card.append(button);$('market-catalog').append(card);
@@ -99,6 +108,36 @@ export function createMarketplaceUI({api,context,perform,say,onError}){
     const data=await api.saveMarketProfile(body);if(!valid(ticket))return;profileVersion=data.profile.version;$('market-publication').textContent=data.profile.published?'Tu perfil está visible para Familia.':'Tu perfil no está publicado.';say('Perfil guardado.');
   });});
   $('market-profile-refresh').addEventListener('click',()=>{if(!context().busy)loadProfile();});
+  async function loadAssets(){
+    const ticket=epoch;
+    try{
+      const data=await api.professionalAssets();if(!valid(ticket))return;
+      const avatar=data.items.find(item=>item.kind==='avatar'),certificate=data.items.find(item=>item.kind==='certificate');
+      $('professional-feedback').textContent=certificate?'Documento adjunto, sin verificación. '+(certificate.share_with_families?'Decidiste compartirlo con cuentas Familia.':'Solo tú puedes consultarlo.'):'Puedes adjuntar un certificado; no se acredita automáticamente su autenticidad.';
+      $('professional-avatar-delete').hidden=!avatar;$('professional-certificate-view').hidden=!certificate;$('professional-certificate-delete').hidden=!certificate;
+      $('professional-certificate-share').checked=certificate?.share_with_families===true;
+      $('professional-avatar-preview').hidden=!avatar;
+      if(avatar){const image=await api.ownProfessionalAsset('avatar');if(valid(ticket))$('professional-avatar-preview').src='data:image/jpeg;base64,'+image.content_base64;}
+    }catch(error){if(valid(ticket))fail(error);}
+  }
+  async function fileData(file){
+    if(!file || file.size>2*1024*1024)throw new Error('Selecciona un archivo de hasta 2 MB.');
+    return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('No se pudo leer el archivo.'));reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(file);});
+  }
+  function downloadAsset(asset){
+    if(!['application/pdf','image/jpeg'].includes(asset.media_type))throw new Error('Formato de documento no válido.');
+    const content=Uint8Array.from(atob(asset.content_base64),c=>c.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([content],{type:asset.media_type}));const link=node('a','');link.href=url;link.download='documento-agecare.'+(asset.media_type==='application/pdf'?'pdf':'jpg');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  for(const kind of ['avatar','certificate']){
+    $('professional-'+kind+'-form').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
+      const file=event.target.elements.file.files[0],ticket=epoch;
+      await api.saveProfessionalAsset(kind,{media_type:file?.type,content_base64:await fileData(file),share_with_families:kind==='certificate'&&$('professional-certificate-share').checked});
+      if(!valid(ticket))return;event.target.reset();await loadAssets();say(kind==='avatar'?'Foto profesional guardada.':'Documento guardado como no verificado.');
+    },'Guardando archivo…');});
+    $('professional-'+kind+'-delete').addEventListener('click',()=>perform(async()=>{await api.deleteProfessionalAsset(kind);await loadAssets();say('Archivo profesional eliminado.');}));
+  }
+  $('professional-certificate-view').addEventListener('click',()=>perform(async()=>downloadAsset(await api.ownProfessionalAsset('certificate'))));
   $('market-search').addEventListener('submit',event=>{event.preventDefault();catalogPage=1;loadCatalog();});
   for(const [id,delta] of [['market-previous',-1],['market-next',1]])$(id).addEventListener('click',()=>{catalogPage=Math.max(1,catalogPage+delta);loadCatalog();});
   for(const [id,delta] of [['market-inbox-previous',-1],['market-inbox-next',1]])$(id).addEventListener('click',()=>{inboxPage=Math.max(1,inboxPage+delta);loadInbox();});

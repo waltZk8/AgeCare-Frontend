@@ -32,7 +32,7 @@ test('la protección del Preview muestra una instrucción de acceso y no una cue
 });
 test('salir cancela solicitudes y una respuesta tardía no restablece la sesión', async () => {
   let release;
-  const api = new ApiClient('https://app.example.com', {fetchImpl: () => new Promise(resolve => {release=resolve;})});
+  const api = new ApiClient('https://app.example.com', {fetchImpl: url => url.endsWith('/auth/logout')?Promise.resolve(response(204,{})):new Promise(resolve => {release=resolve;})});
   const login = api.login('familia@example.com', 'Synthetic123!'); api.logout();
   release(response(200, {access_token:'late-token'}));
   await assert.rejects(login, e => e.cancelled === true); assert.equal(api.token, null);
@@ -66,4 +66,30 @@ test('eliminar un control o una foto acepta 204 y conserva autorización y versi
   const calls=[];const api=new ApiClient('https://app.example.com',{fetchImpl:async(url,options)=>{calls.push({url,options});return {ok:true,status:204,json:async()=>{throw new SyntaxError('Empty');}};}});
   api.token='synthetic';await api.deleteControl('patient-id','control-id',3);await api.deletePhoto('patient-id','photo-id');
   assert.equal(calls[0].options.method,'DELETE');assert.match(calls[0].url,/controls\/control-id\?version=3$/);assert.equal(calls[1].options.headers.Authorization,'Bearer synthetic');
+});
+
+
+test('dos consultas vencidas comparten una renovación y reintentan con el nuevo acceso',async()=>{
+ let renewals=0,release;const gate=new Promise(resolve=>release=resolve);
+ const api=new ApiClient('https://app.example.com',{fetchImpl:async(url,options)=>{
+  if(url.endsWith('/auth/refresh')){renewals++;await gate;return response(200,{access_token:'new-access'});}
+  return options.headers.Authorization==='Bearer old-access'?response(401,{}):response(200,{items:[]});
+ }});api.token='old-access';
+ const first=api.patients(),second=api.me();await new Promise(resolve=>setTimeout(resolve,0));release();
+ await Promise.all([first,second]);assert.equal(renewals,1);assert.equal(api.token,'new-access');
+});
+
+test('salir impide que una renovación tardía vuelva a abrir la sesión',async()=>{
+ let release;const api=new ApiClient('https://app.example.com',{fetchImpl:()=>new Promise(resolve=>release=resolve)});
+ const pending=api.refreshAccessToken();api.logout({remote:false});release(response(200,{access_token:'late'}));
+ assert.equal(await pending,false);assert.equal(api.token,null);
+});
+
+test('un nuevo inicio espera a que termine el cierre remoto anterior',async()=>{
+ let release;const calls=[];const api=new ApiClient('https://app.example.com',{fetchImpl:async(url)=>{
+  calls.push(url.split('/').at(-1));if(url.endsWith('/auth/logout'))return new Promise(resolve=>release=resolve);
+  return response(200,{access_token:'new-account'});
+ }});api.logout();const pending=api.login('other@example.org','Synthetic123!');
+ await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(calls,['logout']);release(response(204,{}));
+ await pending;assert.deepEqual(calls,['logout','login']);assert.equal(api.token,'new-account');
 });

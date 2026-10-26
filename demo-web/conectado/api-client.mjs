@@ -6,8 +6,33 @@ export class ApiClient {
     this.base = url.origin + '/api/v1'; this.fetch = fetchImpl.bind(globalThis); this.timeout = timeout;
     this.token = null; this.controllers = new Set(); this.epoch = 0;
   }
-  logout() { this.token = null; this.epoch++; for (const c of this.controllers) c.abort(); this.controllers.clear(); }
-  async request(route, {method = 'GET', body, auth = true, query} = {}) {
+  logout({remote=true}={}) {
+    this.token = null; this.epoch++; this.refreshing=null; for (const c of this.controllers) c.abort(); this.controllers.clear();
+    if(remote){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+      const work=Promise.resolve().then(()=>this.fetch(this.base+'/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store',keepalive:true,signal:controller.signal})).then(response=>response.ok).catch(()=>false).finally(()=>clearTimeout(timer));
+      this.loggingOut=work;return work;
+    }
+  }
+  async refreshAccessToken(){
+    if(this.refreshing)return this.refreshing;
+    const epoch=this.epoch,controller=new AbortController();this.controllers.add(controller);
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    const renew=async()=>{
+      try{
+        if(epoch!==this.epoch)return false;
+        const response=await this.fetch(this.base+'/auth/refresh',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store',signal:controller.signal});
+        if(!response.ok)return false;
+        const data=await response.json();
+        if(epoch!==this.epoch || typeof data.access_token!=='string' || !data.access_token)return false;
+        this.token=data.access_token;return true;
+      }catch{return false;}finally{clearTimeout(timeout);this.controllers.delete(controller);}
+    };
+    const work=globalThis.navigator?.locks?.request ? globalThis.navigator.locks.request('agecare-session-refresh',renew) : renew();
+    this.refreshing=work;
+    try{return await work;}finally{if(this.refreshing===work)this.refreshing=null;}
+  }
+  async request(route, {method = 'GET', body, auth = true, query, retried=false} = {}) {
     if (!/^\/[a-z0-9/_-]+$/i.test(route)) throw new Error('Ruta inválida.');
     if (auth && !this.token) throw new Error('Inicia sesión para continuar.');
     const url = new URL(this.base + route);
@@ -22,7 +47,12 @@ export class ApiClient {
       const data = await r.json().catch(() => null);
       if (epoch !== this.epoch) { const e = new Error('Sesión cerrada.'); e.cancelled = true; throw e; }
       if (r.ok && r.status === 204) return {};
-      if (!r.ok) { if (r.status === 401 && auth) this.logout(); const message = data?.error?.message; const fallback = [502,503,504].includes(r.status) ? `El servidor no está disponible temporalmente (HTTP ${r.status}). Espera a que Render esté listo y vuelve a intentarlo.` : 'No se pudo completar la operación.'; const e = new Error(message === 'Protected deployment' ? 'El Preview requiere acceso de Vercel. Vuelve a abrir esta misma URL e inicia sesión en Vercel antes de reintentar.' : message || fallback); e.status = r.status; throw e; }
+      if(!r.ok && r.status===401 && auth && !retried){
+        if(this.token && headers.Authorization!=='Bearer '+this.token)return this.request(route,{method,body,auth,query,retried:true});
+        const renewed=await this.refreshAccessToken();
+        if(renewed && epoch===this.epoch)return this.request(route,{method,body,auth,query,retried:true});
+      }
+      if (!r.ok) { if (r.status === 401 && auth) this.logout({remote:false}); const message = data?.error?.message; const fallback = [502,503,504].includes(r.status) ? `El servidor no está disponible temporalmente (HTTP ${r.status}). Espera a que Render esté listo y vuelve a intentarlo.` : 'No se pudo completar la operación.'; const e = new Error(message === 'Protected deployment' ? 'El Preview requiere acceso de Vercel. Vuelve a abrir esta misma URL e inicia sesión en Vercel antes de reintentar.' : message || fallback); e.status = r.status; throw e; }
       if (!data || typeof data !== 'object') throw new Error('El servidor no devolvió una respuesta válida.');
       return data;
     } catch (e) {
@@ -37,7 +67,8 @@ export class ApiClient {
     } finally {clearTimeout(timer); this.controllers.delete(controller);}
   }
   async authenticate(route, body) {
-    this.logout();
+    if(this.loggingOut)await this.loggingOut;
+    this.logout({remote:false});
     const result = await this.request(route, {method: 'POST', auth: false, body});
     if (typeof result.access_token !== 'string' || !result.access_token) throw new Error('Respuesta de sesión inválida.');
     this.token = result.access_token; return result;
@@ -46,6 +77,17 @@ export class ApiClient {
   register(body) { return this.authenticate('/auth/register', body); }
   registrationOptions() { return this.request('/auth/options', {auth:false}); }
   me() { return this.request('/users/me'); }
+  notifications() { return this.request('/notifications'); }
+  readNotification(key) { return this.request('/notifications/read',{method:'POST',body:{key}}); }
+  pushConfig() { return this.request('/notifications/push/config'); }
+  subscribePush(body) { return this.request('/notifications/push/subscriptions',{method:'POST',body}); }
+  unsubscribePush() { return this.request('/notifications/push/subscriptions',{method:'DELETE'}); }
+  professionalAssets() { return this.request('/marketplace/profile/assets'); }
+  ownProfessionalAsset(kind) { return this.request(`/marketplace/profile/assets/${kind}`); }
+  saveProfessionalAsset(kind,body) { return this.request(`/marketplace/profile/assets/${kind}`,{method:'PUT',body}); }
+  deleteProfessionalAsset(kind) { return this.request(`/marketplace/profile/assets/${kind}`,{method:'DELETE'}); }
+  professionalAsset(id,kind) { return this.request(`/marketplace/caregivers/${id}/assets/${kind}`); }
+  updateMe(body) { return this.request('/users/me', {method:'PATCH',body}); }
   patients(page = 1) { return this.request('/patients', {query: {page, page_size: 20}}); }
   createPatient(body) { return this.request('/patients', {method: 'POST', body}); }
   patient(id) { return this.request(`/patients/${id}`); }

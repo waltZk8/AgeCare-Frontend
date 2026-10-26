@@ -15,13 +15,14 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
   async function loadChat() {
     const record=context().record;
     $('chat-context').textContent=record ? `Círculo de ${record.full_name}` : 'Selecciona una persona o acepta una invitación desde Mi cuenta.';
-    $('chat-form').hidden=!record; $('chat-older').disabled=!record; $('chat-latest').disabled=!record || chatPage === 1;
+    $('chat-form').hidden=!record || record.role==='doctor'; $('chat-older').disabled=!record; $('chat-latest').disabled=!record || chatPage === 1;
     if (!record || loading || document.hidden) return;
     loading=true; const key=signature();
     try {
       const data=await api.messages(record.patient_id,chatPage);
       if(key!==signature() || view!=='chat') return;
       if(!Array.isArray(data.items)) throw new Error('Los mensajes no pudieron leerse.');
+      $('chat-form').hidden=data.can_send===false || record.role==='doctor';
       const snapshot=key+JSON.stringify(data.items);if(snapshot===lastChatSnapshot)return;lastChatSnapshot=snapshot;
       const list=$('chat-list'), nearEnd=list.scrollHeight-list.scrollTop-list.clientHeight<80;
       list.replaceChildren();
@@ -98,10 +99,16 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
     const record=context().record;if(!record?.is_owner)throw new Error('Solo el familiar responsable puede invitar.');
     const data=await api.invite(record.patient_id,Object.fromEntries(new FormData(event.target)));
     if(record.patient_id!==context().record?.patient_id)return;
-    $('invitation-code').value=data.token;$('invitation-result').hidden=false;say('Invitación creada para el correo indicado. Comparte el código con esa persona.');
+    $('invitation-code').value=data.invitation_url || (location.origin+'/conectado/#invitacion='+data.token);
+    $('invitation-result').hidden=false;
+    const feedback=({sent:'Invitación creada. El servicio de correo aceptó el envío; la persona debe revisar su bandeja y spam.',failed:'Invitación creada, pero falló el envío. Puedes copiar el enlace y compartirlo únicamente con la persona invitada.',not_configured:'Invitación creada. El correo de invitaciones no está configurado; comparte el enlace de forma privada.'})[data.delivery_status] || 'Invitación creada. Comparte el enlace únicamente con la persona invitada.';
+    $('invitation-feedback').textContent=feedback;say(feedback);
   },'Creando invitación…');});
   $('accept-invitation').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
-    await api.acceptInvitation(new FormData(event.target).get('token').trim());event.target.reset();await onJoined();say('Te incorporaste al círculo. El rol asignado aparece al seleccionar su ficha.');
+    let token=new FormData(event.target).get('token').trim();
+    if(token.startsWith('https://')){try{token=new URLSearchParams(new URL(token).hash.slice(1)).get('invitacion') || '';}catch{token='';}}
+    if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error('Pega un enlace de invitación de AgeCare o su código completo.');
+    await api.acceptInvitation(token);event.target.reset();await onJoined();say('Te incorporaste al círculo. El rol asignado aparece al seleccionar su ficha.');
   },'Aceptando invitación…');});
   $('resend-email').addEventListener('click',()=>perform(async()=>{
     const result=await api.resendConfirmation();
@@ -115,12 +122,26 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
   },'Confirmando correo…'));
   $('back-to-login').addEventListener('click',()=>{confirmationToken=null;$('email-confirmation').hidden=true;$('access').hidden=Boolean(api.token);});
   function readConfirmationLink(){
-    const token=new URLSearchParams(location.hash.slice(1)).get('confirmar');
+    const params=new URLSearchParams(location.hash.slice(1)),invitation=params.get('invitacion');
+    if(invitation){
+      history.replaceState(null,'',location.pathname+location.search);
+      if(!/^[A-Za-z0-9_-]{32,128}$/.test(invitation)){say('El enlace de invitación no es válido.',true);return;}
+      $('accept-invitation').elements.token.value=invitation;
+      say('Invitación lista. Inicia sesión o crea tu cuenta con el correo y perfil invitados; después confírmalo y acepta desde Mi cuenta.');
+      window.dispatchEvent(new Event('agecare-invitation-ready'));
+      return;
+    }
+    const token=params.get('confirmar');
     if(!token)return;
     history.replaceState(null,'',location.pathname+location.search);
     if(token.length<32 || token.length>128){say('El enlace de confirmación no es válido.',true);return;}
     confirmationToken=token;$('access').hidden=true;$('email-confirmation').hidden=false;
   }
   window.addEventListener('hashchange',readConfirmationLink);
+  $('copy-invitation').addEventListener('click',async()=>{
+    const link=$('invitation-code').value;if(!link)return;
+    try{await navigator.clipboard.writeText(link);$('invitation-feedback').textContent='Enlace copiado. Compártelo solo con la persona invitada.';}
+    catch{$('invitation-code').focus();$('invitation-code').select();$('invitation-feedback').textContent='Seleccionamos el enlace. Usa Copiar en tu dispositivo.';}
+  });
   return {open,reset,contextChanged,updateVerification,readConfirmationLink};
 }

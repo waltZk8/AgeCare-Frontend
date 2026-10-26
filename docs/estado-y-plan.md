@@ -1,5 +1,7 @@
 # Estado publicado y plan de desarrollo
 
+**Actualización 26/10/2026:** la entrega de [correcciones de producto](correcciones-20261026.md) actualiza permisos, sesiones, invitaciones, archivos y avisos. El resto de esta página conserva el corte histórico del 17/10.
+
 Corte documental: 17 de octubre de 2026. La línea publicada llega al incremento de rutina del 15/10. La publicación registrada y los recorridos de prueba son evidencias diferentes; una función puede estar desplegada y conservar validaciones pendientes.
 
 ## Funciones incorporadas
