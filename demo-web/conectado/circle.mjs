@@ -1,3 +1,4 @@
+import {confirmationMessage} from './confirmation.mjs';
 import {createChatMedia} from './chat-media.mjs';
 export const roleLabels = {family:'Familia',caregiver:'Cuidador',doctor:'Médico',elder:'Adulto mayor'};
 const $ = id => document.getElementById(id);
@@ -141,7 +142,7 @@ export function createCircleUI({api,context,say,perform,onJoined,onVerified,onEr
   $('confirm-email').addEventListener('click',()=>perform(async()=>{
     if(!confirmationToken)throw new Error('Abre el enlace de confirmación recibido por correo.');
     const confirmed=await api.confirmEmail(confirmationToken);confirmationToken=null;$('email-confirmation').hidden=true;$('access').hidden=Boolean(api.token);
-    if(api.token){const current=context().account?.user_id;await onVerified();say(confirmed.user_id&&confirmed.user_id!==current?'El correo del enlace quedó confirmado para otra cuenta. Tu sesión actual se conserva.':'Correo confirmado. Tu cuenta está lista.');}else say('Correo confirmado. Puedes iniciar sesión e incorporarte a tu círculo.');
+    const current=api.token?context().account?.user_id:null;if(api.token)await onVerified();say(confirmationMessage(confirmed,current));
   },'Confirmando correo…'));
   $('back-to-login').addEventListener('click',()=>{confirmationToken=null;$('email-confirmation').hidden=true;$('access').hidden=Boolean(api.token);});
   function readConfirmationLink(){

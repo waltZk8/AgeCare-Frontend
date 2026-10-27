@@ -22,3 +22,5 @@ Clonar los repositorios como carpetas hermanas `backend` y `frontend`. Instalar 
 - Sesiones: tres pestañas, renovación concurrente, cambio de identidad, recarga, logout antiguo frente a cookie nueva y salida sin red. El cierre local offline no se presenta como revocación remota confirmada.
 
 Los fixtures iniciales del servidor sirven a consultas/sesiones y pruebas negativas. Son distintos de las cuentas creadas íntegramente por interfaz en `flujos.cjs`.
+
+`node frontend/qa-auditoria/confirmacion.cjs` comprueba que repetir un enlace de correo válido ya confirmado informa éxito previo, no emite sesión y conserva una cuenta distinta sin verificarla. Los enlaces vencidos o desconocidos siguen rechazados; una invitación aceptada no puede volver a crear membresías.
