@@ -47,7 +47,7 @@ export function createSharedCareUI({api,context,perform,say,onError}){
       const data=await api.photos(record.patient_id);if(!valid(ticket,identity,'photos'))return;
       if(!Array.isArray(data.items))throw new Error('Las fotos no pudieron consultarse.');
       photos=data.items;photoIndex=Math.min(photoIndex,Math.max(0,photos.length-1));$('photo-form').hidden=!data.can_upload;
-      $('photo-empty').textContent='Todavía no hay fotos. Un familiar del círculo puede añadir un recuerdo.';
+      $('photo-empty').textContent='Todavía no hay fotos. Familia o Cuidador pueden añadir recuerdos cuando el servidor autorice su rol.';
       await showPhoto();
     }catch(error){if(valid(ticket,identity,'photos'))failure(error);}
   }

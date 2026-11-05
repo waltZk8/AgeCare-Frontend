@@ -138,6 +138,14 @@ export class ApiClient {
   updateControl(id, controlId, body) { return this.request(`/patients/${id}/controls/${controlId}`, {method:'PATCH',body}); }
   deleteControl(id, controlId, version) { return this.request(`/patients/${id}/controls/${controlId}`, {method:'DELETE',query:{version}}); }
   photos(id) { return this.request(`/patients/${id}/photos`); }
+  medications(id,page=1) { return this.request(`/patients/${id}/medications`,{query:{page}}); }
+  createMedication(id,body) { return this.request(`/patients/${id}/medications`,{method:'POST',body}); }
+  editMedication(id,medication,body) { return this.request(`/patients/${id}/medications/${medication}`,{method:'PATCH',body}); }
+  discontinueMedication(id,medication,version) { return this.request(`/patients/${id}/medications/${medication}/discontinue`,{method:'POST',body:{version}}); }
+  doses(id,on,page=1) { return this.request(`/patients/${id}/doses`,{query:{on,page}}); }
+  logDose(dose,body) { return this.request(`/doses/${dose}/log`,{method:'POST',body}); }
+  latestVitals(id) { return this.request(`/patients/${id}/vitals/latest`); }
+  simulateVitals(id,body) { return this.request(`/patients/${id}/vitals/batch`,{method:'POST',body}); }
   photo(id, photoId) { return this.request(`/patients/${id}/photos/${photoId}`); }
   uploadPhoto(id, body) { return this.request(`/patients/${id}/photos`, {method:'POST',body}); }
   deletePhoto(id, photoId) { return this.request(`/patients/${id}/photos/${photoId}`, {method:'DELETE'}); }

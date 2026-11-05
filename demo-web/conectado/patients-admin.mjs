@@ -28,7 +28,7 @@ export function createPatientAdmin({api,context,perform,say,onChanged}){
  $('patient-archive-form').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{
   const chosen=archiving;if(!chosen||!valid(chosen.ticket,chosen.user))throw new Error('La cuenta cambió. Vuelve a abrir la ficha.');
   await api.archivePatient(chosen.patient_id,chosen.version);if(!valid(chosen.ticket,chosen.user))return;
-  $('patient-archive-dialog').close();archiving=null;await onChanged();say('Ficha archivada. Su historial se conserva en Fichas archivadas.');
+  $('patient-archive-dialog').close();archiving=null;await onChanged({archivedId:chosen.patient_id});say('Ficha archivada. Su historial se conserva en Fichas archivadas.');
  },'Archivando ficha…');});
  for(const id of ['patient-edit','patient-archive'])$(id+'-cancel').addEventListener('click',()=>$(id+'-dialog').close());
  $('show-archives').addEventListener('click',()=>perform(archives,'Consultando fichas archivadas…'));
