@@ -1,0 +1,194 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/providers/core_providers.dart';
+import '../../core/network/api_exception.dart';
+import '../auth/presentation/providers/session_provider.dart';
+
+abstract interface class NoticesRepository {
+  Future<Map<String, dynamic>> load(CancelToken cancel);
+  Future<void> markRead(String key, CancelToken cancel);
+}
+
+class ApiNoticesRepository implements NoticesRepository {
+  final Ref ref;
+  ApiNoticesRepository(this.ref);
+  @override
+  Future<Map<String, dynamic>> load(CancelToken cancel) =>
+      guardApiCall(() async => (await ref
+              .read(apiClientProvider)
+              .dio
+              .get<Map<String, dynamic>>('/notifications', cancelToken: cancel))
+          .data!);
+  @override
+  Future<void> markRead(String key, CancelToken cancel) =>
+      guardApiCall(() async {
+        await ref.read(apiClientProvider).dio.post('/notifications/read',
+            data: {'key': key}, cancelToken: cancel);
+      });
+}
+
+final noticesRepositoryProvider =
+    Provider<NoticesRepository>((ref) => ApiNoticesRepository(ref));
+final noticesFeedProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  final session = ref.watch(sessionProvider);
+  if (session.isLoading || session.valueOrNull == null) {
+    return {'items': [], 'unread': 0};
+  }
+  final cancel = CancelToken();
+  ref.onDispose(cancel.cancel);
+  return ref.watch(noticesRepositoryProvider).load(cancel);
+});
+
+/// Only known internal destinations are allowed; server never supplies a URL.
+String? noticeDestination(Map<String, dynamic> item) {
+  final context = item['patient_context'];
+  if (context is Map) {
+    final id = context['patient_id'];
+    if (id is! String || !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) {
+      return null;
+    }
+    final section = switch (item['view']) {
+      'chat' => 'chat',
+      'calendar' => 'health',
+      'routine' => 'agenda',
+      _ => 'record'
+    };
+    return '/patients/$id?section=$section';
+  }
+  return switch (item['view']) {
+    'marketplace' => '/marketplace',
+    'account' => '/invitation',
+    _ => null
+  };
+}
+
+class NotificationsScreen extends ConsumerStatefulWidget {
+  const NotificationsScreen({super.key});
+  @override
+  ConsumerState<NotificationsScreen> createState() => _NoticesState();
+}
+
+class _NoticesState extends ConsumerState<NotificationsScreen>
+    with WidgetsBindingObserver {
+  final _cancel = CancelToken();
+  String? _busy, _error;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cancel.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(noticesFeedProvider);
+    }
+  }
+
+  Future<void> _open(Map<String, dynamic> item) async {
+    if (_busy != null) return;
+    final user = ref.read(sessionProvider).valueOrNull?.id;
+    setState(() {
+      _busy = item['key'] as String;
+      _error = null;
+    });
+    try {
+      // Server revalidates visibility before writing read state. If access was
+      // removed, no navigation or clinical content is exposed by this feed.
+      await ref.read(noticesRepositoryProvider).markRead(_busy!, _cancel);
+      if (!mounted || user != ref.read(sessionProvider).valueOrNull?.id) return;
+      ref.invalidate(noticesFeedProvider);
+      final destination = noticeDestination(item);
+      if (destination != null) {
+        await context.push(destination);
+      }
+    } catch (e) {
+      if (mounted && user == ref.read(sessionProvider).valueOrNull?.id) {
+        _error = e is ApiException
+            ? e.message
+            : 'No pudimos comprobar este aviso. Actualiza e inténtalo de nuevo.';
+        ref.invalidate(noticesFeedProvider);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = ref.watch(noticesFeedProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Avisos'), actions: [
+        IconButton(
+            tooltip: 'Actualizar avisos',
+            onPressed: () => ref.invalidate(noticesFeedProvider),
+            icon: const Icon(Icons.refresh))
+      ]),
+      body: SafeArea(
+          child: Center(
+              child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: feed.when(
+          skipLoadingOnRefresh: false,
+          skipLoadingOnReload: false,
+          loading: () => const CircularProgressIndicator(),
+          error: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('No pudimos actualizar tus avisos.'),
+            TextButton(
+                onPressed: () => ref.invalidate(noticesFeedProvider),
+                child: const Text('Reintentar'))
+          ]),
+          data: (data) {
+            final items = (data['items'] as List? ?? [])
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+            return ListView(padding: const EdgeInsets.all(20), children: [
+              const Text('Novedades de tus círculos',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const Text(
+                  'Esta bandeja consulta los registros al abrirla o actualizarla. No es un servicio de emergencias ni confirma la entrega de notificaciones remotas.'),
+              const SizedBox(height: 12),
+              Text(data['scope'] as String? ?? ''),
+              if (_error != null)
+                Semantics(liveRegion: true, child: Text(_error!)),
+              if (items.isEmpty)
+                const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('No tienes avisos disponibles.')),
+              for (final item in items)
+                Card(
+                    child: ListTile(
+                  key: Key('notice-${item['key']}'),
+                  leading: Icon(item['read'] == true
+                      ? Icons.drafts_outlined
+                      : Icons.mark_email_unread_outlined),
+                  title: Text(item['title'] as String? ?? 'Novedad en AgeCare'),
+                  subtitle: Text(
+                      '${item['patient_context'] is Map ? item['patient_context']['full_name'] ?? '' : ''}\n${item['read'] == true ? 'Leído' : 'Sin leer'}'),
+                  isThreeLine: true,
+                  trailing: _busy == item['key']
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator())
+                      : const Icon(Icons.chevron_right),
+                  onTap: _busy != null ? null : () => _open(item),
+                )),
+            ]);
+          },
+        ),
+      ))),
+    );
+  }
+}

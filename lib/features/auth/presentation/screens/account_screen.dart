@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/network/api_exception.dart';
+import '../../domain/session_user.dart';
+import '../providers/session_provider.dart';
+import '../providers/auth_providers.dart';
+
+class AccountScreen extends ConsumerStatefulWidget {
+  const AccountScreen({super.key});
+  @override
+  ConsumerState<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends ConsumerState<AccountScreen> {
+  bool _busy = false;
+  String? _message;
+  Future<void> _act(Future<String> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final result = await action();
+      if (mounted) setState(() => _message = result);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _message = error is ApiException
+            ? error.message
+            : 'No pudimos completar la acción. Vuelve a intentarlo.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider).valueOrNull;
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mi cuenta')),
+      body: SafeArea(
+          child: ListView(padding: const EdgeInsets.all(24), children: [
+        Text(user.fullName, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        Text(user.email),
+        Text('Perfil: ${user.profile.label}'),
+        const SizedBox(height: 24),
+        if (!user.emailVerified) ...[
+          const Text('Confirma tu correo para continuar',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text(
+              'Abre el mensaje de AgeCare en tu correo y completa la confirmación. Después vuelve a esta pantalla y comprueba el estado.'),
+          const SizedBox(height: 16),
+          ElevatedButton(
+              key: const Key('account-check-email'),
+              onPressed: _busy
+                  ? null
+                  : () => _act(() async {
+                        await ref
+                            .read(sessionProvider.notifier)
+                            .reloadAccount();
+                        return ref
+                                    .read(sessionProvider)
+                                    .valueOrNull
+                                    ?.emailVerified ==
+                                true
+                            ? 'Tu correo está confirmado.'
+                            : 'Tu correo todavía no está confirmado.';
+                      }),
+              child: const Text('Ya confirmé mi correo')),
+          const SizedBox(height: 12),
+          OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => _act(() async {
+                        final status = await ref
+                            .read(authRepositoryProvider)
+                            .resendConfirmation();
+                        return switch (status) {
+                          'sent' =>
+                            'Se aceptó el envío. Revisa tu bandeja y spam.',
+                          'verified' =>
+                            'Este correo ya está confirmado. Comprueba el estado.',
+                          'recently_sent' =>
+                            'Ya se solicitó un mensaje recientemente. Revisa tu bandeja.',
+                          _ =>
+                            'El envío no está confirmado. Espera y vuelve a intentarlo.',
+                        };
+                      }),
+              child: const Text('Reenviar confirmación')),
+        ] else ...[
+          const Text('Correo confirmado'),
+          const SizedBox(height: 16),
+          ElevatedButton(
+              onPressed: () => context.go('/shell'),
+              child: const Text('Ir a mi círculo')),
+        ],
+        if (_message != null) ...[
+          const SizedBox(height: 16),
+          Text(_message!, key: const Key('account-message'))
+        ],
+        const SizedBox(height: 28),
+        OutlinedButton(
+            key: const Key('logout'),
+            onPressed: _busy
+                ? null
+                : () => _act(() async {
+                      await ref.read(sessionProvider.notifier).logout();
+                      return 'Sesión cerrada.';
+                    }),
+            child: const Text('Cerrar sesión')),
+      ])),
+    );
+  }
+}

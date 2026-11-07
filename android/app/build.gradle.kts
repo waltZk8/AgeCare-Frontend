@@ -1,8 +1,16 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val releaseStorePath = providers.environmentVariable("AGECARE_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("AGECARE_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("AGECARE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("AGECARE_KEY_PASSWORD").orNull
+val releaseSigningReady = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.example.agecare_frontend"
@@ -10,13 +18,20 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.agecare_frontend"
+        // La instalación QA no comparte sesión ni datos con la app habitual.
+        val qaBuild = providers.gradleProperty("dart-defines").orNull.orEmpty()
+            .split(",").any { encoded ->
+                runCatching { String(Base64.getDecoder().decode(encoded)) }.getOrNull() == "MOBILE_QA=true"
+            }
+        applicationId = if (qaBuild) "com.example.agecare_frontend.qa" else "com.example.agecare_frontend"
+        manifestPlaceholders["appLabel"] = if (qaBuild) "AgeCare QA" else "AgeCare"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,13 +44,32 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
+    buildTypes {
+        release {
+            // Never silently distribute a release with development signing.
+            signingConfig = if (releaseSigningReady) signingConfigs.getByName("release") else null
+        }
+    }
+}
+
+val verifyReleaseSigning by tasks.registering {
+    doLast {
+        check(releaseSigningReady) { "La distribución requiere firma propia. Configura las variables AGECARE_KEYSTORE_* y AGECARE_KEY_* fuera del repositorio." }
+        check(!android.defaultConfig.applicationId.orEmpty().startsWith("com.example.")) { "Define el identificador oficial aprobado antes de distribuir AgeCare." }
+    }
+}
+tasks.configureEach {
+    if (name == "preReleaseBuild") dependsOn(verifyReleaseSigning)
 }
 
 kotlin {
@@ -46,4 +80,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

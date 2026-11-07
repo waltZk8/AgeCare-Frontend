@@ -3,23 +3,13 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../domain/patient_model.dart';
 
-/// Repositorio del feature `patients`.
-///
-/// Implementa exactamente lo que expone el backend adjunto: crear un
-/// paciente (4.1) y consultar su detalle (4.3). El listado multi-paciente
-/// (4.2) queda declarado y documentado más abajo porque el flujo de
-/// onboarding lo va a necesitar, pero el backend todavía no lo implementa.
+/// Creación, consulta y listado paginado de fichas autorizadas por la API.
 class PatientsRepository {
   final ApiClient _apiClient;
 
   PatientsRepository({required ApiClient apiClient}) : _apiClient = apiClient;
 
-  /// `POST /api/v1/patients` seguido de `GET /api/v1/patients/{id}`.
-  ///
-  /// Replica el flujo real ya documentado en el README del backend: la
-  /// respuesta de creación (`PatientCreateResponse`) no trae todos los
-  /// campos del paciente, así que se pide el detalle completo de
-  /// inmediato en vez de asumir que el 201 alcanza para pintar la UI.
+  /// POST /patients. El 201 confirma la creación sin depender de otro GET.
   Future<PatientModel> createPatient({
     required String fullName,
     required DateTime birthDate,
@@ -38,8 +28,21 @@ class PatientsRepository {
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       });
 
-      final patientId = (createResponse.data as Map<String, dynamic>)['patient_id'] as String;
-      return getPatient(patientId);
+      final patientId =
+          (createResponse.data as Map<String, dynamic>)['patient_id'] as String;
+      // El 201 ya creó la ficha. No convertir un fallo del GET posterior
+      // en una falsa creación fallida que invite a duplicarla.
+      return PatientModel(
+          id: patientId,
+          fullName: (createResponse.data as Map<String, dynamic>)['full_name']
+              as String,
+          birthDate: birthDate,
+          sex: sex,
+          photoUrl: photoUrl,
+          conditions: conditions,
+          notes: notes,
+          role: RoleType.family,
+          isOwner: true);
     });
   }
 
@@ -52,22 +55,16 @@ class PatientsRepository {
     });
   }
 
-  /// `GET /api/v1/patients` — listado multi-paciente (4.2), que alimenta
-  /// el selector de paciente y el Inicio con más de un adulto mayor.
-  ///
-  /// NOTA: este endpoint todavía NO existe en el backend adjunto, que solo
-  /// implementa `POST /patients` y `GET /patients/{id}` (ver README.md del
-  /// backend, sección 8: "Quedan fuera de alcance ... GET /patients").
-  /// Se deja implementado contra la forma que describe la especificación
-  /// para que `DashboardScreen` no tenga que reescribirse cuando el equipo
-  /// BE lo agregue (ticket AGE-201) — hasta entonces, la llamada
-  /// simplemente fallará (hoy con 404 de ruta no encontrada) y la UI lo
-  /// trata como "todavía sin pacientes visibles", no como un error técnico.
-  Future<List<PatientModel>> listMyPatients() {
+  /// Lista solo fichas autorizadas, en páginas de veinte resultados.
+  Future<List<PatientModel>> listMyPatients({int page = 1}) {
     return guardApiCall(() async {
-      final response = await _apiClient.dio.get('/patients');
-      final items = (response.data as Map<String, dynamic>)['items'] as List<dynamic>;
-      return items.map((e) => PatientModel.fromJson(e as Map<String, dynamic>)).toList();
+      final response = await _apiClient.dio
+          .get('/patients', queryParameters: {'page': page, 'page_size': 20});
+      final items =
+          (response.data as Map<String, dynamic>)['items'] as List<dynamic>;
+      return items
+          .map((e) => PatientModel.fromJson(e as Map<String, dynamic>))
+          .toList();
     });
   }
 

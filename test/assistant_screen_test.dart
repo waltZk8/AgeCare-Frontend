@@ -1,0 +1,93 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:agecare_app/core/network/api_exception.dart';
+import 'package:agecare_app/features/assistant/assistant_screen.dart';
+import 'package:agecare_app/features/patients/domain/patient_model.dart';
+import 'package:agecare_app/features/patients/presentation/providers/patients_providers.dart';
+
+void main() {
+  testWidgets('respuesta previa al volver de segundo plano no reaparece',
+      (t) async {
+    final result = Completer<Map<String, dynamic>>();
+    await t.pumpWidget(ProviderScope(overrides: [
+      patientDetailProvider('qa').overrideWith((ref) async => PatientModel(
+          id: 'qa', fullName: 'Persona ficticia', birthDate: DateTime(1950))),
+      askAssistantProvider.overrideWithValue((p, q, c) => result.future),
+    ], child: const MaterialApp(home: AssistantScreen(patientId: 'qa'))));
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.byKey(const Key('assistant-question')), 'Consulta ficticia');
+    await t.ensureVisible(find.byKey(const Key('assistant-send')));
+    await t.tap(find.byKey(const Key('assistant-send')));
+    await t.pump();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    result.complete({'answer': 'Respuesta antigua'});
+    await t.pumpAndSettle();
+    expect(find.text('Respuesta antigua'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+  Future<void> mount(WidgetTester t, AskAssistant ask,
+      {bool denied = false}) async {
+    await t.pumpWidget(ProviderScope(overrides: [
+      patientDetailProvider('qa').overrideWith((ref) async {
+        if (denied) throw StateError('Denied');
+        return PatientModel(
+            id: 'qa', fullName: 'Persona ficticia', birthDate: DateTime(1950));
+      }),
+      askAssistantProvider.overrideWithValue(ask)
+    ], child: const MaterialApp(home: AssistantScreen(patientId: 'qa'))));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('sin acceso no muestra formulario ni consulta al proveedor',
+      (t) async {
+    var calls = 0;
+    await mount(t, (p, q, c) async {
+      calls++;
+      return {};
+    }, denied: true);
+    expect(find.byKey(const Key('assistant-question')), findsNothing);
+    expect(calls, 0);
+  });
+  testWidgets(
+      'pregunta vacía no llama API y servidor no configurado informa sin inventar respuesta',
+      (t) async {
+    var calls = 0;
+    await mount(t, (p, q, c) async {
+      calls++;
+      expect(p, 'qa');
+      throw const ApiException(
+          statusCode: 503,
+          code: 'AI_NOT_CONFIGURED',
+          message: 'Asistente no habilitado');
+    });
+    await t.tap(find.byKey(const Key('assistant-send')));
+    await t.pumpAndSettle();
+    expect(calls, 0);
+    await t.enterText(
+        find.byKey(const Key('assistant-question')), 'Consulta ficticia');
+    await t.ensureVisible(find.byKey(const Key('assistant-send')));
+    await t.tap(find.byKey(const Key('assistant-send')));
+    await t.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('Asistente no habilitado'), findsOneWidget);
+    expect(find.text('Fuentes consultadas'), findsNothing);
+  });
+  testWidgets('respuesta tardía al salir no repone información', (t) async {
+    final result = Completer<Map<String, dynamic>>();
+    await mount(t, (p, q, c) => result.future);
+    await t.enterText(
+        find.byKey(const Key('assistant-question')), 'Consulta ficticia');
+    await t.ensureVisible(find.byKey(const Key('assistant-send')));
+    await t.tap(find.byKey(const Key('assistant-send')));
+    await t.pump();
+    await t.pumpWidget(const SizedBox.shrink());
+    result.complete({'answer': 'Dato ficticio'});
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+}

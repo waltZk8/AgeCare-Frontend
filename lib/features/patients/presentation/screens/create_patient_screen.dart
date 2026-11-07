@@ -6,14 +6,13 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/network/api_exception.dart';
 import '../providers/patients_providers.dart';
 
-/// Formulario de alta del paciente (AGE-204: "Onboarding: crear perfil del
-/// paciente"). Llama a `POST /api/v1/patients` y, tras crearlo, a
-/// `GET /api/v1/patients/{id}` (ver `PatientsRepository.createPatient`).
+/// Crea una ficha y actualiza el listado tras recibir la confirmación 201.
 class CreatePatientScreen extends ConsumerStatefulWidget {
   const CreatePatientScreen({super.key});
 
   @override
-  ConsumerState<CreatePatientScreen> createState() => _CreatePatientScreenState();
+  ConsumerState<CreatePatientScreen> createState() =>
+      _CreatePatientScreenState();
 }
 
 class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
@@ -35,6 +34,8 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
   Future<void> _pickBirthDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
       context: context,
       initialDate: DateTime(now.year - 75, now.month, now.day),
       firstDate: DateTime(now.year - 120),
@@ -45,14 +46,18 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
   }
 
   List<String> _parseConditions(String raw) {
-    return raw.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+    return raw
+        .split(',')
+        .map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toList();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_birthDate == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Selecciona la fecha de nacimiento')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Selecciona la fecha de nacimiento')));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -62,19 +67,27 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
           birthDate: _birthDate!,
           sex: _sex,
           conditions: _parseConditions(_conditionsController.text),
-          notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+          notes: _notesController.text.trim().isEmpty
+              ? null
+              : _notesController.text.trim(),
         );
 
     if (!mounted) return;
     final state = ref.read(createPatientControllerProvider);
     state.whenOrNull(
       data: (patient) {
-        if (patient != null) context.go('/shell');
+        if (patient != null) {
+          ref.invalidate(myPatientsProvider);
+          ref.invalidate(patientPageProvider);
+          context.go('/shell');
+        }
       },
       error: (error, _) {
-        final message =
-            error is ApiException ? error.message : 'No pudimos crear el paciente. Intenta de nuevo.';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        final message = error is ApiException
+            ? error.message
+            : 'No pudimos crear el paciente. Intenta de nuevo.';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       },
     );
   }
@@ -84,7 +97,8 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
     final createState = ref.watch(createPatientControllerProvider);
     final isLoading = createState.isLoading;
     final error = createState.error;
-    String? fieldError(String field) => error is ApiException ? error.messageForField(field) : null;
+    String? fieldError(String field) =>
+        error is ApiException ? error.messageForField(field) : null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Añadir paciente')),
@@ -98,7 +112,10 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
               children: [
                 Text(
                   '¿A quién vas a cuidar?',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -114,7 +131,9 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                     errorText: fieldError('full_name'),
                   ),
                   validator: (value) {
-                    if ((value?.trim().length ?? 0) < 2) return 'Escribe el nombre completo';
+                    if ((value?.trim().length ?? 0) < 2) {
+                      return 'Escribe el nombre completo';
+                    }
                     return null;
                   },
                 ),
@@ -137,11 +156,14 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<SexType>(
-                  value: _sex,
-                  decoration: const InputDecoration(labelText: 'Sexo (opcional)'),
+                  initialValue: _sex,
+                  decoration:
+                      const InputDecoration(labelText: 'Sexo (opcional)'),
                   items: const [
-                    DropdownMenuItem(value: SexType.female, child: Text('Femenino')),
-                    DropdownMenuItem(value: SexType.male, child: Text('Masculino')),
+                    DropdownMenuItem(
+                        value: SexType.female, child: Text('Femenino')),
+                    DropdownMenuItem(
+                        value: SexType.male, child: Text('Masculino')),
                     DropdownMenuItem(value: SexType.other, child: Text('Otro')),
                   ],
                   onChanged: (value) => setState(() => _sex = value),
@@ -159,7 +181,8 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                 TextFormField(
                   controller: _notesController,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Notas (opcional)'),
+                  decoration:
+                      const InputDecoration(labelText: 'Notas (opcional)'),
                 ),
                 const SizedBox(height: 28),
                 ElevatedButton(
@@ -168,7 +191,8 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                       ? const SizedBox(
                           height: 22,
                           width: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.4, color: Colors.white),
                         )
                       : const Text('Crear paciente'),
                 ),
