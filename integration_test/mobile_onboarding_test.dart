@@ -98,7 +98,7 @@ void main() {
     await waitFor(tester, find.byKey(const Key('chat-draft')));
     await tester.enterText(find.byKey(const Key('chat-draft')), chatText);
     await tap(tester, find.byKey(const Key('circle-tab-more')));
-    await waitFor(tester, find.text('Hay cambios sin guardar'));
+    await waitFor(tester, find.text('Tienes un mensaje pendiente'));
     await tap(tester, find.text('Seguir aquí'));
     expect(find.byKey(const Key('chat-draft')), findsOneWidget);
     await tap(tester, find.byKey(const Key('chat-send')));

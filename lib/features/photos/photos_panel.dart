@@ -349,15 +349,20 @@ class _PhotosState extends ConsumerState<PhotosPanel>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    height: _expandedPhoto ? 420 : 240,
-                    child: _expandedPhoto
-                        ? InteractiveViewer(
-                            key: ValueKey(_items[_index]['photo_id']),
-                            maxScale: 4,
-                            child: _galleryImage(),
-                          )
-                        : _galleryImage(),
+                  LayoutBuilder(
+                    builder: (context, limits) => SizedBox(
+                      height: _expandedPhoto
+                          ? (MediaQuery.sizeOf(context).height * .60)
+                              .clamp(235.0, 640.0)
+                          : (limits.maxWidth * .92).clamp(260.0, 440.0),
+                      child: _expandedPhoto
+                          ? InteractiveViewer(
+                              key: ValueKey(_items[_index]['photo_id']),
+                              maxScale: 4,
+                              child: _galleryImage(),
+                            )
+                          : _galleryImage(),
+                    ),
                   ),
                   ListTile(
                     title: Text(_items[_index]['caption'] as String),

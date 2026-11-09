@@ -193,6 +193,7 @@ void main() {
     expect(find.textContaining('no es un aviso de emergencia'), findsOneWidget);
     await tap(t, find.text('Volver'));
     await tap(t, find.byKey(const Key('elder-entertainment')));
+    await tap(t, find.text('Memoria y pasatiempos'));
     await tap(t, find.text('Memoria'));
     await tap(t, find.text('Carta 1'));
     await wait(t, find.text('Nueva partida'));
@@ -200,6 +201,7 @@ void main() {
     await tap(t, find.text('Otro chiste'));
     await wait(
         t, find.text('¿Cómo se despiden los químicos? Ácido un placer.'));
+    await tap(t, find.byTooltip('Atrás'));
     await tap(t, find.byKey(const Key('circle-tab-record')));
     await tap(t, find.text('😀 Bien'));
     await wait(t, find.byKey(const Key('chat-draft')));

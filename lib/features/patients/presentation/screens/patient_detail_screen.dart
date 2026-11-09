@@ -88,6 +88,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           child: ListView(padding: const EdgeInsets.all(24), children: [
         Text(p.fullName, style: Theme.of(context).textTheme.headlineSmall),
         Text('${p.age} años'),
+        const SizedBox(height: 12),
+        const Text(
+            'Esta ficha contiene los datos de la persona cuidada. El círculo reúne a quienes la acompañan y define sus permisos.'),
         const SizedBox(height: 16),
         CircleOverview(patientId: widget.patientId),
         const Text('Padecimientos registrados',

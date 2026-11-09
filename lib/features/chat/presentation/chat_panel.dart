@@ -18,6 +18,7 @@ final chatRepositoryProvider = Provider<ChatRepository>(
 class ChatPanel extends ConsumerStatefulWidget {
   final String patientId;
   final String? initialDraft;
+  final String? initialTemplate;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   final bool allowPhoto;
@@ -25,6 +26,7 @@ class ChatPanel extends ConsumerStatefulWidget {
       {super.key,
       required this.patientId,
       this.initialDraft,
+      this.initialTemplate,
       this.allowPhoto = false,
       required this.onAccessLost,
       required this.onDraftChanged});
@@ -35,6 +37,7 @@ class ChatPanel extends ConsumerStatefulWidget {
 class _ChatPanelState extends ConsumerState<ChatPanel>
     with WidgetsBindingObserver {
   final _draft = TextEditingController();
+  late String? _template = widget.initialTemplate;
   late final ChatController _chat;
   Timer? _poll;
   bool _voiceDraft = false;
@@ -65,7 +68,10 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   }
 
   void _draftChanged() => widget.onDraftChanged(
-        _voiceDraft || _photo != null || _photoBusy || _draft.text.isNotEmpty,
+        _voiceDraft ||
+            _photo != null ||
+            _photoBusy ||
+            _draft.text.trim().isNotEmpty,
       );
   void _changed() {
     if (_chat.denied || _chat.error != null) _activeVoice = null;
@@ -111,8 +117,14 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
 
   Future<void> _send() async {
     FocusScope.of(context).unfocus();
-    final sent = await _chat.send(_draft.text);
-    if (mounted && sent) _draft.clear();
+    final message = _draft.text.trim();
+    final sent = await _chat.send(
+      message.isEmpty ? '' : '${_template ?? ''}$message',
+    );
+    if (mounted && sent) {
+      _draft.clear();
+      setState(() => _template = null);
+    }
   }
 
   void _voiceNote() {
@@ -466,14 +478,18 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
             TextField(
                 key: const Key('chat-draft'),
                 controller: _draft,
-                maxLength: 2000,
+                maxLength: 2000 - (_template?.length ?? 0),
                 minLines: 1,
                 maxLines: compact ? 2 : 4,
                 readOnly: _chat.sending || _chat.hasPendingSend,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                    labelText: 'Mensaje al círculo',
-                    hintText: 'Escribe tu mensaje')),
+                decoration: InputDecoration(
+                    labelText:
+                        _template?.trim().replaceFirst(RegExp(r':$'), '') ??
+                            'Mensaje al círculo',
+                    hintText: _template == null
+                        ? 'Escribe tu mensaje'
+                        : 'Escribe lo que quieres compartir')),
             Row(children: [
               if (!kIsWeb && widget.allowPhoto)
                 IconButton(

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/utils/photo_mime.dart';
 
 final chatMediaRepositoryProvider = Provider<ChatMediaRepository>(
   (ref) => ChatMediaRepository(ref.watch(apiClientProvider)),
@@ -47,28 +48,12 @@ class ChatMediaRepository {
           data: {
             'client_id': clientId,
             'kind': 'image',
-            'media_type': _photoMime(bytes),
+            'media_type': detectPhotoMime(bytes),
             'content_base64': base64Encode(bytes),
           },
           cancelToken: cancel,
         );
       });
-
-  String _photoMime(Uint8List bytes) {
-    if (bytes.length >= 12) {
-      if (bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff) {
-        return 'image/jpeg';
-      }
-      if (bytes[0] == 0x89 && String.fromCharCodes(bytes, 1, 4) == 'PNG') {
-        return 'image/png';
-      }
-      if (String.fromCharCodes(bytes, 0, 4) == 'RIFF' &&
-          String.fromCharCodes(bytes, 8, 12) == 'WEBP') {
-        return 'image/webp';
-      }
-    }
-    throw const FormatException('Usa una imagen JPEG, PNG o WebP.');
-  }
 
   Future<Uint8List> load(
     String patientId,

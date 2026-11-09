@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/network/api_exception.dart';
 import 'package:agecare_app/features/marketplace/market_controller.dart';
 import 'package:agecare_app/features/marketplace/market_screen.dart';
+import 'package:agecare_app/features/photos/photos_panel.dart';
 
 class FakeMarket implements MarketRepository {
   Object? failure;
@@ -49,7 +52,46 @@ class FamilySession extends SessionController {
       emailVerified: true);
 }
 
+class CaregiverSession extends SessionController {
+  @override
+  Future<SessionUser?> build() async => const SessionUser(
+      id: 'caregiver',
+      fullName: 'Cuidador QA',
+      email: 'caregiver@example.com',
+      profile: RoleType.caregiver,
+      emailVerified: true);
+}
+
 void main() {
+  testWidgets('foto de cuidador conserva selección al volver desde galería',
+      (t) async {
+    final repo = FakeMarket();
+    final picker = Completer<Uint8List?>();
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(CaregiverSession.new),
+        marketRepositoryProvider.overrideWithValue(repo),
+        photoPickerProvider.overrideWithValue(() => picker.future),
+      ],
+      child: const MaterialApp(home: MarketScreen()),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Añadir foto de perfil'));
+    await t.pump();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    picker.complete(base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(repo.reads.where((call) => call.$1 == '/profile'), hasLength(1));
+    expect(repo.writes, isEmpty);
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar foto'));
+    await t.pumpAndSettle();
+    expect(repo.writes.single.$1, 'PUT');
+    expect(repo.writes.single.$2, '/profile/assets/avatar');
+    expect(repo.writes.single.$3['media_type'], 'image/png');
+  });
   testWidgets(
       'el compositor conserva Enviar visible con teclado a 320 px y texto al 200 %',
       (t) async {

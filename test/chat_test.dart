@@ -47,6 +47,33 @@ class FakeChat implements ChatRepository {
 }
 
 void main() {
+  testWidgets('una nota de relevo queda limpia hasta que se escribe contenido',
+      (t) async {
+    final repo = FakeChat();
+    var dirty = false;
+    await t.pumpWidget(ProviderScope(
+      overrides: [chatRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(
+          home: Scaffold(
+              body: ChatPanel(
+        patientId: 'qa',
+        initialTemplate: 'Nota de relevo: ',
+        onAccessLost: () {},
+        onDraftChanged: (value) => dirty = value,
+      ))),
+    ));
+    await t.pumpAndSettle();
+    final draft = find.byKey(const Key('chat-draft'));
+    expect(t.widget<TextField>(draft).controller!.text, isEmpty);
+    expect(dirty, false);
+    await t.enterText(draft, 'Turno sin novedades');
+    expect(dirty, true);
+    await t.tap(find.byKey(const Key('chat-send')));
+    await t.pumpAndSettle();
+    expect(repo.sends.single.$1, 'Nota de relevo: Turno sin novedades');
+    expect(dirty, false);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('adjuntar una foto abre un borrador y permite descartarlo',
       (tester) async {
     final repo = FakeChat();

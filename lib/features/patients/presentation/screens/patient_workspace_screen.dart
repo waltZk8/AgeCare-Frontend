@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'elder_games.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/domain/enums.dart';
 import '../../../photos/photos_panel.dart';
@@ -33,6 +34,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
   int _index = 0;
   bool _denied = false, _hasDraft = false;
   String? _chatDraft;
+  String? _chatTemplate;
   int _healthSection = 0;
   bool _showDoseList = false;
   @override
@@ -80,9 +82,12 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     return await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
-                    title: const Text('Hay cambios sin guardar'),
-                    content: const Text(
-                        'Al salir se descartará el borrador o su reintento en este dispositivo. Si intentaste guardar o enviar, la acción puede haberse realizado en el servidor.'),
+                    title: Text(_index == 1
+                        ? 'Tienes un mensaje pendiente'
+                        : 'Hay cambios sin guardar'),
+                    content: Text(_index == 1
+                        ? 'Puedes volver al chat para continuar o salir y descartar el borrador. Si ya intentaste enviarlo, revisa el chat para comprobar si llegó.'
+                        : 'Si sales, se descartarán los cambios que aún estén en este dispositivo.'),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(context, false),
@@ -95,17 +100,22 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
   }
 
   Future<void> _select(int next,
-      {String? draft, int healthSection = 0, bool showDoseList = false}) async {
+      {String? draft,
+      String? template,
+      int healthSection = 0,
+      bool showDoseList = false}) async {
+    if (next == _index) return;
     if (next == 8) {
       await context.push('/marketplace');
       return;
     }
-    if (next == _index || !await _canLeave() || !mounted) return;
+    if (!await _canLeave() || !mounted) return;
     setState(() {
       _index = next;
       _healthSection = healthSection;
       _showDoseList = showDoseList;
       _chatDraft = draft;
+      _chatTemplate = template;
       _hasDraft = draft != null;
     });
   }
@@ -373,29 +383,29 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                   destinations: [
                       NavigationDestination(
                           key: const Key('circle-tab-record'),
-                          icon: const Icon(Icons.home_outlined),
+                          icon: const _NavEmoji('🏡'),
                           label: wireframeTabs ? 'Hoy' : 'Inicio'),
                       if (wireframeTabs)
                         NavigationDestination(
                             key: Key(caregiver
                                 ? 'circle-tab-register'
                                 : 'circle-tab-health'),
-                            icon: const Icon(Icons.favorite_border),
+                            icon: const _NavEmoji('💙'),
                             label: caregiver ? 'Registrar' : 'Salud')
                       else
                         NavigationDestination(
                             key: const Key('circle-tab-members'),
-                            icon: const Icon(Icons.group_outlined),
+                            icon: const _NavEmoji('👥'),
                             label: elder ? 'Familia' : 'Círculo'),
                       if (elder)
                         const NavigationDestination(
                             key: Key('circle-tab-photos'),
-                            icon: Icon(Icons.photo_library_outlined),
+                            icon: _NavEmoji('🖼️'),
                             label: 'Fotos')
                       else
                         NavigationDestination(
                             key: const Key('circle-tab-chat'),
-                            icon: const Icon(Icons.chat_bubble_outline),
+                            icon: const _NavEmoji('💬'),
                             label: caregiver
                                 ? 'Familia'
                                 : family && viewport.width >= 550
@@ -406,23 +416,21 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                       if (wireframeTabs)
                         NavigationDestination(
                             key: const Key('circle-tab-caregivers'),
-                            icon: Icon(caregiver
-                                ? Icons.work_outline
-                                : Icons.storefront_outlined),
+                            icon: _NavEmoji(caregiver ? '💼' : '🤝'),
                             label: caregiver ? 'Trabajo' : 'Cuidadoras')
                       else if (elder)
                         const NavigationDestination(
                             key: Key('circle-tab-games'),
-                            icon: Icon(Icons.extension_outlined),
+                            icon: _NavEmoji('🎲'),
                             label: 'Juegos')
                       else
                         const NavigationDestination(
                             key: Key('circle-tab-agenda'),
-                            icon: Icon(Icons.calendar_month_outlined),
+                            icon: _NavEmoji('📅'),
                             label: 'Agenda'),
                       const NavigationDestination(
                           key: Key('circle-tab-more'),
-                          icon: Icon(Icons.more_horiz),
+                          icon: _NavEmoji('⚙️'),
                           label: 'Más'),
                     ])
               : null,
@@ -456,6 +464,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                           RoleType.elder,
                                         ].contains(membership?.role),
                                         initialDraft: _chatDraft,
+                                        initialTemplate: _chatTemplate,
                                         onAccessLost: _lostAccess,
                                         onDraftChanged: (value) {
                                           _chatDraft = null;
@@ -477,10 +486,18 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                     ),
                                   ),
                                 if (membership?.isOwner == true)
-                                  TextButton.icon(
-                                    onPressed: () => _select(7),
-                                    icon: const Icon(Icons.person_add_outlined),
-                                    label: const Text('Ficha e invitaciones'),
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                                    child: ListTile(
+                                      leading: const Icon(Icons.badge_outlined),
+                                      title: const Text(
+                                          'Datos de la persona e invitaciones'),
+                                      subtitle: const Text(
+                                          'El círculo reúne al equipo. La ficha identifica a la persona cuidada.'),
+                                      trailing: const Icon(Icons.chevron_right),
+                                      onTap: () => _select(7),
+                                    ),
                                   ),
                                 Expanded(
                                   child: MembersPanel(
@@ -531,9 +548,10 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                     healthSection: 2, showDoseList: true),
                                 onControls: () => _select(4),
                                 onPhoto: () => _select(5),
-                                onMessage: (value) => _select(1, draft: value),
+                                onMessage: (value) =>
+                                    _select(1, template: value),
                               ),
-                            10 => const ElderEntertainment(),
+                            10 => const ElderGames(),
                             _ => CircleHome(
                                 patientId: widget.patientId,
                                 name: elder
@@ -575,6 +593,18 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                 },
                 child: const Text('Volver y actualizar círculos'))
           ])));
+}
+
+class _NavEmoji extends StatelessWidget {
+  const _NavEmoji(this.symbol);
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Text(symbol,
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(fontSize: 21, height: 1.1)),
+      );
 }
 
 class CircleHome extends StatelessWidget {
