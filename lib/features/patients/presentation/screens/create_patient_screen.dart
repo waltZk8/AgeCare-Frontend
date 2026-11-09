@@ -101,7 +101,7 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
         error is ApiException ? error.messageForField(field) : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Añadir paciente')),
+      appBar: AppBar(title: const Text('Crear círculo')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -119,8 +119,12 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Podrás invitar a la cuidadora y al médico después.',
+                  'El círculo reúne a las personas que acompañan el cuidado. La ficha identifica a la persona cuidada y organiza su agenda, medicamentos y controles.',
                   style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Después podrás invitar al adulto mayor usando el correo de su cuenta, y sumar a cuidadores o profesionales.',
                 ),
                 const SizedBox(height: 24),
                 TextFormField(

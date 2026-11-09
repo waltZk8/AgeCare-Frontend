@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Grabar una nota de voz que tú decidas enviar a tu círculo de cuidado.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Seleccionar una foto para compartirla con tu círculo de cuidado.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

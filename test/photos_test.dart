@@ -14,12 +14,13 @@ class PhotosFake implements PhotoRepository {
   bool writer = true;
   Object? error, memberError, uploadError;
   int writes = 0;
+  final items = <Map<String, dynamic>>[];
   CancelToken? cancel;
   @override
   Future<Map<String, dynamic>> list(String p, CancelToken c) async {
     cancel = c;
     if (error != null) throw error!;
-    return {'items': <Map<String, dynamic>>[], 'can_upload': writer};
+    return {'items': items, 'can_upload': writer};
   }
 
   @override
@@ -59,6 +60,23 @@ void main() {
     await mount(t, repo);
     expect(find.byKey(const Key('photos-pick')), findsNothing);
     expect(find.byKey(const Key('photos-empty')), findsOneWidget);
+  });
+
+  testWidgets('la galería muestra el pie y amplía solo bajo demanda',
+      (t) async {
+    final repo = PhotosFake()
+      ..writer = false
+      ..items.add({'photo_id': 'qa', 'caption': 'Foto de prueba'});
+    await mount(t, repo);
+    final zoom = find.byKey(const Key('gallery-zoom'));
+    expect(find.text('Foto de prueba'), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsNothing);
+    await t.ensureVisible(zoom);
+    await t.tap(zoom);
+    await t.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('Foto de prueba'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
   testWidgets('compartir permanece visible con teclado y formulario desplazado',
       (t) async {

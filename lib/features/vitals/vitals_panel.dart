@@ -195,6 +195,21 @@ class _VitalsState extends ConsumerState<VitalsPanel>
   @override
   Widget build(BuildContext context) {
     final items = (_data?['items'] as List?) ?? [];
+    final samplesByType = <(String, String), List<double>>{};
+    if (_history) {
+      for (final row in items.whereType<Map<String, dynamic>>()) {
+        final kind = row['type'];
+        final unit = row['unit'];
+        final value = row['value'];
+        if (kind is String &&
+            unit is String &&
+            value is num &&
+            value.isFinite) {
+          final series = samplesByType.putIfAbsent((kind, unit), () => []);
+          if (series.length < 7) series.add(value.toDouble());
+        }
+      }
+    }
     final local = MaterialLocalizations.of(context);
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
@@ -245,6 +260,14 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                 : 'Reintentar el mismo lote')),
       if (_data != null && items.isEmpty && !_busy)
         const Text('Todavía no hay muestras.', key: Key('vitals-empty')),
+      for (final MapEntry(key: (kind, unit), value: newestFirst)
+          in samplesByType.entries)
+        if (newestFirst.length >= 2)
+          _SampleBars(
+            title: label(kind),
+            unit: unit,
+            values: newestFirst.reversed.toList(),
+          ),
       for (final raw in items)
         if (raw is Map<String, dynamic>)
           Card(
@@ -285,5 +308,65 @@ class _VitalsState extends ConsumerState<VitalsPanel>
               child: const Text('Siguiente'))
         ])
     ]);
+  }
+}
+
+class _SampleBars extends StatelessWidget {
+  final String title;
+  final String unit;
+  final List<double> values;
+  const _SampleBars(
+      {required this.title, required this.unit, required this.values});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final low = values.reduce((a, b) => a < b ? a : b);
+    final high = values.reduce((a, b) => a > b ? a : b);
+    return Card(
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$title · $unit', style: theme.textTheme.titleMedium),
+            const Text('Muestras de esta página, de izquierda a derecha.'),
+            const SizedBox(height: 8),
+            Semantics(
+              label: 'Valores en orden de registro: ${values.join(', ')} $unit',
+              excludeSemantics: true,
+              child: SizedBox(
+                height: 64,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final value in values)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: Tooltip(
+                            message: '$value $unit',
+                            child: Container(
+                              height: high == low
+                                  ? 36
+                                  : 8 + 56 * (value - low) / (high - low),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.onPrimaryContainer,
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(6)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -17,17 +17,21 @@ void main() {
   }
 
   test('texto de marca, botones y superficies cumple contraste AA', () {
-    final c = AppTheme.light().colorScheme;
-    for (final pair in [
-      (c.primary, c.onPrimary),
-      (c.secondary, c.onSecondary),
-      (c.tertiary, c.onTertiary),
-      (c.primaryContainer, c.onPrimaryContainer),
-      (c.surface, c.onSurface),
-      (c.surface, c.onSurfaceVariant),
-      (c.error, c.onError)
+    for (final c in [
+      AppTheme.light().colorScheme,
+      AppTheme.dark().colorScheme
     ]) {
-      expect(contrast(pair.$1, pair.$2), greaterThanOrEqualTo(4.5));
+      for (final pair in [
+        (c.primary, c.onPrimary),
+        (c.secondary, c.onSecondary),
+        (c.tertiary, c.onTertiary),
+        (c.primaryContainer, c.onPrimaryContainer),
+        (c.surface, c.onSurface),
+        (c.surface, c.onSurfaceVariant),
+        (c.error, c.onError)
+      ]) {
+        expect(contrast(pair.$1, pair.$2), greaterThanOrEqualTo(4.5));
+      }
     }
   });
   for (final scale in [1.0, 2.0]) {

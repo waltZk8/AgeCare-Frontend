@@ -80,6 +80,13 @@ void main() {
                 child: child!),
             home: const MarketScreen())));
     await t.pumpAndSettle();
+    final listing = find.byKey(const Key('listing-qa'));
+    await t.scrollUntilVisible(listing, 150,
+        scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(t.element(listing), alignment: .5);
+    await t.pumpAndSettle();
+    await t.tap(listing);
+    await t.pumpAndSettle();
     final contact = find.byKey(const Key('contact-qa'));
     await t.scrollUntilVisible(contact, 150,
         scrollable: find.byType(Scrollable).first);

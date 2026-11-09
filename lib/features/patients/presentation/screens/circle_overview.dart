@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../auth/presentation/providers/session_provider.dart';
+import '../../../vitals/vitals_panel.dart';
 
 final circleOverviewProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) async {
@@ -21,9 +22,104 @@ final circleOverviewProvider = FutureProvider.autoDispose
       .data!);
 });
 
+final circleVitalsPreviewProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>((ref, id) async {
+  final session = ref.watch(sessionProvider);
+  if (session.isLoading || session.valueOrNull == null) return {};
+  final cancel = CancelToken();
+  ref.onDispose(cancel.cancel);
+  return ref.watch(vitalsRepositoryProvider).load(id, false, 1, cancel);
+});
+
+class CircleVitalsPreview extends ConsumerWidget {
+  final String patientId;
+  final VoidCallback onTap;
+  const CircleVitalsPreview(
+      {super.key, required this.patientId, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final result = ref.watch(circleVitalsPreviewProvider(patientId));
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                    child: Text('Monitoreo de prueba',
+                        style: theme.textTheme.titleMedium)),
+                const Icon(Icons.chevron_right),
+              ]),
+              const Text('SIMULACIÓN · Sin interpretación clínica'),
+              const SizedBox(height: 8),
+              result.when(
+                skipLoadingOnRefresh: false,
+                skipLoadingOnReload: false,
+                loading: () => const LinearProgressIndicator(),
+                error: (_, __) =>
+                    const Text('No se pudo consultar el monitoreo.'),
+                data: (data) {
+                  final items = (data['items'] as List? ?? []).whereType<Map>();
+                  if (items.isEmpty) {
+                    return const Text('Sin muestras de prueba.');
+                  }
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    children: [
+                      for (final (kind, label) in const [
+                        ('heart_rate', 'Ritmo cardíaco'),
+                        ('spo2', 'SpO₂'),
+                      ])
+                        _metric(
+                            context,
+                            label,
+                            items
+                                .where((item) => item['type'] == kind)
+                                .firstOrNull),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metric(BuildContext context, String label, Map? item) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label),
+              Text(
+                  item == null
+                      ? 'Sin muestra'
+                      : '${item['value']} ${item['unit']}',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+        ),
+      );
+}
+
 class CircleOverview extends ConsumerWidget {
   final String patientId;
-  const CircleOverview({super.key, required this.patientId});
+  final VoidCallback? onMedication;
+  const CircleOverview({super.key, required this.patientId, this.onMedication});
   @override
   Widget build(BuildContext context, WidgetRef ref) => ref
       .watch(circleOverviewProvider(patientId))
@@ -49,8 +145,10 @@ class CircleOverview extends ConsumerWidget {
           final activities = data['activities'] as List? ?? [];
           final doses = data['doses'] as List? ?? [];
           final control = data['next_control'] as Map?;
-          Widget card(String title, IconData icon, List<Widget> children) =>
+          Widget card(String title, IconData icon, List<Widget> children,
+                  {Color? color}) =>
               Card(
+                  color: color,
                   child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -80,17 +178,30 @@ class CircleOverview extends ConsumerWidget {
                     if (data['more_activities'] == true)
                       const Text('Hay más actividades. Consulta Agenda.'),
                   ]),
-                card('Medicamentos por revisar', Icons.medication_outlined, [
-                  if (doses.isEmpty)
-                    const Text(
-                        'No hay tomas pendientes en la programación disponible para hoy.'),
-                  for (final dose in doses)
-                    Text('${dose['time']} · ${dose['name']} · ${dose['dose']}'),
-                  const Text(
-                      'Revisa el plan y los horarios en Salud. El resumen no sustituye la indicación registrada.'),
-                  if (data['more_doses'] == true)
-                    const Text('Hay más tomas en Salud.'),
-                ]),
+                card(
+                    'Medicamentos por revisar',
+                    Icons.medication_outlined,
+                    [
+                      if (doses.isEmpty)
+                        const Text(
+                            'No hay tomas pendientes en la programación disponible para hoy.'),
+                      for (final dose in doses)
+                        Text(
+                            '${dose['time']} · ${dose['name']} · ${dose['dose']}'),
+                      const Text(
+                          'Revisa el plan y los horarios en Salud. El resumen no sustituye la indicación registrada.'),
+                      if (data['more_doses'] == true)
+                        const Text('Hay más tomas en Salud.'),
+                      if (onMedication != null)
+                        TextButton.icon(
+                          onPressed: onMedication,
+                          icon: const Icon(Icons.chevron_right),
+                          label: const Text('Ver tomas del día'),
+                        ),
+                    ],
+                    color: onMedication != null
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : null),
                 card('Próximo control registrado', Icons.event_note_outlined, [
                   Text(control == null
                       ? 'No hay controles futuros registrados.'

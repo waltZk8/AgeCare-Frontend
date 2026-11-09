@@ -30,7 +30,7 @@ void main() {
               .copyWith(textScaler: const TextScaler.linear(2)),
           child: child!,
         ),
-        home: const MoreScreen(),
+        home: const MoreScreen(showPreferences: true),
       ),
     ));
     await tester.pumpAndSettle();

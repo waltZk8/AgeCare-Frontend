@@ -3,7 +3,9 @@ import 'dashboard_screen.dart';
 
 /// Inicio móvil conectado. Los módulos se habilitan al completar su integración.
 class MainShell extends StatelessWidget {
-  const MainShell({super.key});
+  final bool showCircleList;
+  const MainShell({super.key, this.showCircleList = false});
   @override
-  Widget build(BuildContext context) => const DashboardScreen();
+  Widget build(BuildContext context) =>
+      DashboardScreen(showCircleList: showCircleList);
 }

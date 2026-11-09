@@ -1,16 +1,64 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import '../../features/settings/accessibility_preferences.dart';
 
 /// Tema compartido por teléfono y tablet, alineado con el logo de AgeCare.
 class AppTheme {
   AppTheme._();
-  static ThemeData light({bool highContrast = false}) {
+
+  static Color _primary(AgeCareAccent accent) => switch (accent) {
+        AgeCareAccent.brand => AppColors.brandIndigo,
+        AgeCareAccent.teal => const Color(0xFF075E55),
+        AgeCareAccent.plum => const Color(0xFF6A356C),
+      };
+
+  static ThemeData dark({
+    bool highContrast = false,
+    AgeCareAccent accent = AgeCareAccent.brand,
+  }) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _primary(accent),
+      brightness: Brightness.dark,
+      contrastLevel: highContrast ? .5 : 0,
+    ).copyWith(
+      secondary: AppColors.brandLavender,
+      onSecondary: AppColors.textPrimary,
+      tertiary: AppColors.brandGold,
+      onTertiary: AppColors.textPrimary,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      fontFamily: 'NunitoSans',
+      scaffoldBackgroundColor: scheme.surface,
+      cardTheme: CardThemeData(
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    );
+  }
+
+  static ThemeData light(
+      {bool highContrast = false, AgeCareAccent accent = AgeCareAccent.brand}) {
+    final primary = _primary(accent);
+    final tint = switch (accent) {
+      AgeCareAccent.brand => AppColors.blueSoft,
+      AgeCareAccent.teal => const Color(0xFFD5F0E8),
+      AgeCareAccent.plum => const Color(0xFFF4DEF2),
+    };
     final scheme =
         ColorScheme.fromSeed(seedColor: AppColors.brandBlue).copyWith(
-      primary: AppColors.brandIndigo,
+      primary: primary,
       onPrimary: Colors.white,
-      primaryContainer: AppColors.blueSoft,
-      onPrimaryContainer: AppColors.brandIndigo,
+      primaryContainer: tint,
+      onPrimaryContainer: primary,
       secondary: AppColors.brandLavender,
       onSecondary: AppColors.textPrimary,
       secondaryContainer: AppColors.brandSoft,
@@ -58,7 +106,7 @@ class AppTheme {
               side: const BorderSide(color: AppColors.border))),
       elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.brandIndigo,
+              backgroundColor: primary,
               foregroundColor: Colors.white,
               disabledBackgroundColor: AppColors.surfaceSunken,
               minimumSize: const Size.fromHeight(52),
@@ -67,29 +115,28 @@ class AppTheme {
                   text.labelLarge?.copyWith(fontWeight: FontWeight.w700))),
       outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.brandIndigo,
-              side: const BorderSide(color: AppColors.brandIndigo, width: 1.5),
+              foregroundColor: primary,
+              side: BorderSide(color: primary, width: 1.5),
               minimumSize: const Size.fromHeight(52),
               shape: shape)),
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-              foregroundColor: AppColors.brandIndigo,
-              minimumSize: const Size(48, 48))),
+              foregroundColor: primary, minimumSize: const Size(48, 48))),
       navigationBarTheme: NavigationBarThemeData(
           backgroundColor: AppColors.surfaceCard,
-          indicatorColor: AppColors.brandSoft,
+          indicatorColor: tint,
           labelTextStyle: WidgetStateProperty.resolveWith((states) =>
               text.labelMedium?.copyWith(
                   color: states.contains(WidgetState.selected)
-                      ? AppColors.brandIndigo
+                      ? primary
                       : AppColors.textSecondary,
                   fontWeight: states.contains(WidgetState.selected)
                       ? FontWeight.w800
                       : FontWeight.w600))),
       chipTheme: base.chipTheme.copyWith(
           backgroundColor: AppColors.surfaceCard,
-          selectedColor: AppColors.brandSoft,
-          labelStyle: text.labelLarge?.copyWith(color: AppColors.brandIndigo),
+          selectedColor: tint,
+          labelStyle: text.labelLarge?.copyWith(color: primary),
           side: const BorderSide(color: AppColors.border)),
       inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -104,8 +151,7 @@ class AppTheme {
               borderSide: const BorderSide(color: AppColors.border)),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide:
-                  const BorderSide(color: AppColors.brandIndigo, width: 2)),
+              borderSide: BorderSide(color: primary, width: 2)),
           errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide:

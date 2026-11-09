@@ -2,8 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/network/api_exception.dart';
 import 'package:agecare_app/features/assistant/assistant_screen.dart';
+import 'package:agecare_app/features/auth/domain/session_user.dart';
+import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
 import 'package:agecare_app/features/patients/domain/patient_model.dart';
 import 'package:agecare_app/features/patients/presentation/providers/patients_providers.dart';
 
@@ -90,4 +93,45 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
+  testWidgets('el panel descarta una consulta de la cuenta anterior',
+      (t) async {
+    final session = _TestSession();
+    final result = Completer<Map<String, dynamic>>();
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(() => session),
+          patientDetailProvider('qa').overrideWith((_) async => PatientModel(
+              id: 'qa',
+              fullName: 'Persona ficticia',
+              birthDate: DateTime(1950))),
+          askAssistantProvider
+              .overrideWithValue((p, q, cancel) => result.future),
+        ],
+        child: const MaterialApp(
+            home: AssistantScreen(patientId: 'qa', inSheet: true))));
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.byKey(const Key('assistant-question')), 'Consulta de otra cuenta');
+    await t.tap(find.byKey(const Key('assistant-send')));
+    await t.pump();
+    await session.logout();
+    result.complete({'answer': 'Respuesta de otra cuenta'});
+    await t.pumpAndSettle();
+    expect(find.text('Consulta de otra cuenta'), findsNothing);
+    expect(find.text('Respuesta de otra cuenta'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+}
+
+class _TestSession extends SessionController {
+  @override
+  Future<SessionUser?> build() async => const SessionUser(
+      id: 'qa',
+      fullName: 'QA',
+      email: 'qa@example.com',
+      profile: RoleType.family,
+      emailVerified: true);
+
+  @override
+  Future<void> logout() async => state = const AsyncData(null);
 }

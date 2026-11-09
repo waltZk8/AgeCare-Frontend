@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:agecare_app/core/network/api_exception.dart';
 import 'package:agecare_app/features/chat/data/chat_repository.dart';
 import 'package:agecare_app/features/chat/presentation/chat_controller.dart';
 import 'package:agecare_app/features/chat/presentation/chat_panel.dart';
+import 'package:agecare_app/features/photos/photos_panel.dart';
 
 ChatMessage message(String id) => ChatMessage(
     id: id,
@@ -45,6 +47,39 @@ class FakeChat implements ChatRepository {
 }
 
 void main() {
+  testWidgets('adjuntar una foto abre un borrador y permite descartarlo',
+      (tester) async {
+    final repo = FakeChat();
+    var dirty = false;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        chatRepositoryProvider.overrideWithValue(repo),
+        photoPickerProvider.overrideWithValue(() async => base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII=')),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: ChatPanel(
+            patientId: 'qa',
+            allowPhoto: true,
+            onAccessLost: () {},
+            onDraftChanged: (value) => dirty = value,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat-photo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enviar foto'), findsOneWidget);
+    expect(dirty, true);
+    expect(repo.sends, isEmpty);
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat-draft')), findsOneWidget);
+    expect(dirty, false);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets(
       'chat permite escribir con texto al 200 por ciento y teclado abierto',
       (tester) async {

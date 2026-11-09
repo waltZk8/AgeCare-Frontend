@@ -53,8 +53,12 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('login-password')), 'AgeCareTest123!');
     await tap(tester, find.byKey(const Key('login-submit')));
-    await waitFor(tester, find.text('Hola, QA móvil $role'));
-    await waitFor(tester, find.text('Persona móvil QA'));
+    await waitFor(
+        tester,
+        find.text(role == 'elder'
+            ? '¡Hola, QA móvil elder!'
+            : 'Hola, QA móvil $role'));
+    if (role != 'elder') await waitFor(tester, find.text('Persona móvil QA'));
   }
 
   Future<void> logout(WidgetTester tester) async {
@@ -89,17 +93,18 @@ void main() {
     expect(find.text('Ficha privada QA'), findsOneWidget);
     expect(find.byKey(const Key('create-patient')), findsOneWidget);
     await tap(tester, find.text('Persona móvil QA'));
-    await waitFor(tester, find.text('Información ficticia de prueba'));
+    await waitFor(tester, find.byKey(const Key('home-caregivers')));
     await tap(tester, find.byKey(const Key('circle-tab-chat')));
     await waitFor(tester, find.byKey(const Key('chat-draft')));
     await tester.enterText(find.byKey(const Key('chat-draft')), chatText);
-    await tap(tester, find.byKey(const Key('circle-tab-members')));
+    await tap(tester, find.byKey(const Key('circle-tab-more')));
     await waitFor(tester, find.text('Hay cambios sin guardar'));
     await tap(tester, find.text('Seguir aquí'));
     expect(find.byKey(const Key('chat-draft')), findsOneWidget);
     await tap(tester, find.byKey(const Key('chat-send')));
     await waitFor(tester, find.text(chatText));
-    await tap(tester, find.byKey(const Key('circle-tab-members')));
+    await tap(tester, find.byKey(const Key('circle-tab-more')));
+    await tap(tester, find.text('Mi círculo'));
     await waitFor(tester, find.text('QA móvil doctor'));
     expect(find.text('QA móvil caregiver'), findsOneWidget);
     expect(find.text('QA móvil elder'), findsOneWidget);
@@ -169,8 +174,13 @@ void main() {
       await login(tester, role);
       expect(find.byKey(const Key('create-patient')), findsNothing);
       expect(find.text('Ficha privada QA'), findsNothing);
-      await tap(tester, find.text('Persona móvil QA'));
-      await tap(tester, find.byKey(const Key('circle-tab-chat')));
+      if (role != 'elder') await tap(tester, find.text('Persona móvil QA'));
+      if (role == 'elder') {
+        await tap(tester, find.byKey(const Key('circle-tab-members')));
+        await tap(tester, find.text('Escribir a mi familia'));
+      } else {
+        await tap(tester, find.byKey(const Key('circle-tab-chat')));
+      }
       await waitFor(tester, find.text(chatText));
       if (role == 'doctor') {
         await waitFor(tester,
@@ -200,7 +210,7 @@ void main() {
         expect(forbidden.statusCode, 403);
       }
       guarded.close();
-      await tap(tester, find.byTooltip('Atrás'));
+      await tap(tester, find.byTooltip('Mis círculos'));
       await logout(tester);
     }
 

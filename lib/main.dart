@@ -56,8 +56,15 @@ class AgeCareApp extends ConsumerWidget {
       supportedLocales: const [Locale('es', 'CL'), Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(highContrast: preferences.highContrast),
-      highContrastTheme: AppTheme.light(highContrast: true),
+      theme: AppTheme.light(
+          highContrast: preferences.highContrast, accent: preferences.accent),
+      highContrastTheme:
+          AppTheme.light(highContrast: true, accent: preferences.accent),
+      darkTheme: AppTheme.dark(
+          highContrast: preferences.highContrast, accent: preferences.accent),
+      highContrastDarkTheme:
+          AppTheme.dark(highContrast: true, accent: preferences.accent),
+      themeMode: preferences.darkMode ? ThemeMode.dark : ThemeMode.light,
       builder: (context, child) {
         final media = MediaQuery.of(context);
         return MediaQuery(

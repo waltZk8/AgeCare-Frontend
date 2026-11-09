@@ -61,6 +61,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               patientId: state.pathParameters['id']!)),
       GoRoute(path: '/more', builder: (_, __) => const MoreScreen()),
       GoRoute(
+          path: '/settings',
+          builder: (_, __) => const MoreScreen(showPreferences: true)),
+      GoRoute(
           path: '/loading',
           builder: (previous, next) => const _SessionLoading()),
       GoRoute(path: '/login', builder: (previous, next) => const LoginScreen()),
@@ -82,7 +85,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/invitation',
           builder: (previous, next) => const InvitationScreen()),
-      GoRoute(path: '/shell', builder: (previous, next) => const MainShell()),
+      GoRoute(
+        path: '/shell',
+        builder: (_, state) => MainShell(
+          showCircleList: state.uri.queryParameters['circles'] == '1',
+        ),
+      ),
     ],
   );
   ref.onDispose(() {
@@ -106,6 +114,11 @@ class _SessionLoading extends ConsumerWidget {
           ? Column(mainAxisSize: MainAxisSize.min, children: [
               const Text(
                   'No pudimos comprobar tu sesión. Revisa tu conexión y vuelve a intentarlo.'),
+              if (const bool.fromEnvironment('MOBILE_QA')) ...[
+                const SizedBox(height: 8),
+                const Text(
+                    'AgeCare QA necesita el servidor de pruebas en este computador. Inícialo y toca Reintentar.'),
+              ],
               const SizedBox(height: 16),
               ElevatedButton(
                   onPressed: () => ref.invalidate(sessionProvider),

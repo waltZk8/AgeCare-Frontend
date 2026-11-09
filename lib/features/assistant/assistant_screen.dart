@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
+import '../auth/presentation/providers/session_provider.dart';
 import '../patients/presentation/providers/patients_providers.dart';
 
 typedef AskAssistant = Future<Map<String, dynamic>> Function(
@@ -17,7 +18,9 @@ final askAssistantProvider = Provider<AskAssistant>((ref) =>
 
 class AssistantScreen extends ConsumerStatefulWidget {
   final String patientId;
-  const AssistantScreen({super.key, required this.patientId});
+  final bool inSheet;
+  const AssistantScreen(
+      {super.key, required this.patientId, this.inSheet = false});
   @override
   ConsumerState<AssistantScreen> createState() => _AssistantState();
 }
@@ -101,9 +104,24 @@ class _AssistantState extends ConsumerState<AssistantScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionProvider.select((value) => value.valueOrNull?.id),
+        (previous, next) {
+      if (previous == next) return;
+      _epoch++;
+      _cancel?.cancel();
+      _question.clear();
+      setState(() {
+        _response = null;
+        _error = null;
+        _busy = false;
+      });
+    });
     final patient = ref.watch(patientDetailProvider(widget.patientId));
     return Scaffold(
-        appBar: AppBar(title: const Text('Asistente AgeCare')),
+        appBar: AppBar(
+          title: const Text('Asistente AgeCare'),
+          leading: widget.inSheet ? const CloseButton() : null,
+        ),
         body: patient.when(
             skipLoadingOnRefresh: false,
             loading: () => const Center(child: CircularProgressIndicator()),

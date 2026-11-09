@@ -70,8 +70,12 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('login-password')), 'AgeCareTest123!');
     await tap(tester, find.byKey(const Key('login-submit')));
-    await waitFor(tester, find.text('Hola, QA móvil $role'));
-    await waitFor(tester, find.text('Persona móvil QA'));
+    await waitFor(
+        tester,
+        find.text(role == 'elder'
+            ? '¡Hola, QA móvil elder!'
+            : 'Hola, QA móvil $role'));
+    if (role != 'elder') await waitFor(tester, find.text('Persona móvil QA'));
   }
 
   Future<void> logout(WidgetTester tester) async {
@@ -82,7 +86,9 @@ void main() {
   }
 
   Future<void> openAgenda(WidgetTester tester) async {
-    await tap(tester, find.text('Persona móvil QA'));
+    if (find.text('Persona móvil QA').evaluate().isNotEmpty) {
+      await tap(tester, find.text('Persona móvil QA'));
+    }
     await tap(tester, find.byKey(const Key('circle-tab-agenda')));
     await waitFor(tester, find.text('Agenda del círculo'));
   }

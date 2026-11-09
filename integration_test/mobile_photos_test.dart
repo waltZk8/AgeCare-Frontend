@@ -70,8 +70,12 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('login-password')), 'AgeCareTest123!');
     await tap(tester, find.byKey(const Key('login-submit')));
-    await waitFor(tester, find.text('Hola, QA móvil $role'));
-    await waitFor(tester, find.text('Persona móvil QA'));
+    await waitFor(
+        tester,
+        find.text(role == 'elder'
+            ? '¡Hola, QA móvil elder!'
+            : 'Hola, QA móvil $role'));
+    if (role != 'elder') await waitFor(tester, find.text('Persona móvil QA'));
   }
 
   Future<void> logout(WidgetTester tester) async {
@@ -95,7 +99,9 @@ void main() {
   }
 
   Future<void> openHealth(WidgetTester tester) async {
-    await tap(tester, find.text('Persona móvil QA'));
+    if (find.text('Persona móvil QA').evaluate().isNotEmpty) {
+      await tap(tester, find.text('Persona móvil QA'));
+    }
     await tap(tester, find.byKey(const Key('circle-tab-health')));
     await waitFor(tester, find.text('Salud y controles'));
     await ready(tester);
@@ -132,6 +138,20 @@ void main() {
     await tap(tester, find.text('Compartir foto').last);
     await waitFor(tester, find.byKey(const Key('circle-photo')));
     expect(find.text(caption), findsOneWidget);
+    final zoom = find.byKey(const Key('gallery-zoom'));
+    await tester.scrollUntilVisible(zoom, 100,
+        scrollable: find.byType(Scrollable).first);
+    await tap(tester, zoom);
+    expect(tester.widget<IconButton>(zoom).tooltip, 'Reducir foto');
+    await tap(tester, find.byKey(const Key('circle-tab-chat')));
+    await tap(tester, find.byKey(const Key('chat-photo')));
+    await waitFor(
+        tester, find.text('Foto para los integrantes autorizados del círculo'));
+    await tap(tester, find.text('Enviar foto'));
+    await waitFor(tester, find.text('Ver foto'));
+    await tap(tester, find.text('Ver foto').last);
+    await waitFor(tester, find.text('Foto del círculo'));
+    await tap(tester, find.text('Cerrar'));
     await leave(tester);
     for (final role in ['caregiver', 'elder']) {
       await login(tester, role);

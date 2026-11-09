@@ -16,12 +16,27 @@ class DevicePreferenceStore implements PreferenceStore {
       _storage.write(key: 'agecare_accessibility_v1', value: value);
 }
 
+enum AgeCareAccent {
+  brand('AgeCare'),
+  teal('Verde'),
+  plum('Ciruela');
+
+  const AgeCareAccent(this.label);
+  final String label;
+}
+
 class AccessibilityPreferences {
   final double scale;
   final bool highContrast;
+  final bool darkMode;
+  final AgeCareAccent accent;
   final String? error;
   const AccessibilityPreferences(
-      {this.scale = 1, this.highContrast = false, this.error});
+      {this.scale = 1,
+      this.highContrast = false,
+      this.darkMode = false,
+      this.accent = AgeCareAccent.brand,
+      this.error});
 }
 
 class AccessibilityController extends StateNotifier<AccessibilityPreferences> {
@@ -43,19 +58,36 @@ class AccessibilityController extends StateNotifier<AccessibilityPreferences> {
         return;
       }
       state = AccessibilityPreferences(
-          scale: scale, highContrast: data['contrast'] as bool);
+          scale: scale,
+          highContrast: data['contrast'] as bool,
+          darkMode: data['dark'] == true,
+          accent: AgeCareAccent.values
+                  .where((v) => v.name == data['accent'])
+                  .firstOrNull ??
+              AgeCareAccent.brand);
     } catch (_) {/* Invalid preferences must not prevent access. */}
   }
 
-  Future<void> update({double? scale, bool? contrast}) async {
+  Future<void> update(
+      {double? scale,
+      bool? contrast,
+      AgeCareAccent? accent,
+      bool? darkMode}) async {
     final next = scale ?? state.scale;
     if (![1.0, 1.25, 1.5, 2.0].contains(next)) return;
     final revision = ++_revision;
     final value = AccessibilityPreferences(
-        scale: next, highContrast: contrast ?? state.highContrast);
+        scale: next,
+        highContrast: contrast ?? state.highContrast,
+        darkMode: darkMode ?? state.darkMode,
+        accent: accent ?? state.accent);
     state = value;
-    final write = _writes.then((_) => store.write(
-        jsonEncode({'scale': value.scale, 'contrast': value.highContrast})));
+    final write = _writes.then((_) => store.write(jsonEncode({
+          'scale': value.scale,
+          'contrast': value.highContrast,
+          'dark': value.darkMode,
+          'accent': value.accent.name
+        })));
     _writes = write.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     try {
       await write;
@@ -64,6 +96,8 @@ class AccessibilityController extends StateNotifier<AccessibilityPreferences> {
         state = AccessibilityPreferences(
             scale: value.scale,
             highContrast: value.highContrast,
+            darkMode: value.darkMode,
+            accent: value.accent,
             error:
                 'No pudimos guardar la preferencia. Puedes seguir usando la app y volver a intentarlo.');
       }

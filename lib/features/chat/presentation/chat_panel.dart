@@ -1,20 +1,31 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/utils/request_id.dart';
+import '../../photos/photos_panel.dart';
+import '../data/chat_media_repository.dart';
 import '../data/chat_repository.dart';
 import 'chat_controller.dart';
+import 'chat_media_dialogs.dart';
 
 final chatRepositoryProvider = Provider<ChatRepository>(
     (ref) => ApiChatRepository(ref.watch(apiClientProvider)));
 
 class ChatPanel extends ConsumerStatefulWidget {
   final String patientId;
+  final String? initialDraft;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
+  final bool allowPhoto;
   const ChatPanel(
       {super.key,
       required this.patientId,
+      this.initialDraft,
+      this.allowPhoto = false,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -26,10 +37,23 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   final _draft = TextEditingController();
   late final ChatController _chat;
   Timer? _poll;
+  bool _voiceDraft = false;
+  String? _activeVoice;
+  final _photoRequest = CancelToken();
+  MemoryImage? _photo;
+  bool _photoBusy = false;
+  String? _photoId, _photoError;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final initial = widget.initialDraft;
+    if (initial != null) {
+      _draft.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _draftChanged();
+      });
+    }
     _draft.addListener(_draftChanged);
     _chat = ChatController(
         repository: ref.read(chatRepositoryProvider),
@@ -40,9 +64,18 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
     _startPolling();
   }
 
-  void _draftChanged() => widget.onDraftChanged(_draft.text.isNotEmpty);
+  void _draftChanged() => widget.onDraftChanged(
+        _voiceDraft || _photo != null || _photoBusy || _draft.text.isNotEmpty,
+      );
   void _changed() {
-    if (_chat.denied) _draft.clear();
+    if (_chat.denied || _chat.error != null) _activeVoice = null;
+    if (_chat.denied) {
+      _voiceDraft = false;
+      _photoRequest.cancel();
+      _clearPhoto();
+      _draft.clear();
+      _draftChanged();
+    }
     if (mounted) setState(() {});
   }
 
@@ -71,6 +104,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
     _chat.dispose();
     _draft.removeListener(_draftChanged);
     _draft.dispose();
+    _photoRequest.cancel();
+    _clearPhoto();
     super.dispose();
   }
 
@@ -79,6 +114,150 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
     final sent = await _chat.send(_draft.text);
     if (mounted && sent) _draft.clear();
   }
+
+  void _voiceNote() {
+    if (!_chat.canSend ||
+        _chat.loading ||
+        _chat.sending ||
+        _chat.hasPendingSend) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _activeVoice = null;
+      _voiceDraft = true;
+    });
+    _draftChanged();
+  }
+
+  void _closeVoice({bool sent = false}) {
+    setState(() => _voiceDraft = false);
+    _draftChanged();
+    if (sent) unawaited(_chat.load(requestedPage: 1));
+  }
+
+  void _clearPhoto() {
+    final image = _photo;
+    if (image != null) unawaited(image.evict());
+    _photo = null;
+    _photoId = null;
+  }
+
+  Future<void> _pickPhoto() async {
+    if (_photoBusy || !_chat.canSend || _chat.loading || _chat.hasPendingSend) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _activeVoice = null;
+      _photoBusy = true;
+      _photoError = null;
+    });
+    _draftChanged();
+    try {
+      final bytes = await ref.read(photoPickerProvider)();
+      if (!mounted || bytes == null || !_chat.canSend) return;
+      _photo = MemoryImage(bytes);
+      _photoId = newRequestId();
+    } catch (error) {
+      if (mounted) {
+        _photoError = error is FormatException
+            ? error.message
+            : 'No se pudo seleccionar la foto.';
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _photoBusy = false);
+        _draftChanged();
+      }
+    }
+  }
+
+  Future<void> _sendPhoto() async {
+    final image = _photo;
+    final id = _photoId;
+    if (_photoBusy ||
+        image == null ||
+        id == null ||
+        !_chat.canSend ||
+        _chat.loading) {
+      return;
+    }
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      await ref.read(chatMediaRepositoryProvider).sendPhoto(
+            widget.patientId,
+            id,
+            image.bytes,
+            _photoRequest,
+          );
+      if (!mounted) return;
+      _clearPhoto();
+      unawaited(_chat.load(requestedPage: 1));
+    } catch (error) {
+      if (!mounted) return;
+      if (error is ApiException && [401, 403, 404].contains(error.statusCode)) {
+        _clearPhoto();
+        unawaited(_chat.load());
+      }
+      _photoError = switch (error) {
+        FormatException(:final message) => message,
+        ApiException(:final message) => message,
+        _ => 'No pudimos confirmar el envío. Puedes reintentar la misma foto.',
+      };
+    } finally {
+      if (mounted) {
+        setState(() => _photoBusy = false);
+        _draftChanged();
+      }
+    }
+  }
+
+  Widget _photoComposer(MemoryImage image) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              const Text('Foto para los integrantes autorizados del círculo'),
+              Image(
+                image: image,
+                height: 100,
+                fit: BoxFit.contain,
+                semanticLabel: 'Vista previa de la foto',
+                errorBuilder: (_, __, ___) =>
+                    const Text('No pudimos mostrar la foto.'),
+              ),
+              if (_photoError != null)
+                Semantics(liveRegion: true, child: Text(_photoError!)),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _photoBusy
+                        ? null
+                        : () {
+                            setState(() {
+                              _clearPhoto();
+                              _photoError = null;
+                            });
+                            _draftChanged();
+                          },
+                    child: const Text('Descartar'),
+                  ),
+                  FilledButton(
+                    onPressed: _photoBusy || _chat.loading ? null : _sendPhoto,
+                    child:
+                        Text(_photoBusy ? 'Confirmando envío…' : 'Enviar foto'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
 
   Future<void> _discardRetry() async {
     final discard = await showDialog<bool>(
@@ -196,11 +375,54 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                     if (m.text.isNotEmpty)
                                       SelectableText(m.text),
                                     if (m.attachmentKind != null)
-                                      Text(!m.canViewAttachment
-                                          ? 'Adjunto restringido por permisos.'
-                                          : m.attachmentKind == 'image'
-                                              ? 'Imagen adjunta. Su visualización móvil está pendiente.'
-                                              : 'Audio adjunto. Su reproducción móvil está pendiente.'),
+                                      if (!m.canViewAttachment ||
+                                          kIsWeb ||
+                                          _chat.error != null)
+                                        const Text(
+                                            'Adjunto no disponible en esta vista.')
+                                      else if (m.attachmentKind == 'audio' &&
+                                          _activeVoice == m.id)
+                                        ChatAttachmentDialog(
+                                          key: ValueKey(m.id),
+                                          patientId: widget.patientId,
+                                          message: m,
+                                          onClose: () => setState(
+                                              () => _activeVoice = null),
+                                        )
+                                      else
+                                        TextButton.icon(
+                                          key: Key('chat-attachment-${m.id}'),
+                                          icon: Icon(m.attachmentKind == 'audio'
+                                              ? Icons.play_arrow
+                                              : Icons.photo_outlined),
+                                          label: Text(
+                                              m.attachmentKind == 'audio'
+                                                  ? 'Nota de voz'
+                                                  : 'Ver foto'),
+                                          onPressed: _voiceDraft ||
+                                                  _photo != null ||
+                                                  _photoBusy
+                                              ? null
+                                              : () {
+                                                  if (m.attachmentKind ==
+                                                      'audio') {
+                                                    setState(() =>
+                                                        _activeVoice = m.id);
+                                                  } else {
+                                                    setState(() =>
+                                                        _activeVoice = null);
+                                                    showDialog<void>(
+                                                      context: context,
+                                                      builder: (_) =>
+                                                          ChatAttachmentDialog(
+                                                        patientId:
+                                                            widget.patientId,
+                                                        message: m,
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                        ),
                                     const SizedBox(height: 4),
                                     Text(
                                         '${local.formatCompactDate(m.createdAt)} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(m.createdAt))}',
@@ -216,7 +438,17 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
         if (_chat.canSend)
           ConstrainedBox(
               constraints: BoxConstraints(maxHeight: limits.maxHeight * .5),
-              child: SingleChildScrollView(child: _composer(compact))),
+              child: SingleChildScrollView(
+                child: _voiceDraft
+                    ? InlineVoiceComposer(
+                        patientId: widget.patientId,
+                        onClose: _closeVoice,
+                        onSent: () => _closeVoice(sent: true),
+                      )
+                    : _photo != null
+                        ? _photoComposer(_photo!)
+                        : _composer(compact),
+              )),
       ]);
     });
   }
@@ -229,6 +461,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (_chat.sendError != null)
               Text(_chat.sendError!, key: const Key('chat-send-error')),
+            if (_photoError != null)
+              Semantics(liveRegion: true, child: Text(_photoError!)),
             TextField(
                 key: const Key('chat-draft'),
                 controller: _draft,
@@ -240,14 +474,43 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                 decoration: const InputDecoration(
                     labelText: 'Mensaje al círculo',
                     hintText: 'Escribe tu mensaje')),
-            ElevatedButton(
-                key: const Key('chat-send'),
-                onPressed: _chat.sending || _chat.loading ? null : _send,
-                child: Text(_chat.sending
-                    ? 'Confirmando envío…'
-                    : _chat.hasPendingSend
-                        ? 'Reintentar mismo envío'
-                        : 'Enviar mensaje')),
+            Row(children: [
+              if (!kIsWeb && widget.allowPhoto)
+                IconButton(
+                  key: const Key('chat-photo'),
+                  tooltip: 'Adjuntar foto',
+                  onPressed: _photoBusy ||
+                          _chat.sending ||
+                          _chat.loading ||
+                          _chat.hasPendingSend
+                      ? null
+                      : _pickPhoto,
+                  icon: const Icon(Icons.photo_outlined),
+                ),
+              if (!kIsWeb)
+                IconButton(
+                  key: const Key('chat-voice'),
+                  tooltip: 'Grabar nota de voz',
+                  onPressed: _photoBusy ||
+                          _chat.sending ||
+                          _chat.loading ||
+                          _chat.hasPendingSend
+                      ? null
+                      : _voiceNote,
+                  icon: const Icon(Icons.mic_none),
+                ),
+              Expanded(
+                  child: ElevatedButton(
+                      key: const Key('chat-send'),
+                      onPressed: _photoBusy || _chat.sending || _chat.loading
+                          ? null
+                          : _send,
+                      child: Text(_chat.sending
+                          ? 'Confirmando envío…'
+                          : _chat.hasPendingSend
+                              ? 'Reintentar mismo envío'
+                              : 'Enviar mensaje'))),
+            ]),
             if (_chat.hasPendingSend && !_chat.sending)
               TextButton(
                   onPressed: _discardRetry,

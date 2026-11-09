@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/domain/enums.dart';
+import '../../core/network/api_exception.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import 'market_controller.dart';
 
@@ -44,7 +50,9 @@ class _MarketContent extends StatefulWidget {
 class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
   late final MarketController c;
   final _search = TextEditingController(), _message = TextEditingController();
+  final _contentScroll = ScrollController();
   bool _dirty = false;
+  String? _listingId;
   @override
   void initState() {
     super.initState();
@@ -59,6 +67,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
       if (c.denied) {
         _message.clear();
         _dirty = false;
+        _listingId = null;
       }
       setState(() {});
     }
@@ -71,6 +80,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
     c.dispose();
     _search.dispose();
     _message.dispose();
+    _contentScroll.dispose();
     super.dispose();
   }
 
@@ -113,13 +123,16 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
 
   Future<void> _view(MarketView view, {int page = 1, String? search}) async {
     if (await _leaveDraft() && mounted) {
+      setState(() => _listingId = null);
       await c.load(target: view, requestedPage: page, search: search);
     }
   }
 
   Future<void> _back() async {
     if (!await _leaveDraft() || !mounted) return;
-    if ([MarketView.conversation, MarketView.compose].contains(c.view)) {
+    if (_listingId != null) {
+      setState(() => _listingId = null);
+    } else if ([MarketView.conversation, MarketView.compose].contains(c.view)) {
       await c.load(target: MarketView.inbox);
     } else {
       context.pop();
@@ -131,7 +144,25 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
     if (await c.send(_message.text) && mounted) {
       _message.clear();
       setState(() => _dirty = false);
+      _showNewestMessage();
     }
+  }
+
+  Future<void> _openInquiry(String id) async {
+    await c.openInquiry(id);
+    if (mounted) _showNewestMessage();
+  }
+
+  void _showNewestMessage() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_contentScroll.hasClients ||
+          c.view != MarketView.conversation ||
+          c.page != 1) {
+        return;
+      }
+      _contentScroll.jumpTo(_contentScroll.position.maxScrollExtent);
+    });
   }
 
   Future<void> _state(String state) async {
@@ -161,7 +192,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => PopScope(
-        canPop: !_dirty && c.pending == null && !c.saving,
+        canPop: !_dirty && c.pending == null && !c.saving && _listingId == null,
         onPopInvokedWithResult: (popped, result) async {
           if (!popped) {
             await _back();
@@ -231,131 +262,169 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
               child: Center(
                   child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(padding: const EdgeInsets.all(20), children: [
-              const Text(
-                  'Un espacio de contacto entre familias y personas cuidadoras. Los perfiles son declarados por sus titulares; AgeCare no acredita sus credenciales ni garantiza disponibilidad.'),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton(
-                    onPressed: c.busy
-                        ? null
-                        : () => _view(widget.caregiver
-                            ? MarketView.profile
-                            : MarketView.catalog),
-                    child: Text(widget.caregiver
-                        ? 'Mi perfil de servicios'
-                        : 'Buscar cuidadores')),
-                OutlinedButton(
-                    key: const Key('market-inbox'),
-                    onPressed: c.busy ? null : () => _view(MarketView.inbox),
-                    child: const Text('Mis consultas')),
-              ]),
-              if (c.error != null)
-                Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Semantics(liveRegion: true, child: Text(c.error!))),
-              if (c.feedback != null) Text(c.feedback!),
-              if (c.loading) const LinearProgressIndicator(),
-              if (!c.loading && !c.denied) ...[
-                if (c.view == MarketView.catalog) ..._catalog(),
-                if (c.view == MarketView.inbox) ..._inbox(),
-                if (c.view == MarketView.profile && c.data != null)
-                  MarketProfileForm(
-                      key: ValueKey(
-                          'profile-${c.data?['profile']?['version'] ?? 0}'),
-                      initial: Map<String, dynamic>.from(
-                          c.data?['profile'] as Map? ?? {}),
-                      busy: c.busy || c.stale,
-                      onDirty: () => setState(() => _dirty = true),
-                      onSave: (data) async {
-                        if (await c.saveProfile(data) && mounted) {
-                          setState(() => _dirty = false);
-                        }
-                      }),
-                if ([MarketView.conversation, MarketView.compose]
-                    .contains(c.view))
-                  ..._conversation(),
-                if (c.data?['has_more'] == true || c.page > 1)
-                  Wrap(
-                      spacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        TextButton(
-                            onPressed: c.busy || c.page == 1
-                                ? null
-                                : () => _view(c.view, page: c.page - 1),
-                            child: const Text('Página anterior')),
-                        Text('Página ${c.page}'),
-                        TextButton(
-                            onPressed: c.busy || c.data?['has_more'] != true
-                                ? null
-                                : () => _view(c.view, page: c.page + 1),
-                            child: const Text('Página siguiente')),
-                      ]),
-              ],
-            ]),
+            child: ListView(
+                controller: _contentScroll,
+                key: PageStorageKey((c.view, _listingId)),
+                padding: const EdgeInsets.all(20),
+                children: [
+                  const Text(
+                      'Un espacio de contacto entre familias y personas cuidadoras. Los perfiles son declarados por sus titulares; AgeCare no acredita sus credenciales ni garantiza disponibilidad.'),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton(
+                        onPressed: c.busy
+                            ? null
+                            : () => _view(widget.caregiver
+                                ? MarketView.profile
+                                : MarketView.catalog),
+                        child: Text(widget.caregiver
+                            ? 'Mi perfil de servicios'
+                            : 'Buscar cuidadores')),
+                    OutlinedButton(
+                        key: const Key('market-inbox'),
+                        onPressed:
+                            c.busy ? null : () => _view(MarketView.inbox),
+                        child: const Text('Mis consultas')),
+                  ]),
+                  if (c.error != null)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child:
+                            Semantics(liveRegion: true, child: Text(c.error!))),
+                  if (c.feedback != null) Text(c.feedback!),
+                  if (c.loading) const LinearProgressIndicator(),
+                  if (!c.loading && !c.denied) ...[
+                    if (c.view == MarketView.catalog) ..._catalog(),
+                    if (c.view == MarketView.inbox) ..._inbox(),
+                    if (c.view == MarketView.profile && c.data != null) ...[
+                      if (!c.stale)
+                        _MarketAvatar(
+                          repository: widget.repository,
+                          path: '/profile/assets/avatar',
+                          editable: true,
+                        ),
+                      MarketProfileForm(
+                          key: ValueKey(
+                              'profile-${c.data?['profile']?['version'] ?? 0}'),
+                          initial: Map<String, dynamic>.from(
+                              c.data?['profile'] as Map? ?? {}),
+                          busy: c.busy || c.stale,
+                          onDirty: () => setState(() => _dirty = true),
+                          onSave: (data) async {
+                            if (await c.saveProfile(data) && mounted) {
+                              setState(() => _dirty = false);
+                            }
+                          }),
+                    ],
+                    if ([MarketView.conversation, MarketView.compose]
+                        .contains(c.view))
+                      ..._conversation(),
+                    if (c.data?['has_more'] == true || c.page > 1)
+                      Wrap(
+                          spacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            TextButton(
+                                onPressed: c.busy || c.page == 1
+                                    ? null
+                                    : () => _view(c.view, page: c.page - 1),
+                                child: const Text('Página anterior')),
+                            Text('Página ${c.page}'),
+                            TextButton(
+                                onPressed: c.busy || c.data?['has_more'] != true
+                                    ? null
+                                    : () => _view(c.view, page: c.page + 1),
+                                child: const Text('Página siguiente')),
+                          ]),
+                  ],
+                ]),
           ))),
         ),
       );
-  List<Widget> _catalog() => [
-        const SizedBox(height: 16),
-        TextField(
-            key: const Key('market-search'),
-            controller: _search,
-            maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Comuna o servicio'),
-            onSubmitted: (q) => _view(MarketView.catalog, search: q.trim())),
-        ElevatedButton(
-            onPressed: c.busy
+  List<Widget> _catalog() {
+    final selected = c.items
+        .where(
+          (item) => item['caregiver_id'] == _listingId,
+        )
+        .firstOrNull;
+    if (selected != null && !c.stale) return [_listingDetails(selected)];
+    return [
+      const SizedBox(height: 16),
+      TextField(
+          key: const Key('market-search'),
+          controller: _search,
+          maxLength: 80,
+          decoration: const InputDecoration(labelText: 'Comuna o servicio'),
+          onSubmitted: (q) => _view(MarketView.catalog, search: q.trim())),
+      ElevatedButton(
+          onPressed: c.busy
+              ? null
+              : () => _view(MarketView.catalog, search: _search.text.trim()),
+          child: const Text('Buscar')),
+      if (c.data != null && c.items.isEmpty)
+        const Padding(
+            padding: EdgeInsets.all(20),
+            child: Text(
+                'No hay perfiles publicados para esta búsqueda. No se muestran personas de ejemplo como si fueran profesionales disponibles.')),
+      for (final item in c.items)
+        Card(
+          child: ListTile(
+            key: Key('listing-${item['caregiver_id']}'),
+            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+            title: Text(item['display_name'] as String? ?? 'Cuidador'),
+            subtitle: Text(item['commune'] as String? ?? ''),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: c.busy || c.stale
                 ? null
-                : () => _view(MarketView.catalog, search: _search.text.trim()),
-            child: const Text('Buscar')),
-        if (c.data != null && c.items.isEmpty)
-          const Padding(
-              padding: EdgeInsets.all(20),
-              child: Text(
-                  'No hay perfiles publicados para esta búsqueda. No se muestran personas de ejemplo como si fueran profesionales disponibles.')),
-        for (final item in c.items)
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item['display_name'] as String? ?? 'Cuidador',
-                            style: Theme.of(context).textTheme.titleLarge),
-                        Text(item['commune'] as String? ?? ''),
-                        const Text(
-                            'Perfil autodeclarado · Sin verificación profesional'),
-                        const SizedBox(height: 8),
-                        Text(item['introduction'] as String? ?? ''),
-                        Text('Servicios: ${item['services'] ?? ''}'),
-                        Text(
-                            'Disponibilidad declarada: ${item['availability'] ?? ''}'),
-                        Text(
-                            'Experiencia declarada: ${item['years_experience'] ?? 0} años'),
-                        const SizedBox(height: 8),
-                        ElevatedButton(
-                            key: Key('contact-${item['caregiver_id']}'),
-                            onPressed: c.busy
-                                ? null
-                                : () {
-                                    _message.clear();
-                                    _dirty = false;
-                                    final prior =
-                                        item['existing_inquiry'] as Map?;
-                                    if (prior != null) {
-                                      c.openInquiry(
-                                          prior['inquiry_id'] as String);
-                                    } else {
-                                      c.compose(item['caregiver_id'] as String);
-                                    }
-                                  },
-                            child: Text(item['existing_inquiry'] == null
-                                ? 'Enviar consulta'
-                                : 'Ver conversación')),
-                      ]))),
-      ];
+                : () =>
+                    setState(() => _listingId = item['caregiver_id'] as String),
+          ),
+        ),
+    ];
+  }
+
+  Widget _listingDetails(Map<String, dynamic> item) => Card(
+      child: Padding(
+          padding: const EdgeInsets.all(16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (item['has_avatar'] == true)
+              _MarketAvatar(
+                key: ValueKey(item['caregiver_id']),
+                repository: widget.repository,
+                path: '/caregivers/${item['caregiver_id']}/assets/avatar',
+              ),
+            Text(item['display_name'] as String? ?? 'Cuidador',
+                style: Theme.of(context).textTheme.titleLarge),
+            Text(item['commune'] as String? ?? ''),
+            const Text('Perfil autodeclarado · Sin verificación profesional'),
+            const SizedBox(height: 8),
+            Text(item['introduction'] as String? ?? ''),
+            Text('Servicios: ${item['services'] ?? ''}'),
+            Text('Disponibilidad declarada: ${item['availability'] ?? ''}'),
+            Text(
+                'Experiencia declarada: ${item['years_experience'] ?? 0} años'),
+            const SizedBox(height: 8),
+            ElevatedButton(
+                key: Key('contact-${item['caregiver_id']}'),
+                onPressed: c.busy
+                    ? null
+                    : () {
+                        _message.clear();
+                        _dirty = false;
+                        _listingId = null;
+                        final prior = item['existing_inquiry'] as Map?;
+                        if (prior != null) {
+                          unawaited(
+                              _openInquiry(prior['inquiry_id'] as String));
+                        } else {
+                          c.compose(item['caregiver_id'] as String);
+                        }
+                      },
+                child: Text(item['existing_inquiry'] == null
+                    ? 'Enviar consulta'
+                    : 'Ver conversación')),
+          ])));
   List<Widget> _inbox() => [
         const SizedBox(height: 16),
         Text('Mis consultas', style: Theme.of(context).textTheme.titleLarge),
@@ -372,7 +441,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: c.busy
                       ? null
-                      : () => c.openInquiry(item['inquiry_id'] as String))),
+                      : () => _openInquiry(item['inquiry_id'] as String))),
       ];
   List<Widget> _conversation() => [
         const SizedBox(height: 16),
@@ -417,6 +486,172 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
                   child: const Text('Cerrar consulta')),
           ]),
       ];
+}
+
+class _MarketAvatar extends StatefulWidget {
+  final MarketRepository repository;
+  final String path;
+  final bool editable;
+  const _MarketAvatar({
+    super.key,
+    required this.repository,
+    required this.path,
+    this.editable = false,
+  });
+
+  @override
+  State<_MarketAvatar> createState() => _MarketAvatarState();
+}
+
+class _MarketAvatarState extends State<_MarketAvatar> {
+  final _cancel = CancelToken();
+  MemoryImage? _image;
+  String? _feedback;
+  bool _busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await widget.repository.read(widget.path, {}, _cancel);
+      final encoded = data['content_base64'];
+      if (data['media_type'] != 'image/jpeg' ||
+          encoded is! String ||
+          encoded.isEmpty ||
+          encoded.length > 2800000) {
+        throw const FormatException('Foto inválida');
+      }
+      if (!mounted) return;
+      final previous = _image;
+      if (previous != null) unawaited(previous.evict());
+      _image = MemoryImage(base64Decode(encoded));
+    } catch (error) {
+      if (mounted && !(error is ApiException && error.statusCode == 404)) {
+        _feedback = 'No pudimos cargar la foto de perfil.';
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    setState(() {
+      _busy = true;
+      _feedback = null;
+    });
+    try {
+      final selection = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+        requestFullMetadata: false,
+      );
+      if (!mounted || selection == null) return;
+      final mime = switch (selection.name.split('.').last.toLowerCase()) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => null,
+      };
+      if (mime == null || await selection.length() > 2 * 1024 * 1024) {
+        _feedback = 'Elige una imagen JPEG, PNG o WebP de hasta 2 MB.';
+        return;
+      }
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Guardar foto de perfil'),
+          content: const Text(
+            'Las cuentas familiares podrán ver esta foto cuando publiques tu perfil de servicios. Usa una foto tuya que quieras compartir.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Guardar foto'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final bytes = await selection.readAsBytes();
+      if (!mounted) return;
+      await widget.repository.write(
+          'PUT',
+          widget.path,
+          {
+            'media_type': mime,
+            'content_base64': base64Encode(bytes),
+          },
+          _cancel);
+      if (!mounted) return;
+      _feedback = 'Foto guardada.';
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        _feedback = error is ApiException
+            ? error.message
+            : 'No pudimos guardar la foto. Actualiza el perfil y revisa el resultado.';
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancel.cancel();
+    final image = _image;
+    if (image != null) unawaited(image.evict());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _image;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 36,
+          child: image == null
+              ? const Icon(Icons.person_outline)
+              : ClipOval(
+                  child: Image(
+                    image: image,
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Foto del perfil de cuidados',
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.person_outline),
+                  ),
+                ),
+        ),
+        if (_busy) const LinearProgressIndicator(),
+        if (_feedback != null)
+          Semantics(liveRegion: true, child: Text(_feedback!)),
+        if (widget.editable)
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _pickAvatar,
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: Text(image == null
+                ? 'Añadir foto de perfil'
+                : 'Cambiar foto de perfil'),
+          ),
+      ],
+    );
+  }
 }
 
 class MarketProfileForm extends StatefulWidget {

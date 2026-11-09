@@ -94,6 +94,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
   Uint8List? _preview, _selected;
   int _index = 0, _epoch = 0;
   bool _confirming = false;
+  bool _expandedPhoto = false;
   bool _busy = false,
       _upload = false,
       _canUpload = false,
@@ -149,6 +150,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
       _evict(_preview);
       _preview = null;
       _items = [];
+      _expandedPhoto = false;
       _canUpload = false;
       try {
         await _repo.membership(widget.patientId, _cancel);
@@ -298,41 +300,11 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                 onPressed: _busy || _upload ? null : _load,
                 icon: const Icon(Icons.refresh))
           ]),
-          const Text(
-              'Galería privada para los integrantes autorizados. Máximo 20 fotos por círculo en este piloto.'),
+          const Text('Momentos compartidos por tu círculo.'),
+          const SizedBox(height: 12),
           if (_busy || _upload) const LinearProgressIndicator(),
           if (_message != null)
             Text(_message!, key: const Key('photos-feedback')),
-          if (!_busy && _items.isEmpty)
-            const Text('No hay fotos disponibles.', key: Key('photos-empty')),
-          if (_preview != null) ...[
-            Image.memory(_preview!,
-                key: const Key('circle-photo'),
-                height: 280,
-                fit: BoxFit.contain,
-                excludeFromSemantics: false,
-                semanticLabel: _items[_index]['caption'] as String),
-            Text(_items[_index]['caption'] as String),
-            Wrap(spacing: 12, children: [
-              TextButton(
-                  onPressed: _busy || _upload || _index == 0
-                      ? null
-                      : () {
-                          _index--;
-                          _load();
-                        },
-                  child: const Text('Foto anterior')),
-              Text('${_index + 1} de ${_items.length}'),
-              TextButton(
-                  onPressed: _busy || _upload || _index >= _items.length - 1
-                      ? null
-                      : () {
-                          _index++;
-                          _load();
-                        },
-                  child: const Text('Foto siguiente'))
-            ])
-          ],
           if (_canUpload) ...[
             const Divider(),
             OutlinedButton.icon(
@@ -368,7 +340,61 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                         },
                   child: const Text('Descartar selección'))
             ]
-          ]
+          ],
+          if (!_busy && _items.isEmpty)
+            const Text('No hay fotos disponibles.', key: Key('photos-empty')),
+          if (_preview != null) ...[
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: _expandedPhoto ? 420 : 240,
+                    child: _expandedPhoto
+                        ? InteractiveViewer(
+                            key: ValueKey(_items[_index]['photo_id']),
+                            maxScale: 4,
+                            child: _galleryImage(),
+                          )
+                        : _galleryImage(),
+                  ),
+                  ListTile(
+                    title: Text(_items[_index]['caption'] as String),
+                    trailing: IconButton(
+                      key: const Key('gallery-zoom'),
+                      tooltip: _expandedPhoto ? 'Reducir foto' : 'Ampliar foto',
+                      icon: Icon(_expandedPhoto
+                          ? Icons.close_fullscreen
+                          : Icons.open_in_full),
+                      onPressed: () => setState(
+                        () => _expandedPhoto = !_expandedPhoto,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Wrap(spacing: 12, children: [
+              TextButton(
+                  onPressed: _busy || _upload || _index == 0
+                      ? null
+                      : () {
+                          _index--;
+                          _load();
+                        },
+                  child: const Text('Foto anterior')),
+              Text('${_index + 1} de ${_items.length}'),
+              TextButton(
+                  onPressed: _busy || _upload || _index >= _items.length - 1
+                      ? null
+                      : () {
+                          _index++;
+                          _load();
+                        },
+                  child: const Text('Foto siguiente'))
+            ])
+          ],
         ])),
         if (_canUpload && _selected != null)
           SafeArea(
@@ -383,4 +409,13 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                               _busy || _upload || _uncertain ? null : _share,
                           child: const Text('Compartir foto')))))
       ]);
+
+  Widget _galleryImage() => Image.memory(
+        _preview!,
+        key: const Key('circle-photo'),
+        fit: BoxFit.contain,
+        semanticLabel: _items[_index]['caption'] as String,
+        errorBuilder: (_, __, ___) =>
+            const Center(child: Text('Foto no disponible')),
+      );
 }

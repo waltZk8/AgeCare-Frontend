@@ -48,7 +48,22 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(controller.state.scale, 1);
     await controller.update(scale: 1.25);
-    expect(
-        (jsonDecode(store.value!) as Map).keys.toSet(), {'scale', 'contrast'});
+    expect((jsonDecode(store.value!) as Map).keys.toSet(),
+        {'scale', 'contrast', 'accent', 'dark'});
+  });
+  test('el color elegido se guarda y restaura con accesibilidad', () async {
+    final store = StoreFake()..value = '{"scale":1.5,"contrast":true}';
+    final controller = AccessibilityController(store);
+    addTearDown(controller.dispose);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.state.accent, AgeCareAccent.brand);
+    await controller.update(accent: AgeCareAccent.teal, darkMode: true);
+    final reopened = AccessibilityController(store);
+    addTearDown(reopened.dispose);
+    await Future<void>.delayed(Duration.zero);
+    expect(reopened.state.accent, AgeCareAccent.teal);
+    expect(reopened.state.scale, 1.5);
+    expect(reopened.state.highContrast, true);
+    expect(reopened.state.darkMode, true);
   });
 }

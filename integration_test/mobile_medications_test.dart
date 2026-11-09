@@ -74,8 +74,12 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('login-password')), 'AgeCareTest123!');
     await tap(tester, find.byKey(const Key('login-submit')));
-    await waitFor(tester, find.text('Hola, QA móvil $role'));
-    await waitFor(tester, find.text('Persona móvil QA'));
+    await waitFor(
+        tester,
+        find.text(role == 'elder'
+            ? '¡Hola, QA móvil elder!'
+            : 'Hola, QA móvil $role'));
+    if (role != 'elder') await waitFor(tester, find.text('Persona móvil QA'));
   }
 
   Future<void> logout(WidgetTester tester) async {
@@ -320,9 +324,8 @@ void main() {
     expect(await notices.plugin.pendingNotificationRequests(), isEmpty);
 
     await login(tester, 'elder');
-    await tap(tester, find.text('Persona móvil QA'));
     await waitFor(tester, find.byKey(const Key('elder-photos')));
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
     await tap(tester, find.byTooltip('Mis círculos'));
     await openHealth(tester);
     await see(tester, name);

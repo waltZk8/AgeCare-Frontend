@@ -86,11 +86,13 @@ class ApiMedicationRepository implements MedicationRepository {
 
 class MedicationsPanel extends ConsumerStatefulWidget {
   final String patientId;
+  final bool openDoses;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const MedicationsPanel(
       {super.key,
       required this.patientId,
+      this.openDoses = false,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -115,6 +117,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
   @override
   void initState() {
     super.initState();
+    _doses = widget.openDoses;
     _repo = ref.read(medicationRepositoryProvider);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
