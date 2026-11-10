@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/config/app_config.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/utils/request_id.dart';
@@ -130,7 +131,10 @@ class _VitalsState extends ConsumerState<VitalsPanel>
       final data = await _repo.load(widget.patientId, _history, _page, _cancel);
       if (!mounted) return;
       _data = data;
-      if (!_history) _canSimulate = data['can_simulate'] == true;
+      if (!_history) {
+        _canSimulate =
+            AppConfig.useWearableSimulator && data['can_simulate'] == true;
+      }
     } catch (e) {
       await _failure(e);
     } finally {

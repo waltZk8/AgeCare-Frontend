@@ -6,6 +6,7 @@ import '../../features/auth/presentation/screens/password_recovery_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../config/app_config.dart';
 import '../domain/enums.dart';
 import '../../features/auth/presentation/providers/session_provider.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
@@ -30,7 +31,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       final user = session.valueOrNull;
       if (user == null) {
-        return path == '/login' || path == '/register' || path == '/recover'
+        return path == '/login' ||
+                path == '/register' ||
+                (AppConfig.hasMobileApiExtensions && path == '/recover')
             ? null
             : '/login';
       }
@@ -52,8 +55,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/notifications',
           builder: (_, __) => const NotificationsScreen()),
-      GoRoute(
-          path: '/recover', builder: (_, __) => const PasswordRecoveryScreen()),
+      if (AppConfig.hasMobileApiExtensions)
+        GoRoute(
+            path: '/recover',
+            builder: (_, __) => const PasswordRecoveryScreen()),
       GoRoute(
           path: '/patients/:id/assistant',
           builder: (_, state) => AssistantScreen(

@@ -39,6 +39,12 @@ class AppConfig {
     defaultValue: true,
   );
 
+  // El servidor debe exponer las rutas del resumen y recuperación.
+  static const bool hasMobileApiExtensions = bool.fromEnvironment(
+    'MOBILE_API_EXTENSIONS',
+    defaultValue: true,
+  );
+
   static const String _apiVersion = '/api/v1';
 
   /// URL base con el prefijo de versión ya incluido (sección 2.1 de la

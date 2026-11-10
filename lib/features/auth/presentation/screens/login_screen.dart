@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/network/api_exception.dart';
 import '../providers/session_provider.dart';
 
@@ -134,12 +135,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           onPressed:
                               _busy ? null : () => context.go('/register'),
                           child: const Text('Crear una cuenta')),
-                      const SizedBox(height: 20),
-                      TextButton(
-                          key: const Key('password-recovery'),
-                          onPressed:
-                              _busy ? null : () => context.push('/recover'),
-                          child: const Text('Recuperar contraseña')),
+                      if (AppConfig.hasMobileApiExtensions) ...[
+                        const SizedBox(height: 20),
+                        TextButton(
+                            key: const Key('password-recovery'),
+                            onPressed:
+                                _busy ? null : () => context.push('/recover'),
+                            child: const Text('Recuperar contraseña')),
+                      ],
                     ],
                   ))),
         ),
