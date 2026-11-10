@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'elder_games.dart';
+import 'elder_home.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/domain/enums.dart';
 import '../../../photos/photos_panel.dart';
@@ -244,7 +245,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     final tabs = wireframeTabs
         ? [0, caregiver ? 9 : 4, 1, 8, 6]
         : elder
-            ? const [0, 2, 5, 10, 6]
+            ? const [0, 1, 5, 10, 6]
             : const [0, 2, 1, 3, 6];
     final tab = tabs.indexOf(
       caregiver && displayIndex == 4
@@ -329,7 +330,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                   : Text(
                       available
                           ? 'AgeCare · ${switch (displayIndex) {
-                              1 => 'Chat',
+                              1 => elder ? 'Familia' : 'Chat',
                               2 => 'Mi círculo',
                               3 => 'Agenda',
                               4 => 'Salud',
@@ -392,11 +393,16 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                 : 'circle-tab-health'),
                             icon: const _NavEmoji('💙'),
                             label: caregiver ? 'Registrar' : 'Salud')
+                      else if (elder)
+                        const NavigationDestination(
+                            key: Key('circle-tab-chat'),
+                            icon: _NavEmoji('💬'),
+                            label: 'Familia')
                       else
-                        NavigationDestination(
-                            key: const Key('circle-tab-members'),
-                            icon: const _NavEmoji('👥'),
-                            label: elder ? 'Familia' : 'Círculo'),
+                        const NavigationDestination(
+                            key: Key('circle-tab-members'),
+                            icon: _NavEmoji('👥'),
+                            label: 'Círculo'),
                       if (elder)
                         const NavigationDestination(
                             key: Key('circle-tab-photos'),
@@ -573,8 +579,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                 onMedication: () => _select(4,
                                     healthSection: 2, showDoseList: true),
                                 unread: unread is int ? unread : 0,
-                                onMood: (value) =>
-                                    _select(1, draft: 'Hoy me siento $value.'),
+                                onMood: (value) => _select(1, draft: value),
                               ),
                           }))),
         ));
@@ -640,44 +645,37 @@ class CircleHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (elder) {
+      return ElderHome(
+        name: name,
+        onSelect: onSelect,
+        onDraft: onMood,
+        overview: CircleOverview(patientId: patientId),
+      );
+    }
+
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final suiteRole = family || caregiver;
     final actions = [
       (
         '💬',
-        elder ? 'Familia' : 'Chat del círculo',
-        elder ? 'Hablar con mi familia' : 'Mensajes y novedades',
+        'Chat del círculo',
+        'Mensajes y novedades',
         'home-chat',
         () => onSelect(1)
       ),
-      if (elder)
-        (
-          '🖼️',
-          'Fotos',
-          'Ver fotos de mi familia',
-          'elder-photos',
-          () => onSelect(5)
-        ),
-      if (elder)
-        (
-          '📻',
-          'Juegos',
-          'Memoria, chistes y adivinanzas',
-          'elder-entertainment',
-          () => onSelect(10)
-        ),
       (
         '📅',
-        elder ? 'Mis actividades' : 'Agenda de cuidado',
+        'Agenda de cuidado',
         'Horarios y actividades',
-        suiteRole || elder ? 'circle-tab-agenda' : 'home-agenda',
+        suiteRole ? 'circle-tab-agenda' : 'home-agenda',
         () => onSelect(3)
       ),
       if (!family)
         (
           '💙',
-          elder ? 'Mis cuidados' : 'Salud y cuidados',
+          'Salud y cuidados',
           'Medicamentos y controles',
           'circle-tab-health',
           () => onSelect(4)
@@ -690,14 +688,13 @@ class CircleHome extends StatelessWidget {
           'home-caregivers',
           () => context.push('/marketplace')
         ),
-      if (!elder)
-        (
-          '👥',
-          'Mi círculo',
-          'Personas que acompañan',
-          suiteRole ? 'circle-tab-members' : 'home-circle',
-          () => onSelect(2)
-        ),
+      (
+        '👥',
+        'Mi círculo',
+        'Personas que acompañan',
+        suiteRole ? 'circle-tab-members' : 'home-circle',
+        () => onSelect(2)
+      ),
     ];
     return Center(
       child: ConstrainedBox(
@@ -707,7 +704,7 @@ class CircleHome extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(elder ? '¡Hola, $name!' : 'Hoy',
+              Text('Hoy',
                   style: theme.textTheme.headlineMedium
                       ?.copyWith(fontWeight: FontWeight.w800)),
               if (!compact)
@@ -716,43 +713,6 @@ class CircleHome extends StatelessWidget {
                         .formatFullDate(DateTime.now()),
                     style: theme.textTheme.bodyMedium),
               const SizedBox(height: 12),
-              if (elder && onMood != null)
-                Card(
-                  color: colors.errorContainer,
-                  child: ListTile(
-                    leading: Icon(Icons.sos, color: colors.onErrorContainer),
-                    title: Text('Necesito ayuda',
-                        style: TextStyle(color: colors.onErrorContainer)),
-                    subtitle: Text('Abre las opciones de apoyo',
-                        style: TextStyle(color: colors.onErrorContainer)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () async {
-                      final draft = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          scrollable: true,
-                          title: const Text('Necesito ayuda'),
-                          content: const Text(
-                            'Si necesitas ayuda urgente, usa el teléfono para llamar al servicio local de emergencias. En AgeCare puedes preparar un mensaje para tu círculo y enviarlo desde el chat. Este mensaje no es un aviso de emergencia.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('Volver'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Preparar mensaje'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (context.mounted && draft == true) {
-                        onMood?.call('Necesito ayuda. ¿Pueden contactarme?');
-                      }
-                    },
-                  ),
-                ),
               if (family) ...[
                 Card(
                   color: unread > 0
@@ -803,7 +763,6 @@ class CircleHome extends StatelessWidget {
                 Text('Accesos del círculo', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
               ],
-              if (elder && !compact && onMood != null) _moodCard(context),
               LayoutBuilder(builder: (context, box) {
                 final wide = box.maxWidth >= 600;
                 return Wrap(
@@ -822,10 +781,8 @@ class CircleHome extends StatelessWidget {
                             leading: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: switch (id) {
-                                  'elder-photos' ||
                                   'circle-tab-health' =>
                                     colors.secondaryContainer,
-                                  'elder-entertainment' ||
                                   'circle-tab-agenda' =>
                                     colors.tertiaryContainer,
                                   _ => colors.primaryContainer,
@@ -853,10 +810,6 @@ class CircleHome extends StatelessWidget {
                   ],
                 );
               }),
-              if (elder && compact && onMood != null) ...[
-                const SizedBox(height: 16),
-                _moodCard(context),
-              ],
               if (!suiteRole) ...[
                 const SizedBox(height: 20),
                 CircleOverview(patientId: patientId),
@@ -867,37 +820,4 @@ class CircleHome extends StatelessWidget {
       ),
     );
   }
-
-  Widget _moodCard(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 16),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              Text('¿Cómo te sientes hoy?',
-                  style: Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center),
-              const SizedBox(height: 4),
-              const Text('Prepara un mensaje para tu familia.',
-                  textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (face, label, message) in const [
-                    ('😀', 'Bien', 'bien'),
-                    ('😐', 'Regular', 'regular'),
-                    ('😟', 'Mal', 'mal'),
-                  ])
-                    ActionChip(
-                        label: Text('$face $label'),
-                        onPressed: () => onMood!(message)),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
 }

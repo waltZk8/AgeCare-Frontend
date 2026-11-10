@@ -22,7 +22,9 @@ class AppConfig {
   /// URL base del backend, SIN el sufijo de versión (se agrega abajo).
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://agecare-backend-vhog.onrender.com',
+    defaultValue: bool.fromEnvironment('MOBILE_QA')
+        ? 'http://10.0.2.2:8741'
+        : 'https://agecare-backend-vhog.onrender.com',
   );
 
   /// Application ID de Spike API (integración de wearables). No lo usan los

@@ -203,7 +203,8 @@ void main() {
         t, find.text('¿Cómo se despiden los químicos? Ácido un placer.'));
     await tap(t, find.byTooltip('Atrás'));
     await tap(t, find.byKey(const Key('circle-tab-record')));
-    await tap(t, find.text('😀 Bien'));
+    await tap(t, find.text('Bien'));
+    await tap(t, find.text('Preparar mensaje'));
     await wait(t, find.byKey(const Key('chat-draft')));
     expect(
         t

@@ -124,8 +124,7 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, name);
     await tap(tester, find.text('Toca para seleccionar'));
-    await waitFor(tester, find.text('ACEPTAR'));
-    await tap(tester, find.text('ACEPTAR'));
+    await tap(tester, find.text('Aceptar'));
     await tap(tester, find.widgetWithText(ElevatedButton, 'Crear paciente'));
     await waitFor(tester, find.text(name));
 
@@ -175,12 +174,7 @@ void main() {
       expect(find.byKey(const Key('create-patient')), findsNothing);
       expect(find.text('Ficha privada QA'), findsNothing);
       if (role != 'elder') await tap(tester, find.text('Persona móvil QA'));
-      if (role == 'elder') {
-        await tap(tester, find.byKey(const Key('circle-tab-members')));
-        await tap(tester, find.text('Escribir a mi familia'));
-      } else {
-        await tap(tester, find.byKey(const Key('circle-tab-chat')));
-      }
+      await tap(tester, find.byKey(const Key('circle-tab-chat')));
       await waitFor(tester, find.text(chatText));
       if (role == 'doctor') {
         await waitFor(tester,
