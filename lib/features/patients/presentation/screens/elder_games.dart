@@ -146,7 +146,7 @@ class _GamePageState extends State<_GamePage> {
   String? _feedback;
   bool _guide = false;
 
-  String get _landscapePath => 'demo-web/assets/${_landscapes[_landscape].$1}';
+  String get _landscapePath => 'assets/mobile/${_landscapes[_landscape].$1}';
   bool get _solved => _pieces.indexed.every((piece) => piece.$1 == piece.$2);
 
   void _mix() {

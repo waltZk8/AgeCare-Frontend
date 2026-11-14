@@ -13,8 +13,15 @@ class AccountScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
+  final _confirmationCode = TextEditingController();
   bool _busy = false;
   String? _message;
+  @override
+  void dispose() {
+    _confirmationCode.dispose();
+    super.dispose();
+  }
+
   Future<void> _act(Future<String> Function() action) async {
     if (_busy) return;
     setState(() {
@@ -55,8 +62,41 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-              'Abre el mensaje de AgeCare en tu correo y completa la confirmación. Después vuelve a esta pantalla y comprueba el estado.'),
+              'Copia el código del correo de AgeCare y pégalo aquí. Vence en 24 horas.'),
           const SizedBox(height: 16),
+          TextField(
+              key: const Key('confirmation-code'),
+              controller: _confirmationCode,
+              enabled: !_busy,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLength: 128,
+              decoration:
+                  const InputDecoration(labelText: 'Código de confirmación')),
+          ElevatedButton(
+              key: const Key('account-verify-email'),
+              onPressed: _busy
+                  ? null
+                  : () => _act(() async {
+                        final code = _confirmationCode.text.trim();
+                        if (!RegExp(r'^[A-Za-z0-9_-]{32,128}$')
+                            .hasMatch(code)) {
+                          return 'Revisa el código recibido por correo.';
+                        }
+                        final confirmedUserId = await ref
+                            .read(authRepositoryProvider)
+                            .verifyEmail(code);
+                        if (confirmedUserId != user.id) {
+                          return 'El código corresponde a otra cuenta. Entra con el correo destinatario.';
+                        }
+                        await ref
+                            .read(sessionProvider.notifier)
+                            .reloadAccount();
+                        _confirmationCode.clear();
+                        return 'Tu correo está confirmado.';
+                      }),
+              child: const Text('Confirmar correo')),
+          const SizedBox(height: 12),
           ElevatedButton(
               key: const Key('account-check-email'),
               onPressed: _busy

@@ -52,6 +52,12 @@ class AuthRepository {
             as String;
       });
 
+  Future<String> verifyEmail(String token) => guardApiCall(() async {
+        final response = await _apiClient.dio
+            .post('/auth/verify-email', data: {'token': token.trim()});
+        return (response.data as Map<String, dynamic>)['user_id'] as String;
+      });
+
   /// POST /api/v1/auth/register
   ///
   /// Crea la cuenta con el perfil elegido y persiste sus tokens.

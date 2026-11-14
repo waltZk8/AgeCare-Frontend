@@ -33,9 +33,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - demo-web/assets/agecare-logo-transparente.png
-    - demo-web/assets/game-lake.jpg
-    - demo-web/assets/game-mountains.jpg
+    - assets/mobile/agecare-logo-transparente.png
+    - assets/mobile/game-lake.jpg
+    - assets/mobile/game-mountains.jpg
   fonts:
     - family: NunitoSans
       fonts:

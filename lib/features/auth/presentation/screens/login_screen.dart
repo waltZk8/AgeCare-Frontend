@@ -68,7 +68,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Image.asset(
-                          'demo-web/assets/agecare-logo-transparente.png',
+                          'assets/mobile/agecare-logo-transparente.png',
                           height: 100,
                           semanticLabel: 'AgeCare'),
                       const SizedBox(height: 20),

@@ -62,7 +62,7 @@ void main() {
                   home: const LoginScreen()))));
       await t.pumpAndSettle();
       await t.runAsync(() => precacheImage(
-          const AssetImage('demo-web/assets/agecare-logo-transparente.png'),
+          const AssetImage('assets/mobile/agecare-logo-transparente.png'),
           t.element(find.byType(LoginScreen))));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
