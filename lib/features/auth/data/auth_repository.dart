@@ -15,6 +15,25 @@ class AuthRepository {
       : _apiClient = apiClient,
         _tokenStorage = tokenStorage;
 
+  /// Acepta el código nuevo y los enlaces ya enviados por la versión web.
+  static String parseConfirmation(String input) {
+    var token = input.trim();
+    final url = Uri.tryParse(token);
+    if (url != null && url.hasScheme) {
+      if (url.scheme != 'https' ||
+          url.host != 'agecarevercelmvp.vercel.app' ||
+          url.userInfo.isNotEmpty ||
+          (url.path != '/conectado/' && url.path != '/conectado')) {
+        throw const FormatException('Pega un enlace de AgeCare o su código.');
+      }
+      token = Uri.splitQueryString(url.fragment)['confirmar'] ?? '';
+    }
+    if (!RegExp(r'^[A-Za-z0-9_-]{32,128}$').hasMatch(token)) {
+      throw const FormatException('El código de confirmación no es válido.');
+    }
+    return token;
+  }
+
   Future<SessionUser?> restore() async {
     if (await _tokenStorage.refreshToken == null) return null;
     try {

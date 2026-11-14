@@ -5,6 +5,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../domain/session_user.dart';
 import '../providers/session_provider.dart';
 import '../providers/auth_providers.dart';
+import '../../data/auth_repository.dart';
 
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
@@ -62,7 +63,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-              'Copia el código del correo de AgeCare y pégalo aquí. Vence en 24 horas.'),
+              'Pega aquí el código o el enlace del correo de AgeCare. Vence en 24 horas.'),
           const SizedBox(height: 16),
           TextField(
               key: const Key('confirmation-code'),
@@ -70,18 +71,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               enabled: !_busy,
               autocorrect: false,
               enableSuggestions: false,
-              maxLength: 128,
               decoration:
-                  const InputDecoration(labelText: 'Código de confirmación')),
+                  const InputDecoration(labelText: 'Código o enlace de confirmación')),
           ElevatedButton(
               key: const Key('account-verify-email'),
               onPressed: _busy
                   ? null
                   : () => _act(() async {
-                        final code = _confirmationCode.text.trim();
-                        if (!RegExp(r'^[A-Za-z0-9_-]{32,128}$')
-                            .hasMatch(code)) {
-                          return 'Revisa el código recibido por correo.';
+                        late final String code;
+                        try {
+                          code = AuthRepository.parseConfirmation(
+                              _confirmationCode.text);
+                        } on FormatException {
+                          return 'Revisa el código o enlace recibido por correo.';
                         }
                         final confirmedUserId = await ref
                             .read(authRepositoryProvider)

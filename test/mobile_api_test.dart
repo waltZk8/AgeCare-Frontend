@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:agecare_app/core/network/api_client.dart';
 import 'package:agecare_app/core/storage/token_storage.dart';
 import 'package:agecare_app/features/patients/data/circle_repository.dart';
+import 'package:agecare_app/features/auth/data/auth_repository.dart';
 
 class _Adapter implements HttpClientAdapter {
   final Future<ResponseBody> Function(RequestOptions) reply;
@@ -142,5 +143,18 @@ void main() {
         throwsFormatException);
     expect(
         () => CircleRepository.parseInvitation('corto'), throwsFormatException);
+  });
+
+  test('la confirmación móvil acepta código y enlace anterior de AgeCare', () {
+    const token = 'abcdefghijklmnopqrstuvwxyz0123456789_ABC';
+    expect(AuthRepository.parseConfirmation(token), token);
+    expect(
+        AuthRepository.parseConfirmation(
+            'https://agecarevercelmvp.vercel.app/conectado/#confirmar=$token'),
+        token);
+    expect(
+        () => AuthRepository.parseConfirmation(
+            'https://otro.invalid/conectado/#confirmar=$token'),
+        throwsFormatException);
   });
 }
