@@ -80,7 +80,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen> {
       body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(24), children: [
         const Text(
-            'Copia el código recibido por correo. Antes de incorporarte podrás revisar la persona y la cuenta destinataria.'),
+            'Copia el código numérico recibido por correo. También puedes pegar un enlace anterior. Antes de incorporarte podrás revisar la persona y la cuenta destinataria.'),
         const SizedBox(height: 16),
         TextField(
             key: const Key('invitation-input'),
@@ -93,8 +93,8 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen> {
                   _token = null;
                   _confirmedPerson = false;
                 }),
-            decoration:
-                const InputDecoration(labelText: 'Código de invitación')),
+            decoration: const InputDecoration(
+                labelText: 'Código de 12 dígitos o enlace anterior')),
         const SizedBox(height: 16),
         ElevatedButton(
             key: const Key('invitation-preview'),

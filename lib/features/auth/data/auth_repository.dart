@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/storage/token_storage.dart';
@@ -28,7 +29,10 @@ class AuthRepository {
       }
       token = Uri.splitQueryString(url.fragment)['confirmar'] ?? '';
     }
-    if (!RegExp(r'^[A-Za-z0-9_-]{32,128}$').hasMatch(token)) {
+    if (RegExp(r'^[0-9\s-]+$').hasMatch(token)) {
+      token = token.replaceAll(RegExp(r'[\s-]'), '');
+    }
+    if (!RegExp(r'^[0-9]{12}$|^[A-Za-z0-9_-]{32,128}$').hasMatch(token)) {
       throw const FormatException('El código de confirmación no es válido.');
     }
     return token;
@@ -66,14 +70,18 @@ class AuthRepository {
   }
 
   Future<String> resendConfirmation() => guardApiCall(() async {
-        final response = await _apiClient.dio.post('/auth/confirmation-email');
+        final response = await _apiClient.dio.post('/auth/confirmation-email',
+            options: Options(headers: {'X-AgeCare-Client': 'mobile'}));
         return (response.data as Map<String, dynamic>)['confirmation_status']
             as String;
       });
 
   Future<String> verifyEmail(String token) => guardApiCall(() async {
-        final response = await _apiClient.dio
-            .post('/auth/verify-email', data: {'token': token.trim()});
+        final path = RegExp(r'^[0-9]{12}$').hasMatch(token)
+            ? '/auth/verify-email-code'
+            : '/auth/verify-email';
+        final response =
+            await _apiClient.dio.post(path, data: {'token': token.trim()});
         return (response.data as Map<String, dynamic>)['user_id'] as String;
       });
 
@@ -90,14 +98,16 @@ class AuthRepository {
     RoleType profile = RoleType.family,
   }) {
     return guardApiCall(() async {
-      final response = await _apiClient.dio.post('/auth/register', data: {
-        'full_name': fullName,
-        'email': email,
-        'password': password,
-        if (phone != null && phone.isNotEmpty) 'phone': phone,
-        'locale': locale,
-        'profile_role': profile.apiValue,
-      });
+      final response = await _apiClient.dio.post('/auth/register',
+          options: Options(headers: {'X-AgeCare-Client': 'mobile'}),
+          data: {
+            'full_name': fullName,
+            'email': email,
+            'password': password,
+            if (phone != null && phone.isNotEmpty) 'phone': phone,
+            'locale': locale,
+            'profile_role': profile.apiValue,
+          });
 
       final result =
           AuthResultModel.fromJson(response.data as Map<String, dynamic>);

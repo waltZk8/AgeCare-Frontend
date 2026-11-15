@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/domain/enums.dart';
@@ -25,7 +26,10 @@ class CircleRepository {
       }
       token = Uri.splitQueryString(url.fragment)['invitacion'] ?? '';
     }
-    if (!RegExp(r'^[A-Za-z0-9_-]{32,128}$').hasMatch(token)) {
+    if (RegExp(r'^[0-9\s-]+$').hasMatch(token)) {
+      token = token.replaceAll(RegExp(r'[\s-]'), '');
+    }
+    if (!RegExp(r'^[0-9]{12}$|^[A-Za-z0-9_-]{32,128}$').hasMatch(token)) {
       throw const FormatException(
           'El código de invitación no tiene un formato válido.');
     }
@@ -47,7 +51,8 @@ class CircleRepository {
           String patientId, String email, RoleType role) =>
       guardApiCall(() async {
         final response = await api.dio.post('/patients/$patientId/invitations',
-            data: {'email': email.trim(), 'role': role.apiValue});
+            data: {'email': email.trim(), 'role': role.apiValue},
+            options: Options(headers: {'X-AgeCare-Client': 'mobile'}));
         return response.data as Map<String, dynamic>;
       });
 }

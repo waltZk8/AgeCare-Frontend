@@ -8,6 +8,7 @@ import 'package:agecare_app/core/network/api_client.dart';
 import 'package:agecare_app/core/storage/token_storage.dart';
 import 'package:agecare_app/features/patients/data/circle_repository.dart';
 import 'package:agecare_app/features/auth/data/auth_repository.dart';
+import 'package:agecare_app/core/domain/enums.dart';
 
 class _Adapter implements HttpClientAdapter {
   final Future<ResponseBody> Function(RequestOptions) reply;
@@ -143,11 +144,13 @@ void main() {
         throwsFormatException);
     expect(
         () => CircleRepository.parseInvitation('corto'), throwsFormatException);
+    expect(CircleRepository.parseInvitation('1234 5678 9012'), '123456789012');
   });
 
   test('la confirmación móvil acepta código y enlace anterior de AgeCare', () {
     const token = 'abcdefghijklmnopqrstuvwxyz0123456789_ABC';
     expect(AuthRepository.parseConfirmation(token), token);
+    expect(AuthRepository.parseConfirmation('1234-5678-9012'), '123456789012');
     expect(
         AuthRepository.parseConfirmation(
             'https://agecarevercelmvp.vercel.app/conectado/#confirmar=$token'),
@@ -156,5 +159,36 @@ void main() {
         () => AuthRepository.parseConfirmation(
             'https://otro.invalid/conectado/#confirmar=$token'),
         throwsFormatException);
+  });
+
+  test('la app usa la ruta numérica y solicita correos móviles sin enlace',
+      () async {
+    final storage = TokenStorage();
+    await storage.saveTokens(
+        accessToken: 'fixture-access', refreshToken: 'fixture-refresh');
+    final paths = <String>[];
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    http.httpClientAdapter = _Adapter((options) async {
+      paths.add(options.path);
+      if (options.path.endsWith('/verify-email-code')) {
+        expect(options.headers['Authorization'], 'Bearer fixture-access');
+        return jsonReply(200, {'user_id': 'fixture-user'});
+      }
+      expect(options.headers['X-AgeCare-Client'], 'mobile');
+      return jsonReply(
+          200,
+          options.path.endsWith('/confirmation-email')
+              ? {'confirmation_status': 'sent'}
+              : {'delivery_status': 'sent'});
+    });
+    final client = ApiClient(tokenStorage: storage, dioClient: http);
+    addTearDown(client.dispose);
+    final auth = AuthRepository(apiClient: client, tokenStorage: storage);
+    expect(await auth.resendConfirmation(), 'sent');
+    expect(await auth.verifyEmail('123456789012'), 'fixture-user');
+    await CircleRepository(client)
+        .invite('fixture-patient', 'person@example.com', RoleType.caregiver);
+    expect(paths.map((p) => p.split('/').last).toList(),
+        ['confirmation-email', 'verify-email-code', 'invitations']);
   });
 }

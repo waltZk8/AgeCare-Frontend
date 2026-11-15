@@ -63,7 +63,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-              'Pega aquí el código o el enlace del correo de AgeCare. Vence en 24 horas.'),
+              'Pega aquí el código numérico del correo de AgeCare. Vence en 15 minutos. También puedes pegar un enlace anterior.'),
           const SizedBox(height: 16),
           TextField(
               key: const Key('confirmation-code'),
@@ -71,8 +71,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               enabled: !_busy,
               autocorrect: false,
               enableSuggestions: false,
-              decoration:
-                  const InputDecoration(labelText: 'Código o enlace de confirmación')),
+              decoration: const InputDecoration(
+                  labelText: 'Código de 12 dígitos o enlace anterior')),
           ElevatedButton(
               key: const Key('account-verify-email'),
               onPressed: _busy
@@ -129,7 +129,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                             'Se aceptó el envío. Revisa tu bandeja y spam.',
                           'verified' =>
                             'Este correo ya está confirmado. Comprueba el estado.',
-                          'recently_sent' =>
+                          'recently_sent' ||
+                          'cooldown' =>
                             'Ya se solicitó un mensaje recientemente. Revisa tu bandeja.',
                           _ =>
                             'El envío no está confirmado. Espera y vuelve a intentarlo.',
