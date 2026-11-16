@@ -4,7 +4,6 @@
 
 Aplicación web adaptable para coordinar a Familia, Cuidador, Médico y Adulto mayor. La experiencia prioriza teléfono y tablet, con cuentas, círculos privados y herramientas compartidas.
 
-**Web del piloto:** [Abrir AgeCare](https://agecarevercelmvp.vercel.app/conectado) · **API:** [AgeCare-Backend](https://github.com/waltZk8/AgeCare-Backend)
 
 ## Funcionalidades integradas
 
@@ -58,3 +57,5 @@ La línea publicada incorpora el marketplace, la entrada del cuidador y la rutin
 Pulsera permanece en el [PR #8, en borrador](https://github.com/waltZk8/AgeCare-Frontend/pull/8) y depende del [Backend #10](https://github.com/waltZk8/AgeCare-Backend/pull/10). No está incorporada a la aplicación publicada. Medicación conectada, recuperación de contraseña y APK continúan pendientes. Avisos web y sesiones revocables se incorporan en la corrección del 26/10; su entrega en dispositivos físicos requiere validación.
 
 El piloto utiliza datos ficticios. Los recorridos locales, pruebas automáticas y revisión adaptable no equivalen a validación clínica ni a evaluación con usuarios mayores en dispositivos físicos.
+
+By Walter 
