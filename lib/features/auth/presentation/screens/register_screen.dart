@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../providers/auth_providers.dart';
+import '../../../../core/domain/enums.dart';
+import '../../domain/session_user.dart';
 
 /// Pantalla de registro de una cuenta de familiar.
 ///
@@ -26,6 +28,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
+  RoleType _profile = RoleType.family;
 
   @override
   void dispose() {
@@ -45,7 +48,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           fullName: _fullNameController.text.trim(),
           email: _emailController.text.trim(),
           password: _passwordController.text,
-          phone: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
+          phone: _phoneController.text.trim().isEmpty
+              ? null
+              : _phoneController.text.trim(),
+          profile: _profile,
         );
 
     if (!mounted) return;
@@ -54,12 +60,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       data: (result) {
         // Cuenta creada y sesión iniciada: el siguiente paso natural del
         // onboarding es crear el primer paciente (AGE-204).
-        if (result != null) context.go('/patients/create');
+        if (result != null) context.go('/shell');
       },
       error: (error, _) {
-        final message =
-            error is ApiException ? error.message : 'No pudimos crear tu cuenta. Intenta de nuevo.';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        final message = error is ApiException
+            ? error.message
+            : 'No pudimos crear tu cuenta. Intenta de nuevo.';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       },
     );
   }
@@ -69,7 +77,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final registerState = ref.watch(registerControllerProvider);
     final isLoading = registerState.isLoading;
     final error = registerState.error;
-    String? fieldError(String field) => error is ApiException ? error.messageForField(field) : null;
+    String? fieldError(String field) =>
+        error is ApiException ? error.messageForField(field) : null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Crear cuenta')),
@@ -82,8 +91,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Crea tu cuenta de familiar',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                  'Crea tu cuenta AgeCare',
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -91,6 +103,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
+                DropdownButtonFormField<RoleType>(
+                  initialValue: _profile,
+                  decoration: const InputDecoration(labelText: 'Tu perfil'),
+                  items: RoleType.values
+                      .map((role) => DropdownMenuItem(
+                          value: role, child: Text(role.label)))
+                      .toList(),
+                  onChanged: isLoading
+                      ? null
+                      : (role) {
+                          if (role != null) setState(() => _profile = role);
+                        },
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                    'El perfil no concede acceso a fichas. Para incorporarte a un círculo necesitas una invitación. El perfil Médico no acredita habilitación profesional.'),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _fullNameController,
                   textCapitalization: TextCapitalization.words,
@@ -99,7 +128,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     errorText: fieldError('full_name'),
                   ),
                   validator: (value) {
-                    if ((value?.trim().length ?? 0) < 2) return 'Escribe tu nombre completo';
+                    if ((value?.trim().length ?? 0) < 2) {
+                      return 'Escribe tu nombre completo';
+                    }
                     return null;
                   },
                 ),
@@ -113,7 +144,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   validator: (value) {
                     final v = value?.trim() ?? '';
-                    final validEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v);
+                    final validEmail =
+                        RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v);
                     if (!validEmail) return 'Ingresa un correo válido';
                     return null;
                   },
@@ -135,14 +167,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     labelText: 'Contraseña',
                     errorText: fieldError('password'),
                     suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(_obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                   validator: (value) {
                     final v = value ?? '';
                     if (v.length < 8) return 'Mínimo 8 caracteres';
-                    if (!RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'[0-9]').hasMatch(v)) {
+                    if (!RegExp(r'[A-Za-z]').hasMatch(v) ||
+                        !RegExp(r'[0-9]').hasMatch(v)) {
                       return 'Debe incluir al menos una letra y un número';
                     }
                     return null;
@@ -152,9 +188,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 TextFormField(
                   controller: _confirmPasswordController,
                   obscureText: _obscurePassword,
-                  decoration: const InputDecoration(labelText: 'Confirma tu contraseña'),
+                  decoration: const InputDecoration(
+                      labelText: 'Confirma tu contraseña'),
                   validator: (value) {
-                    if (value != _passwordController.text) return 'Las contraseñas no coinciden';
+                    if (value != _passwordController.text) {
+                      return 'Las contraseñas no coinciden';
+                    }
                     return null;
                   },
                 ),
@@ -165,7 +204,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ? const SizedBox(
                           height: 22,
                           width: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.4, color: Colors.white),
                         )
                       : const Text('Crear cuenta'),
                 ),

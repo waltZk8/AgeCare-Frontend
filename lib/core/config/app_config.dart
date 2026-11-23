@@ -16,23 +16,32 @@ class AppConfig {
   /// Http o Mock según este flag); solo lo expone como configuración global.
   static const bool useMocks = bool.fromEnvironment(
     'USE_MOCKS',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   /// URL base del backend, SIN el sufijo de versión (se agrega abajo).
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api-dev.agecare.app',
+    defaultValue: bool.fromEnvironment('MOBILE_QA')
+        ? 'http://10.0.2.2:8741'
+        : 'https://agecare-backend-vhog.onrender.com',
   );
 
   /// Application ID de Spike API (integración de wearables). No lo usan los
   /// módulos auth/patients de este entregable; se deja definido aquí porque
   /// es parte de la configuración global de la app (Referencia de
   /// Variables de Configuración AgeCare).
-  static const int spikeAppId = int.fromEnvironment('SPIKE_APP_ID', defaultValue: 0);
+  static const int spikeAppId =
+      int.fromEnvironment('SPIKE_APP_ID', defaultValue: 0);
 
   static const bool useWearableSimulator = bool.fromEnvironment(
     'USE_WEARABLE_SIMULATOR',
+    defaultValue: true,
+  );
+
+  // El servidor debe exponer las rutas del resumen y recuperación.
+  static const bool hasMobileApiExtensions = bool.fromEnvironment(
+    'MOBILE_API_EXTENSIONS',
     defaultValue: true,
   );
 

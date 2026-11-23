@@ -1,0 +1,372 @@
+import '../../../../core/diagnostics/usage_events.dart';
+import 'package:flutter/material.dart';
+
+class ElderHome extends StatelessWidget {
+  const ElderHome({
+    super.key,
+    required this.name,
+    required this.onSelect,
+    required this.overview,
+    this.onDraft,
+  });
+
+  final String name;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<String>? onDraft;
+  final Widget overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final date = MaterialLocalizations.of(context)
+        .formatFullDate(DateTime.now());
+    final welcome = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        color: colors.primaryContainer,
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.favorite_rounded, color: colors.onPrimaryContainer),
+            const SizedBox(height: 8),
+            Semantics(
+              header: true,
+              child: Text(
+                '¡Hola, $name!',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  color: colors.onPrimaryContainer,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(date, style: TextStyle(color: colors.onPrimaryContainer)),
+          ],
+        ),
+      ),
+    );
+
+    final shortcuts = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('Mi espacio', style: theme.textTheme.titleLarge),
+        ),
+        const SizedBox(height: 8),
+        for (final (id, label, description, icon, index, tone) in [
+          (
+            'home-chat',
+            'Familia',
+            'Habla y escucha a tu familia',
+            Icons.chat_bubble_outline_rounded,
+            1,
+            colors.primaryContainer,
+          ),
+          (
+            'elder-photos',
+            'Fotos',
+            'Recuerdos de tu círculo',
+            Icons.photo_library_outlined,
+            5,
+            colors.secondaryContainer,
+          ),
+          (
+            'elder-entertainment',
+            'Entretenimiento',
+            'Juegos, chistes y adivinanzas',
+            Icons.extension_outlined,
+            10,
+            colors.tertiaryContainer,
+          ),
+          (
+            'elder-news',
+            'Alegrías 📰',
+            'Buenas noticias para tu día',
+            Icons.newspaper_outlined,
+            11,
+            colors.primaryContainer,
+          ),
+          (
+            'circle-tab-agenda',
+            'Mis actividades',
+            'Horarios y actividades',
+            Icons.calendar_month_outlined,
+            3,
+            colors.primaryContainer,
+          ),
+          (
+            'circle-tab-health',
+            'Mis cuidados',
+            'Medicamentos y controles',
+            Icons.favorite_border_rounded,
+            4,
+            colors.secondaryContainer,
+          ),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                key: Key(id),
+                minTileHeight: 68,
+                leading: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tone,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(9),
+                    child: Icon(icon, color: colors.onSurface),
+                  ),
+                ),
+                title: Text(
+                  label,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                subtitle: Text(description),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => onSelect(index),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    final personal = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        welcome,
+        if (onDraft != null) ...[
+          const SizedBox(height: 14),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      '¿Cómo te sientes hoy?',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Si quieres, cuéntaselo a tu familia.'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (face, label) in const [
+                        (Icons.sentiment_satisfied_alt, 'Bien'),
+                        (Icons.sentiment_neutral, 'Regular'),
+                        (Icons.sentiment_dissatisfied, 'Mal'),
+                      ])
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 52),
+                          ),
+                          onPressed: () => _checkIn(context, label),
+                          icon: Icon(face),
+                          label: Text(label),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => _askForHelp(context),
+              icon: const Icon(Icons.volunteer_activism_outlined),
+              label: const Text('Necesito ayuda'),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final twoColumns =
+                box.maxWidth >= 740 &&
+                MediaQuery.textScalerOf(context).scale(16) <= 24;
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                twoColumns ? 28 : 16,
+                12,
+                twoColumns ? 28 : 16,
+                28,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (twoColumns)
+                    Row(
+                      key: const Key('elder-two-columns'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              personal,
+                              const SizedBox(height: 12),
+                              overview,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(child: shortcuts),
+                      ],
+                    )
+                  else ...[
+                    personal,
+                    const SizedBox(height: 14),
+                    shortcuts,
+                    const SizedBox(height: 12),
+                    overview,
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _checkIn(BuildContext context, String mood) async {
+    final message = await showDialog<String>(
+      context: context,
+      builder: (context) => _ElderCheckIn(mood: mood),
+    );
+    if (context.mounted && message != null) onDraft?.call(message);
+  }
+
+  Future<void> _askForHelp(BuildContext context) async {
+    final prepare = await showDialog<bool>(
+      context: context,
+      builder: (context) => UsageScreen(feature: UsageFeature.sos, child: AlertDialog(
+        scrollable: true,
+        title: const Text('Necesito ayuda'),
+        content: const Text(
+          'Si necesitas ayuda urgente, usa el teléfono para llamar al servicio local de emergencias. Puedes preparar un mensaje para tu círculo y enviarlo desde el chat. Este mensaje no es un aviso de emergencia.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Preparar mensaje'),
+          ),
+        ],
+      )),
+    );
+    if (context.mounted && prepare == true) {
+      onDraft?.call('Necesito ayuda. ¿Pueden contactarme?');
+    }
+  }
+}
+
+class _ElderCheckIn extends StatefulWidget {
+  const _ElderCheckIn({required this.mood});
+
+  final String mood;
+
+  @override
+  State<_ElderCheckIn> createState() => _ElderCheckInState();
+}
+
+class _ElderCheckInState extends State<_ElderCheckIn> {
+  static const levels = ['Nada', 'Leve', 'Moderada', 'Intensa'];
+  int? _pain;
+  int? _stiffness;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: const Text('Cuéntale cómo estás'),
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Ánimo: ${widget.mood}'),
+        const SizedBox(height: 8),
+        const Text(
+          'Puedes agregar estos detalles si quieres. Tú decides si envías el mensaje.',
+        ),
+        const SizedBox(height: 12),
+        _level('Dolor', _pain, (value) => setState(() => _pain = value)),
+        const SizedBox(height: 12),
+        _level(
+          'Rigidez',
+          _stiffness,
+          (value) => setState(() => _stiffness = value),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(
+          context,
+          [
+            'Hoy me siento ${widget.mood.toLowerCase()}.',
+            if (_pain case final level?)
+              'Dolor: ${_label('Dolor', level).toLowerCase()}.',
+            if (_stiffness case final level?)
+              'Rigidez: ${levels[level].toLowerCase()}.',
+          ].join(' '),
+        ),
+        child: const Text('Preparar mensaje'),
+      ),
+    ],
+  );
+
+  String _label(String field, int index) => field == 'Dolor'
+      ? const ['Nada', 'Leve', 'Moderado', 'Intenso'][index]
+      : levels[index];
+
+  Widget _level(String field, int? selected, ValueChanged<int?> onSelect) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(field, style: Theme.of(context).textTheme.titleMedium),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var index = 0; index < levels.length; index++)
+                ChoiceChip(
+                  label: Text(_label(field, index)),
+                  selected: selected == index,
+                  onSelected: (active) => onSelect(active ? index : null),
+                ),
+            ],
+          ),
+        ],
+      );
+}
