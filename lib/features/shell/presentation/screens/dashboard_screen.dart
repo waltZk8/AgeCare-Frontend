@@ -1,3 +1,4 @@
+import '../../../elder_pairing/family_connect.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -104,8 +105,10 @@ class DashboardScreen extends ConsumerWidget {
                         child: ListTile(
                       key: Key('patient-${patient.id}'),
                       title: Text(patient.fullName),
-                      subtitle: Text(
-                          '${patient.age} años · ${patient.role?.label ?? "Integrante"}'),
+                      subtitle: Text([
+                        if (patient.age != null) '${patient.age} años',
+                        patient.role?.label ?? 'Integrante'
+                      ].join(' · ')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push('/patients/${patient.id}'),
                     )),
@@ -139,6 +142,12 @@ class DashboardScreen extends ConsumerWidget {
                 onPressed: () => context.push('/patients/create'),
                 child: const Text('Crear círculo')),
           const SizedBox(height: 12),
+          if (user?.profile == RoleType.family && user?.emailVerified == true)
+            OutlinedButton.icon(
+                onPressed: () => context.push(familyConnectPath),
+                icon: const Icon(Icons.qr_code_scanner),
+                label:
+                    const Text('Agregar a mi familiar mayor (escanear su QR)')),
           OutlinedButton(
               onPressed: () => context.push('/invitation'),
               child: const Text('Aceptar una invitación')),

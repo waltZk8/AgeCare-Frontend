@@ -5,6 +5,7 @@ import '../../features/support/support_screen.dart';
 import '../../features/marketplace/market_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/auth/presentation/screens/password_recovery_screen.dart';
+import '../../features/elder_pairing/family_connect.dart';
 import '../../features/elder_pairing/pairing_owner_screen.dart';
 import '../../features/elder_pairing/pairing_repository.dart';
 import '../../features/elder_pairing/pairing_sign_in.dart';
@@ -44,6 +45,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             : '/login';
       }
       if (!user.canUseCircle) return path == '/account' ? null : '/account';
+      if (path == familyConnectPath && user.profile != RoleType.family) {
+        return '/shell';
+      }
       if (path == '/loading' ||
           path == '/login' ||
           path == pairingLoginPath ||
@@ -78,6 +82,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, state) => AssistantScreen(
               key: ValueKey('assistant-${state.pathParameters['id']}'),
               patientId: state.pathParameters['id']!)),
+      GoRoute(
+          path: familyConnectPath,
+          builder: (_, __) => Consumer(
+              builder: (_, ref, __) => FamilyConnectScreen(
+                  key: ValueKey(ref.watch(
+                      sessionProvider.select((s) => s.valueOrNull?.id)))))),
       GoRoute(path: '/more', builder: (_, __) => const MoreScreen()),
       GoRoute(
           path: '/settings',

@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/domain/enums.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../domain/patient_model.dart';
 import '../providers/patients_providers.dart';
 
 /// Crea una ficha y actualiza el listado tras recibir la confirmación 201.
 class CreatePatientScreen extends ConsumerStatefulWidget {
-  const CreatePatientScreen({super.key});
+  const CreatePatientScreen({this.onCreated, this.onExistingCircle, super.key});
+  final ValueChanged<PatientModel>? onCreated;
+  final VoidCallback? onExistingCircle;
 
   @override
   ConsumerState<CreatePatientScreen> createState() =>
@@ -42,7 +45,7 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
       lastDate: now,
       helpText: 'Fecha de nacimiento',
     );
-    if (picked != null) setState(() => _birthDate = picked);
+    if (mounted && picked != null) setState(() => _birthDate = picked);
   }
 
   List<String> _parseConditions(String raw) {
@@ -54,6 +57,7 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
   }
 
   Future<void> _submit() async {
+    if (ref.read(createPatientControllerProvider).isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     if (_birthDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -64,7 +68,7 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
 
     await ref.read(createPatientControllerProvider.notifier).submit(
           fullName: _fullNameController.text.trim(),
-          birthDate: _birthDate!,
+          birthDate: _birthDate,
           sex: _sex,
           conditions: _parseConditions(_conditionsController.text),
           notes: _notesController.text.trim().isEmpty
@@ -79,7 +83,11 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
         if (patient != null) {
           ref.invalidate(myPatientsProvider);
           ref.invalidate(patientPageProvider);
-          context.go('/shell');
+          if (widget.onCreated != null) {
+            widget.onCreated!(patient);
+          } else {
+            context.go('/shell');
+          }
         }
       },
       error: (error, _) {
@@ -101,7 +109,10 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
         error is ApiException ? error.messageForField(field) : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Crear círculo')),
+      appBar: AppBar(
+          title: Text(widget.onCreated == null
+              ? 'Crear círculo'
+              : 'Registrar a tu familiar')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -123,9 +134,14 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Después podrás invitar al adulto mayor usando el correo de su cuenta, y sumar a cuidadores o profesionales.',
-                ),
+                if (widget.onCreated == null)
+                  const Text(
+                    'Después podrás invitar al adulto mayor usando el correo de su cuenta, y sumar a cuidadores o profesionales.',
+                  ),
+                if (widget.onExistingCircle != null)
+                  TextButton(
+                      onPressed: isLoading ? null : widget.onExistingCircle,
+                      child: const Text('Ya tengo su círculo')),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _fullNameController,
@@ -198,7 +214,9 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                           child: CircularProgressIndicator(
                               strokeWidth: 2.4, color: Colors.white),
                         )
-                      : const Text('Crear paciente'),
+                      : Text(widget.onCreated == null
+                          ? 'Crear paciente'
+                          : 'Crear círculo y conectar'),
                 ),
               ],
             ),

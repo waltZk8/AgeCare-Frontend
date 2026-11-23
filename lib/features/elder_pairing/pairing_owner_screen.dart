@@ -11,7 +11,7 @@ import '../../core/domain/enums.dart';
 import '../../core/network/api_exception.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import '../patients/presentation/providers/patients_providers.dart';
-import 'pairing_camera.dart';
+import 'family_scan.dart';
 import 'pairing_repository.dart';
 import 'pairing_widgets.dart';
 
@@ -584,11 +584,7 @@ class _ClaimScreenState extends ConsumerState<_ClaimScreen> {
                         primary: true),
                   ] else ...[
                     const Text('Apunta al QR de la tablet del adulto mayor.'),
-                    if (_error == null)
-                      SizedBox(
-                          height: 260,
-                          child: ref.watch(pairingCameraProvider)(
-                              context, (raw) => _claim(readDeviceQr(raw)))),
+                    if (_error == null) FamilyQrCamera(onScan: _claim),
                     if (_error != null)
                       PairingButton('Volver a escanear',
                           () => setState(() => _error = null)),

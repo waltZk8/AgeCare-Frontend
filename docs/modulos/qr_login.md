@@ -1,5 +1,32 @@
 # Acceso del Adulto mayor con QR
 
+## Vincular desde el inicio de la familia
+
+La familia crea su cuenta, verifica el correo e inicia sesión. En Inicio,
+**Agregar a mi familiar mayor (escanear su QR)** abre la cámara. Tanto este
+lector como el del círculo aceptan exclusivamente `agecare://elder-join?c=`
+seguido de 43 caracteres ASCII del alfabeto base64url. Si se deniega el
+permiso, la pantalla indica cómo habilitar la cámara en ajustes.
+
+Tras el escaneo se abre **Registrar a tu familiar**. El nombre y la fecha
+de nacimiento son obligatorios. Sexo, padecimientos y notas son opcionales.
+Guardar crea la ficha con `POST /patients` y vincula la tablet con
+`POST /patients/{id}/elder-pairings/claim`. **Ya tengo su círculo** permite
+elegir una ficha propia y enviar únicamente el claim. El servidor comprueba
+la propiedad. Al reconectar una cuenta asistida, revoca las sesiones anteriores.
+
+La confirmación familiar indica que el servidor aceptó el claim. La tablet
+recibe la sesión en su siguiente sondeo. Si la creación ya fue confirmada,
+un fallo al conectar permite reintentar con la misma ficha. Si se abandona
+la pantalla después de crearla, se puede recuperar desde **Ya tengo su círculo**.
+Ante una respuesta perdida, comprueba primero el estado de la tablet.
+
+El código solo se conserva en memoria durante el flujo, hasta 15 minutos
+desde la lectura. El servidor cuenta la vigencia desde su emisión y puede
+rechazarlo antes. Ante un código vencido o usado, se solicita otro QR. Un
+conflicto de vinculación, la falta de permisos, el límite de intentos y un
+fallo de red tienen mensajes diferenciados.
+
 ## Acceso desde la tablet
 
 Al pulsar **Soy adulto mayor: entrar con código QR**, la tablet solicita
