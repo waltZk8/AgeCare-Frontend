@@ -817,6 +817,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.10.2"
+  spike_flutter_sdk:
+    dependency: "direct main"
+    description:
+      name: spike_flutter_sdk
+      sha256: cebc9a87c94255ab191f5a44db956e8ac27b446ede92e2e49e7ab8983236b594
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.8.14"
   stack_trace:
     dependency: transitive
     description:
