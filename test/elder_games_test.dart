@@ -1,0 +1,271 @@
+import 'dart:async';
+
+import 'package:agecare_app/core/domain/enums.dart';
+import 'package:agecare_app/core/theme/app_theme.dart';
+import 'package:agecare_app/features/auth/domain/session_user.dart';
+import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
+import 'package:agecare_app/features/entertainment/entertainment_progress.dart';
+import 'package:agecare_app/features/entertainment/joke_narrator.dart';
+import 'package:agecare_app/features/entertainment/jokes_bank.dart';
+import 'package:agecare_app/features/entertainment/game_models.dart';
+import 'package:agecare_app/features/entertainment/riddle_bank.dart';
+import 'package:agecare_app/features/patients/presentation/screens/elder_games.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _GamesSession extends SessionController {
+  @override
+  Future<SessionUser?> build() async => const SessionUser(
+        id: 'games-qa',
+        fullName: 'Persona ficticia',
+        email: 'qa@example.invalid',
+        profile: RoleType.elder,
+        emailVerified: true,
+      );
+
+  void clear() => state = const AsyncData(null);
+}
+
+class _LocalGames implements EntertainmentStorage {
+  final data = <String, String>{};
+
+  @override
+  Future<String?> read(String account) async => data[account];
+
+  @override
+  Future<void> write(String account, String value) async {
+    data[account] = value;
+  }
+}
+
+class _PageVoice implements JokeVoice {
+  _PageVoice({this.available = false, this.fail = false, this.pending = false});
+
+  final bool available, fail, pending;
+  final spoken = <String>[];
+  int interrupted = 0;
+  Completer<bool>? _active;
+
+  @override
+  Future<bool> prepare() async => available;
+
+  @override
+  Future<JokeSpeech> start(String text, JokeDelivery delivery) async {
+    spoken.add(text);
+    if (fail) throw StateError('QA voice error');
+    if (!pending) return JokeSpeech(Future.value(true));
+    final active = _active = Completer<bool>();
+    return JokeSpeech(active.future);
+  }
+
+  @override
+  Future<void> finish({required bool interrupt}) async {
+    if (!interrupt) return;
+    interrupted++;
+    final active = _active;
+    if (active != null && !active.isCompleted) active.complete(false);
+  }
+}
+
+Future<void> _showGames(
+  WidgetTester t, {
+  double scale = 1,
+  _PageVoice? voice,
+  _GamesSession? session,
+}) async {
+  await t.pumpWidget(ProviderScope(
+    overrides: [
+      sessionProvider.overrideWith(() => session ?? _GamesSession()),
+      entertainmentStorageProvider.overrideWithValue(_LocalGames()),
+      jokeVoiceProvider.overrideWithValue(voice ?? _PageVoice()),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+            disableAnimations: scale == 2),
+        child: child!,
+      ),
+      home: const Scaffold(body: ElderGames()),
+    ),
+  ));
+  await t.pumpAndSettle();
+}
+
+Future<void> _visible(WidgetTester t, Finder target,
+    {double delta = 180}) async {
+  if (target.hitTestable().evaluate().isNotEmpty) return;
+  if (target.evaluate().isEmpty) {
+    final vertical = find.byWidgetPredicate((widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down);
+    await t.scrollUntilVisible(target, delta, scrollable: vertical.first);
+  } else {
+    await t.ensureVisible(target);
+  }
+  await t.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester t, String label) async {
+  final target = find.text(label);
+  await _visible(t, target);
+  await t.tap(target);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    final font = FontLoader('NunitoSans')
+      ..addFont(rootBundle.load('assets/fonts/NunitoSans.ttf'));
+    await font.load();
+  });
+
+  testWidgets('los juegos abren pantallas dedicadas y tienen acciones',
+      (t) async {
+    await _showGames(t);
+    await _tap(t, 'Conecta los puntos');
+    await _tap(t, '4');
+    await _visible(t, find.text('Vamos con calma. Busca el 1.'), delta: -180);
+    expect(find.text('Vamos con calma. Busca el 1.'), findsOneWidget);
+    for (var i = 1; i <= 5; i++) {
+      await _tap(t, '$i');
+    }
+    await _visible(t, find.text('¡Figura completa!'), delta: -180);
+    expect(find.text('¡Figura completa!'), findsOneWidget);
+    await _tap(t, 'Empezar de nuevo');
+    for (var i = 1; i <= 5; i++) {
+      await _tap(t, '$i');
+    }
+    final suggestion = find.textContaining('Prueba la siguiente figura');
+    await _visible(t, suggestion, delta: -180);
+    expect(suggestion, findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Estrellas: 2 ⭐'), findsOneWidget);
+
+    await _tap(t, 'Rompecabezas');
+    await _tap(t, '3 × 3');
+    expect(find.byType(GridView), findsOneWidget);
+    await _tap(t, 'Ver paisaje de ayuda');
+    expect(find.byType(GridView), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await _tap(t, 'Encuentra las diferencias');
+    await _tap(t, 'Dame una pista');
+    expect(find.text('Pista: revisa sol.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final size in [
+    const Size(360, 740),
+    const Size(800, 1280),
+    const Size(1280, 800)
+  ]) {
+    testWidgets('hub y siete actividades sin overflow en $size al 200 %',
+        (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final voice = _PageVoice(available: true);
+      await _showGames(t, scale: 2, voice: voice);
+      expect(find.text('Juego del día'), findsOneWidget);
+      for (final (label, bottom) in [
+        ('Chistes', 'Otro chiste'),
+        ('Conecta los puntos', 'Empezar de nuevo'),
+        ('Rompecabezas', 'Otro paisaje'),
+        ('Encuentra las diferencias', 'Otra escena'),
+        ('Memoria de parejas', 'Nueva partida'),
+        ('Adivinanzas', 'Otra adivinanza'),
+        ('Sopa de letras sencilla', 'Nueva sopa'),
+      ]) {
+        await _tap(t, label);
+        if (label == 'Rompecabezas') await _tap(t, '4 × 4');
+        if (label == 'Memoria de parejas') await _tap(t, '8 parejas');
+        if (label == 'Sopa de letras sencilla') await _tap(t, '8 × 8');
+        await _visible(t, find.text(bottom));
+        final action = find.ancestor(
+            of: find.text(bottom), matching: find.byType(OutlinedButton));
+        expect(t.getSize(action).height, greaterThanOrEqualTo(64));
+        expect(t.takeException(), isNull, reason: label);
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+    });
+  }
+
+  testWidgets('sin voz muestra ayuda, conserva el remate y Otro chiste',
+      (t) async {
+    final daily = jokes[dailyIndex(DateTime.now(), jokes.length)];
+    await _showGames(t);
+    await _tap(t, 'Chistes');
+    expect(find.text('Chiste del día'), findsOneWidget);
+    expect(find.text(daily.setup), findsOneWidget);
+    expect(find.text(daily.punchline), findsNothing);
+    expect(find.text('Cuéntame un chiste 🎤'), findsNothing);
+    expect(find.textContaining('instala una voz en español'), findsOneWidget);
+    await _tap(t, 'Ver el remate');
+    expect(find.text(daily.punchline), findsOneWidget);
+    await _tap(t, '¡Me hizo reír! 😂');
+    await _tap(t, 'Otro chiste');
+    expect(find.text(daily.setup), findsNothing);
+    expect(find.text(daily.punchline), findsNothing);
+  });
+
+  testWidgets('un error de voz revela el texto y oculta el control de audio',
+      (t) async {
+    final voice = _PageVoice(available: true, fail: true);
+    await _showGames(t, voice: voice);
+    await _tap(t, 'Chistes');
+    await _tap(t, 'Cuéntame un chiste 🎤');
+    final daily = jokes[dailyIndex(DateTime.now(), jokes.length)];
+    expect(voice.spoken, [daily.setup]);
+    expect(find.text(daily.punchline), findsOneWidget);
+    expect(find.textContaining('instala una voz en español'), findsOneWidget);
+    expect(find.text('Cuéntame un chiste 🎤'), findsNothing);
+  });
+
+  testWidgets('la adivinanza usa el narrador y deja reintentar sin castigo',
+      (t) async {
+    final voice = _PageVoice(available: true);
+    await _showGames(t, voice: voice);
+    await _tap(t, 'Adivinanzas');
+    await _tap(t, 'Léemela');
+    expect(voice.spoken, [riddles.first.question]);
+    await _tap(t, riddles.first.options.first);
+    expect(find.text('¡Casi! Probemos otra vez.'), findsOneWidget);
+    await _tap(t, riddles.first.options[riddles.first.answer]);
+    expect(find.textContaining('¡Acertaste!'), findsOneWidget);
+  });
+
+  for (final cause in [
+    'cambiar sesión',
+    'segundo plano',
+    'salir de la pantalla'
+  ]) {
+    testWidgets('detiene al $cause sin decir el remate', (t) async {
+      final voice = _PageVoice(available: true, pending: true);
+      final session = _GamesSession();
+      await _showGames(t, voice: voice, session: session);
+      await _tap(t, 'Chistes');
+      await _tap(t, 'Cuéntame un chiste 🎤');
+      final before = voice.interrupted;
+      switch (cause) {
+        case 'cambiar sesión':
+          session.clear();
+        case 'segundo plano':
+          t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+          await t.pump();
+          t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        default:
+          await t.pageBack();
+      }
+      await t.pumpAndSettle();
+      expect(voice.interrupted, greaterThan(before));
+      expect(voice.spoken, hasLength(1));
+    });
+  }
+}

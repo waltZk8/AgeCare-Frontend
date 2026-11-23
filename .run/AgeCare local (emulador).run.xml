@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+    <configuration default="false" name="AgeCare local (emulador)" type="FlutterRunConfigurationType" factoryName="Flutter">
+        <option name="filePath" value="$PROJECT_DIR$/lib/main.dart" />
+        <option name="additionalArgs" value="--debug --dart-define=MOBILE_QA=true --dart-define=API_BASE_URL=http://10.0.2.2:8000 --dart-define=USE_MOCKS=false --dart-define=USE_WEARABLE_SIMULATOR=false --dart-define=ENABLE_USAGE_EVENTS=true --dart-define=ENABLE_CONSOLE_PILOT=true --dart-define=MOBILE_API_EXTENSIONS=false" />
+        <method v="2" />
+    </configuration>
+</component>

@@ -1,0 +1,2 @@
+# Evita varios motores Flutter simultáneos mientras el emulador está abierto.
+concurrency: 1

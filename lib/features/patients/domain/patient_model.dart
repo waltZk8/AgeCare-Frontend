@@ -11,6 +11,8 @@ class PatientModel {
   final String? photoUrl;
   final List<String> conditions;
   final String? notes;
+  final RoleType? role;
+  final bool isOwner;
 
   const PatientModel({
     required this.id,
@@ -20,6 +22,8 @@ class PatientModel {
     this.photoUrl,
     this.conditions = const [],
     this.notes,
+    this.role,
+    this.isOwner = false,
   });
 
   /// Responde tanto a `PatientCreateResponse` (4.1, trae menos campos)
@@ -31,12 +35,15 @@ class PatientModel {
     return PatientModel(
       id: json['patient_id'] as String,
       fullName: json['full_name'] as String,
-      birthDate:
-          json['birth_date'] != null ? DateTime.parse(json['birth_date'] as String) : DateTime.now(),
+      birthDate: DateTime.parse(json['birth_date'] as String),
       sex: SexType.fromApi(json['sex'] as String?),
       photoUrl: json['photo_url'] as String?,
-      conditions: (json['conditions'] as List<dynamic>? ?? const []).map((c) => c as String).toList(),
+      conditions: (json['conditions'] as List<dynamic>? ?? const [])
+          .map((c) => c as String)
+          .toList(),
       notes: json['notes'] as String?,
+      role: RoleType.fromApiOrNull(json['role'] as String?),
+      isOwner: json['is_owner'] == true,
     );
   }
 
@@ -45,7 +52,8 @@ class PatientModel {
     String two(int n) => n.toString().padLeft(2, '0');
     return {
       'full_name': fullName,
-      'birth_date': '${birthDate.year}-${two(birthDate.month)}-${two(birthDate.day)}',
+      'birth_date':
+          '${birthDate.year}-${two(birthDate.month)}-${two(birthDate.day)}',
       if (sex != null) 'sex': sex!.apiValue,
       if (photoUrl != null) 'photo_url': photoUrl,
       'conditions': conditions,
@@ -57,8 +65,8 @@ class PatientModel {
   int get age {
     final now = DateTime.now();
     var years = now.year - birthDate.year;
-    final birthdayPassedThisYear =
-        now.month > birthDate.month || (now.month == birthDate.month && now.day >= birthDate.day);
+    final birthdayPassedThisYear = now.month > birthDate.month ||
+        (now.month == birthDate.month && now.day >= birthDate.day);
     if (!birthdayPassedThisYear) years--;
     return years;
   }

@@ -6,17 +6,31 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../data/patients_repository.dart';
 import '../../domain/patient_model.dart';
+import '../../../auth/presentation/providers/session_provider.dart';
 
 final patientsRepositoryProvider = Provider<PatientsRepository>((ref) {
   return PatientsRepository(apiClient: ref.watch(apiClientProvider));
 });
 
-/// `GET /api/v1/patients` (4.2). Ver la nota en
-/// `PatientsRepository.listMyPatients` sobre por qué esta llamada todavía
-/// puede fallar contra el backend adjunto — `DashboardScreen` la consume
-/// mostrando un estado vacío en ese caso, no un error técnico.
-final myPatientsProvider = FutureProvider.autoDispose<List<PatientModel>>((ref) {
-  return ref.watch(patientsRepositoryProvider).listMyPatients();
+/// La página se reinicia cuando cambia la identidad de la sesión.
+final patientPageProvider = StateProvider.autoDispose<int>((ref) {
+  ref.watch(sessionProvider.select((value) => value.valueOrNull?.id));
+  return 1;
+});
+
+final myPatientsProvider =
+    FutureProvider.autoDispose<List<PatientModel>>((ref) {
+  final user = ref.watch(sessionProvider).valueOrNull;
+  final page = ref.watch(patientPageProvider);
+  if (user == null || !user.canUseCircle) return const [];
+  return ref.watch(patientsRepositoryProvider).listMyPatients(page: page);
+});
+
+final patientDetailProvider =
+    FutureProvider.autoDispose.family<PatientModel, String>((ref, id) {
+  final user = ref.watch(sessionProvider).valueOrNull;
+  if (user == null) throw StateError('Inicia sesión');
+  return ref.watch(patientsRepositoryProvider).getPatient(id);
 });
 
 /// Controlador del formulario "Añadir paciente".
@@ -44,4 +58,5 @@ class CreatePatientController extends AutoDisposeAsyncNotifier<PatientModel?> {
 }
 
 final createPatientControllerProvider =
-    AutoDisposeAsyncNotifierProvider<CreatePatientController, PatientModel?>(CreatePatientController.new);
+    AutoDisposeAsyncNotifierProvider<CreatePatientController, PatientModel?>(
+        CreatePatientController.new);

@@ -10,6 +10,8 @@ class AuthResultModel {
   final RoleType? role;
   final String accessToken;
   final String refreshToken;
+  final RoleType profile;
+  final bool emailVerified;
 
   const AuthResultModel({
     required this.userId,
@@ -17,6 +19,8 @@ class AuthResultModel {
     this.role,
     required this.accessToken,
     required this.refreshToken,
+    this.profile = RoleType.family,
+    this.emailVerified = false,
   });
 
   factory AuthResultModel.fromJson(Map<String, dynamic> json) {
@@ -29,6 +33,8 @@ class AuthResultModel {
       role: RoleType.fromApiOrNull(json['role'] as String?),
       accessToken: json['access_token'] as String,
       refreshToken: json['refresh_token'] as String,
+      profile: RoleType.fromApi(json['profile_role'] as String),
+      emailVerified: json['email_verified'] == true,
     );
   }
 }

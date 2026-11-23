@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../data/auth_repository.dart';
 import '../../domain/auth_result_model.dart';
+import '../../../../core/domain/enums.dart';
+import 'session_provider.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(
@@ -25,6 +27,7 @@ class RegisterController extends AutoDisposeAsyncNotifier<AuthResultModel?> {
     required String email,
     required String password,
     String? phone,
+    RoleType profile = RoleType.family,
   }) async {
     state = const AsyncLoading();
     final repo = ref.read(authRepositoryProvider);
@@ -33,9 +36,16 @@ class RegisterController extends AutoDisposeAsyncNotifier<AuthResultModel?> {
           email: email,
           password: password,
           phone: phone,
+          profile: profile,
         ));
+    if (state.hasValue && state.value != null) {
+      ref
+          .read(sessionProvider.notifier)
+          .acceptRegistration(state.value!, fullName);
+    }
   }
 }
 
 final registerControllerProvider =
-    AutoDisposeAsyncNotifierProvider<RegisterController, AuthResultModel?>(RegisterController.new);
+    AutoDisposeAsyncNotifierProvider<RegisterController, AuthResultModel?>(
+        RegisterController.new);
