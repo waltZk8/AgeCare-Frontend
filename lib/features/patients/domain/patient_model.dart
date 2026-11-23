@@ -6,7 +6,7 @@ import '../../../core/domain/enums.dart';
 class PatientModel {
   final String id;
   final String fullName;
-  final DateTime birthDate;
+  final DateTime? birthDate;
   final SexType? sex;
   final String? photoUrl;
   final List<String> conditions;
@@ -35,7 +35,7 @@ class PatientModel {
     return PatientModel(
       id: json['patient_id'] as String,
       fullName: json['full_name'] as String,
-      birthDate: DateTime.parse(json['birth_date'] as String),
+      birthDate: json['birth_date'] == null ? null : DateTime.parse(json['birth_date'] as String),
       sex: SexType.fromApi(json['sex'] as String?),
       photoUrl: json['photo_url'] as String?,
       conditions: (json['conditions'] as List<dynamic>? ?? const [])
@@ -50,9 +50,10 @@ class PatientModel {
   /// Cuerpo para `POST /api/v1/patients` (4.1).
   Map<String, dynamic> toCreateJson() {
     String two(int n) => n.toString().padLeft(2, '0');
+    final birthDate = this.birthDate;
     return {
       'full_name': fullName,
-      'birth_date':
+      if (birthDate != null) 'birth_date':
           '${birthDate.year}-${two(birthDate.month)}-${two(birthDate.day)}',
       if (sex != null) 'sex': sex!.apiValue,
       if (photoUrl != null) 'photo_url': photoUrl,
@@ -62,7 +63,9 @@ class PatientModel {
   }
 
   /// Edad en años cumplidos, para mostrar en tarjetas ("Elena, 78").
-  int get age {
+  int? get age {
+    final birthDate = this.birthDate;
+    if (birthDate == null) return null;
     final now = DateTime.now();
     var years = now.year - birthDate.year;
     final birthdayPassedThisYear = now.month > birthDate.month ||

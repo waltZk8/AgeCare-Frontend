@@ -47,8 +47,8 @@ class PairingCameraProblem extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
           child: PairingMessage(permissionDenied
-              ? 'La cámara está desactivada. Puedes permitirla en los ajustes del dispositivo o escribir el código.'
-              : 'No pudimos abrir la cámara. Puedes escribir el código.'),
+              ? 'La cámara está desactivada. Puedes permitirla en los ajustes del dispositivo y volver a abrir la cámara.'
+              : 'No pudimos abrir la cámara. Revisa el permiso e inténtalo otra vez.'),
         ),
       );
 }

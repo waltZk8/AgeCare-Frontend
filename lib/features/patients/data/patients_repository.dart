@@ -12,7 +12,7 @@ class PatientsRepository {
   /// POST /patients. El 201 confirma la creación sin depender de otro GET.
   Future<PatientModel> createPatient({
     required String fullName,
-    required DateTime birthDate,
+    DateTime? birthDate,
     SexType? sex,
     String? photoUrl,
     List<String> conditions = const [],
@@ -21,7 +21,7 @@ class PatientsRepository {
     return guardApiCall(() async {
       final createResponse = await _apiClient.dio.post('/patients', data: {
         'full_name': fullName,
-        'birth_date': _formatDate(birthDate),
+        if (birthDate != null) 'birth_date': _formatDate(birthDate),
         if (sex != null) 'sex': sex.apiValue,
         if (photoUrl != null) 'photo_url': photoUrl,
         'conditions': conditions,

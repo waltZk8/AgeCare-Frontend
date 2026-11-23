@@ -40,7 +40,7 @@ class CreatePatientController extends AutoDisposeAsyncNotifier<PatientModel?> {
 
   Future<void> submit({
     required String fullName,
-    required DateTime birthDate,
+    DateTime? birthDate,
     SexType? sex,
     List<String> conditions = const [],
     String? notes,

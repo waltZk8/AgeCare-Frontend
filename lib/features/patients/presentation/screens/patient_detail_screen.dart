@@ -87,7 +87,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       data: (p) => SafeArea(
           child: ListView(padding: const EdgeInsets.all(24), children: [
         Text(p.fullName, style: Theme.of(context).textTheme.headlineSmall),
-        Text('${p.age} años'),
+        if (p.age != null) Text('${p.age} años'),
         const SizedBox(height: 12),
         const Text(
             'Esta ficha contiene los datos de la persona cuidada. El círculo reúne a quienes la acompañan y define sus permisos.'),

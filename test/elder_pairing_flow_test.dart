@@ -1,3 +1,6 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:agecare_app/features/patients/data/patients_repository.dart';
+import 'package:agecare_app/features/patients/domain/patient_model.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -52,6 +55,8 @@ class _FakePairing implements PairingRepository {
   final received = <String>[];
   final devicePolls = <String>[];
   final claims = <(String, String)>[];
+  Completer<void>? claiming;
+  Object? claimError;
   bool approved = false;
   static const deviceLink = 'agecare://elder-join?c=$_secret';
   static const token = 'test-private-token';
@@ -71,6 +76,8 @@ class _FakePairing implements PairingRepository {
   Future<void> claimDevice(
       String patientId, String code, CancelToken cancel) async {
     claims.add((patientId, code));
+    await claiming?.future;
+    if (claimError != null) throw claimError!;
     linked = true;
   }
 
@@ -184,6 +191,7 @@ Future<ProviderContainer> _mount(
   Future<void> Function(String)? copy,
   double scale = 1,
   Size size = const Size(800, 1280),
+  PatientsRepository? patients,
   bool withRouter = false,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -200,6 +208,8 @@ Future<ProviderContainer> _mount(
     pairingCameraProvider
         .overrideWithValue(camera ?? (_, __) => const SizedBox.expand()),
     pairingClipboardProvider.overrideWithValue(copy ?? (_) async {}),
+    if (patients != null)
+      patientsRepositoryProvider.overrideWithValue(patients),
     myPatientsProvider.overrideWith((_) async => []),
     accessibilityProvider
         .overrideWith((_) => AccessibilityController(_NoDevicePreferences())),
@@ -238,7 +248,171 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+const _family = SessionUser(
+    id: 'owner',
+    fullName: 'Familia QA',
+    email: 'owner@example.invalid',
+    profile: RoleType.family,
+    emailVerified: true);
+const _addFamily = 'Agregar a mi familiar mayor (escanear su QR)';
+
+class _FakePatients implements PatientsRepository {
+  final created = <PatientModel>[];
+  int lists = 0;
+
+  @override
+  Future<List<PatientModel>> listMyPatients({int page = 1}) async {
+    lists++;
+    return const [
+      PatientModel(
+          id: 'owned',
+          fullName: 'Ana QA',
+          birthDate: null,
+          role: RoleType.family,
+          isOwner: true),
+      PatientModel(
+          id: 'other',
+          fullName: 'Otra ficha',
+          birthDate: null,
+          role: RoleType.family),
+    ];
+  }
+
+  @override
+  Future<PatientModel> createPatient(
+      {required String fullName,
+      DateTime? birthDate,
+      SexType? sex,
+      String? photoUrl,
+      List<String> conditions = const [],
+      String? notes}) async {
+    final patient = PatientModel(
+        id: 'created',
+        fullName: fullName,
+        birthDate: birthDate,
+        sex: sex,
+        conditions: conditions,
+        notes: notes,
+        role: RoleType.family,
+        isOwner: true);
+    created.add(patient);
+    return patient;
+  }
+
+  @override
+  Future<PatientModel> getPatient(String patientId) =>
+      throw UnimplementedError();
+}
+
 void main() {
+  for (final retry in [false, true]) {
+    testWidgets(
+        'dashboard registers and claims the same patient (retry: $retry)',
+        (tester) async {
+      FlutterSecureStorage.setMockInitialValues(
+          {'agecare_accessibility_v1': 'fixture'});
+      final repo = _FakePairing();
+      final patients = _FakePatients();
+      final camera = StreamController<String>.broadcast();
+      addTearDown(camera.close);
+      await _mount(tester, _signIn, repo,
+          user: _family,
+          withRouter: true,
+          patients: patients,
+          camera: (_, emit) => _StreamCamera(camera.stream, emit));
+      await _tap(tester, _addFamily);
+      camera.add(_link);
+      await tester.pumpAndSettle();
+      expect(find.text('Este QR no corresponde a la tablet de tu familiar.'),
+          findsOneWidget);
+      expect(find.text('Registrar a tu familiar'), findsNothing);
+      await _tap(tester, 'Volver a escanear');
+      camera.add(_FakePairing.deviceLink);
+      await tester.pumpAndSettle();
+      expect(find.text('Registrar a tu familiar'), findsOneWidget);
+      expect(patients.lists, 0);
+      expect(await const FlutterSecureStorage().readAll(),
+          {'agecare_accessibility_v1': 'fixture'});
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Nombre completo'), 'Elena QA');
+      await _tap(tester, 'Toca para seleccionar');
+      await _tap(tester, 'Aceptar');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Padecimientos (opcional)'),
+          'Ejemplo');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Notas (opcional)'), 'Nota QA');
+      repo.claiming = Completer<void>();
+      if (retry) {
+        repo.claimError =
+            const ApiException(statusCode: 0, code: 'NETWORK', message: '');
+      }
+      await _tap(tester, 'Crear círculo y conectar');
+      expect(find.text('Conectando a tu familiar...'), findsOneWidget);
+      repo.claiming!.complete();
+      await tester.pumpAndSettle();
+      expect(patients.created.single.birthDate, isNotNull);
+      expect(patients.created.single.conditions, ['Ejemplo']);
+      expect(patients.created.single.notes, 'Nota QA');
+      expect(repo.claims, [('created', _secret)]);
+      if (retry) {
+        expect(find.textContaining('Sin conexión'), findsOneWidget);
+        repo.claimError = null;
+        await _tap(tester, 'Reintentar con Elena QA');
+      }
+      expect(find.text('¡Listo! Elena QA ya está conectado'), findsOneWidget);
+      expect(
+          repo.claims, [('created', _secret), if (retry) ('created', _secret)]);
+      expect(patients.created, hasLength(1));
+    });
+  }
+
+  testWidgets(
+      'existing owner circle, expiry and fresh scan use no patient creation',
+      (tester) async {
+    final repo = _FakePairing();
+    final patients = _FakePatients();
+    final camera = StreamController<String>.broadcast();
+    addTearDown(camera.close);
+    await _mount(tester, _signIn, repo,
+        user: _family,
+        withRouter: true,
+        patients: patients,
+        camera: (_, emit) => _StreamCamera(camera.stream, emit));
+    await _tap(tester, _addFamily);
+    camera.add(_FakePairing.deviceLink);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nombre completo'), 'Borrador QA');
+    await tester.pump(const Duration(minutes: 15));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Este QR venció'), findsOneWidget);
+    expect(repo.claims, isEmpty);
+    camera.add(_FakePairing.deviceLink);
+    await tester.pumpAndSettle();
+    expect(find.text('Borrador QA'), findsOneWidget);
+    await _tap(tester, 'Ya tengo su círculo');
+    expect(find.text('Otra ficha'), findsNothing);
+    await _tap(tester, 'Ana QA');
+    expect(repo.claims, [('owned', _secret)]);
+    expect(find.text('¡Listo! Ana QA ya está conectado'), findsOneWidget);
+    expect(patients.created, isEmpty);
+  });
+
+  testWidgets(
+      'dashboard explains denied camera permission without opening registration',
+      (tester) async {
+    final repo = _FakePairing();
+    await _mount(tester, _signIn, repo,
+        user: _family,
+        withRouter: true,
+        camera: (_, __) => const PairingCameraProblem(permissionDenied: true));
+    await _tap(tester, _addFamily);
+    expect(find.textContaining('La cámara está desactivada'), findsOneWidget);
+    expect(find.text('Registrar a tu familiar'), findsNothing);
+    expect(repo.claims, isEmpty);
+  });
+
   testWidgets(
       'tablet displays a claim QR and enters shell only after a private poll',
       (tester) async {
