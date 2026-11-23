@@ -1,0 +1,16 @@
+# Reloj en AgeCare
+
+En el inicio del círculo, el familiar propietario puede consultar la vinculación. El servidor comprueba el permiso en cada operación. El panel de signos vitales y su opción de simulación son independientes.
+
+## Contrato móvil
+
+La tarjeta usa el cliente autenticado de AgeCare. Lee `GET /patients/{id}/wearable/status`. El error `404 PROVIDER_DISABLED` muestra «Próximamente». El cliente solo muestra «Reloj conectado» cuando el servidor devuelve `active`. «Actualizar estado del reloj» permite consultar la confirmación del webhook.
+
+Cuando el servidor habilita la integración, la tarjeta explica el alcance y pide una aceptación explícita. `POST .../wearable/consent` devuelve la versión aceptada. El contrato actual no expone el texto ni la versión antes de aceptar. Antes de usar datos reales, publicar el texto aprobado y permitir consultarlo con su versión antes de la aceptación. Una política ausente bloquea el alta. Con un conector disponible, `POST .../wearable` abre o recupera la vinculación y `POST .../wearable/spike-session` entrega la credencial temporal al conector en memoria. `DELETE .../wearable/consent` permite revocar también desde una instalación sin SDK.
+
+## Paso pendiente para conectar un dispositivo
+
+1. Confirmar con Spike una versión y un método oficial de `spike_flutter_sdk` que acepte el JWT breve emitido por el servidor. La llamada pública es `SpikeSDKV3.createConnection(applicationId: ..., signature: ..., endUserId: ...)`. Su parámetro de firma tiene otro contrato. Pasar el JWT en ese campo sin respaldo del proveedor podría dejar la vinculación pendiente. [Guía de Spike](https://docs.spikeapi.com/sdk-docs/flutter/usage-guide) · [Paquete oficial](https://pub.dev/packages/spike_flutter_sdk)
+2. Una vez confirmado ese método, resolver el paquete con `flutter pub get`. Implementar `SpikeConnector.connect(String shortJwt)`, devolver `available == true` y registrar el adaptador en `spikeConnectorProvider`. Conservar claves, canje y firma en el backend. El conector predeterminado impide solicitar un token o crear una vinculación desde una instalación sin soporte.
+3. Para Health Connect, declarar en `android/app/src/main/AndroidManifest.xml` los permisos de lectura `android.permission.health.READ_STEPS`, `android.permission.health.READ_HEART_RATE` y `android.permission.health.READ_OXYGEN_SATURATION`. Declarar los mismos usos en Play Console. Para HealthKit, habilitar la capacidad HealthKit de Runner, incluir `NSHealthShareUsageDescription` en Info.plist y solicitar lectura de stepCount, heartRate y oxygenSaturation. Solicitar los permisos en el teléfono que contiene los datos de la persona cuidada. La autorización de un familiar en su propio teléfono no identifica la cuenta de salud del paciente. Confirmar con Spike el flujo de identidad del dispositivo para el proveedor elegido. [Android](https://developer.android.com/health-and-fitness/health-connect/data-types) · [Apple](https://developer.apple.com/documentation/healthkit/setting-up-healthkit)
+4. Usar `requestHealthPermissions` con los tipos admitidos por la versión confirmada. Probar cancelación, permisos parciales, expiración del JWT y revocación del proveedor. Ejecutar `flutter analyze`, `flutter test` y `flutter build apk`, validar iOS en macOS y completar las tres pruebas de la [guía de activación](spike_activacion.md).

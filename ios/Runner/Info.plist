@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Con tu permiso, AgeCare comparte con Spike los pasos y el pulso de Salud para incorporarlos a la ficha vinculada.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Grabar una nota de voz que tú decidas enviar a tu círculo de cuidado.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

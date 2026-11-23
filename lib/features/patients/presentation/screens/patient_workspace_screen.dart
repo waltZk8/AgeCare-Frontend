@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'elder_games.dart';
+import '../../../wearable/wearable_card.dart';
 import '../../../news/news_screen.dart';
 import 'elder_home.dart';
 import '../../../../core/network/api_exception.dart';
@@ -667,6 +668,8 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                               : patient.requireValue.fullName,
                           elder: elder,
                           family: family,
+                          manageWearable: membership?.role == RoleType.family &&
+                              membership?.isOwner == true,
                           caregiver: caregiver,
                           compact: compactLandscape,
                           showCaregivers:
@@ -732,6 +735,7 @@ class CircleHome extends StatelessWidget {
   final bool caregiver;
   final bool compact;
   final bool showCaregivers;
+  final bool manageWearable;
   final ValueChanged<int> onSelect;
   final VoidCallback? onAssistant;
   final VoidCallback? onVitals;
@@ -744,6 +748,7 @@ class CircleHome extends StatelessWidget {
     required this.name,
     required this.elder,
     this.family = false,
+    this.manageWearable = false,
     this.caregiver = false,
     this.compact = false,
     required this.showCaregivers,
@@ -848,6 +853,8 @@ class CircleHome extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
               ],
+              if (manageWearable)
+                WearableCard(key: ValueKey(patientId), patientId: patientId, patientName: name),
               if (suiteRole) ...[
                 Text('Círculo activo', style: theme.textTheme.titleSmall),
                 Card(

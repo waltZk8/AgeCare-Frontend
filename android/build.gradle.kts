@@ -2,6 +2,12 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven { url = uri("https://gitlab.com/api/v4/projects/43396247/packages/maven") }
+            }
+            filter { includeGroup("com.spikeapi.sdk") }
+        }
     }
 }
 
