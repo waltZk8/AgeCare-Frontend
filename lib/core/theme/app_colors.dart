@@ -9,12 +9,32 @@ class AppColors {
   static const brandLavender = Color(0xFFB39FFE);
   static const brandGold = Color(0xFFFEC502);
   static const brandSoft = Color(0xFFEEE9FF);
-  static const blueSoft = Color(0xFFE9EDFF);
-  static const goldSoft = Color(0xFFFFF4C5);
-  static const surfaceBg = Color(0xFFFAF9FE);
-  static const surfaceCard = Colors.white;
-  static const surfaceSunken = Color(0xFFF1EFF8);
-  static const border = Color(0xFFDAD7E8);
+  static const blueSoft = Color(0xFFE4EAFF);
+  static const goldSoft = Color(0xFFFFF1BC);
+
+  /// Fondo tenue con un matiz del logo: evita el blanco plano de pantalla.
+  static const surfaceBg = Color(0xFFF1F2FC);
+
+  /// Las tarjetas dejan pasar un poco del fondo para suavizar el blanco.
+  static const surfaceCard = Color(0xF2FFFFFF);
+  static const surfaceSunken = Color(0xFFEAEAF7);
+  static const border = Color(0xFFDCDAEC);
+
+  /// Sombra difusa y de poco peso para separar tarjetas sin marcarlas.
+  static const cardShadow = Color(0x14312B6B);
+
+  /// Matices por sección: siempre acompañados de texto e icono.
+  static const chatSoft = Color(0xFFE2ECFF);
+  static const agendaSoft = Color(0xFFEDE6FF);
+  static const healthSoft = Color(0xFFDFF3EC);
+  static const photosSoft = Color(0xFFFFEEDC);
+  static const joySoft = Color(0xFFFFF1BC);
+
+  /// Ánimo del día: el color acompaña al emoji y al texto, nunca va solo.
+  static const moodGood = Color(0xFFDDF3E3);
+  static const moodSoSo = Color(0xFFFDEFCF);
+  static const moodBad = Color(0xFFFBE2DE);
+  static const heart = Color(0xFFD33B4B);
   static const textPrimary = Color(0xFF202642);
   static const textSecondary = Color(0xFF555D73);
   static const ok600 = Color(0xFF247A4A);

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/request_id.dart';
 import '../../photos/photos_panel.dart';
@@ -326,14 +327,29 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, limits) {
-      final compact = limits.maxHeight < 650;
+      // En teléfono el espacio es para los mensajes: la nota larga se guarda
+      // detrás del icono de ayuda y el título ocupa una sola línea.
+      final compact = limits.maxHeight < 760;
+      const note =
+          'Visible para los integrantes autorizados. Se actualiza cada 15 segundos mientras estás aquí.';
       return Column(children: [
         Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
             child: Row(children: [
               const Expanded(
                   child: Text('Chat del círculo',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 17))),
+              if (compact)
+                IconButton(
+                    tooltip: note,
+                    onPressed: () =>
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text(note)),
+                        ),
+                    icon: const Icon(Icons.info_outline)),
               IconButton(
                   key: const Key('chat-refresh'),
                   tooltip: 'Actualizar chat',
@@ -344,9 +360,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
             ])),
         if (!compact)
           const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                  'Visible para los integrantes autorizados. Se actualiza cada 15 segundos mientras estás aquí.')),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(note)),
         if (_chat.error != null)
           Padding(
               padding: const EdgeInsets.all(12),
@@ -401,17 +416,29 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                           child: Container(
                               key: Key('message-${m.id}'),
                               constraints: const BoxConstraints(maxWidth: 560),
-                              margin: const EdgeInsets.only(bottom: 12),
+                              margin: const EdgeInsets.only(bottom: 10),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                   color: m.isMine
-                                      ? Theme.of(context)
-                                          .colorScheme
-                                          .primaryContainer
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(12)),
+                                      ? AppColors.chatSoft
+                                      : Colors.white,
+                                  border: Border.all(
+                                      color: m.isMine
+                                          ? AppColors.blueSoft
+                                          : AppColors.border),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                        color: AppColors.cardShadow,
+                                        blurRadius: 6,
+                                        offset: Offset(0, 2)),
+                                  ],
+                                  borderRadius: BorderRadius.only(
+                                      topLeft: const Radius.circular(16),
+                                      topRight: const Radius.circular(16),
+                                      bottomLeft: Radius.circular(
+                                          m.isMine ? 16 : 4),
+                                      bottomRight: Radius.circular(
+                                          m.isMine ? 4 : 16))),
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -541,10 +568,23 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
             patientId: widget.patientId, message: message));
   }
 
-  Widget _composer(bool compact) => SafeArea(
+  Widget _composer(bool compact) => DecoratedBox(
+      // La zona de escritura se apoya en una superficie propia para separarla
+      // de los mensajes sin añadir una línea dura.
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.cardShadow,
+              blurRadius: 10,
+              offset: Offset(0, -2)),
+        ],
+      ),
+      child: SafeArea(
       top: false,
       child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (_chat.sendError != null)
@@ -609,5 +649,5 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
               TextButton(
                   onPressed: _discardRetry,
                   child: const Text('Descartar reintento')),
-          ])));
+          ]))));
 }

@@ -1,4 +1,5 @@
 import '../../../../core/diagnostics/usage_events.dart';
+import '../../../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class ElderHome extends StatelessWidget {
@@ -32,7 +33,7 @@ class ElderHome extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.favorite_rounded, color: colors.onPrimaryContainer),
+            const Icon(Icons.favorite_rounded, color: AppColors.heart, size: 30),
             const SizedBox(height: 8),
             Semantics(
               header: true,
@@ -65,7 +66,7 @@ class ElderHome extends StatelessWidget {
             'Habla y escucha a tu familia',
             Icons.chat_bubble_outline_rounded,
             1,
-            colors.primaryContainer,
+            AppColors.chatSoft,
           ),
           (
             'elder-photos',
@@ -73,7 +74,7 @@ class ElderHome extends StatelessWidget {
             'Recuerdos de tu círculo',
             Icons.photo_library_outlined,
             5,
-            colors.secondaryContainer,
+            AppColors.photosSoft,
           ),
           (
             'elder-entertainment',
@@ -81,7 +82,7 @@ class ElderHome extends StatelessWidget {
             'Juegos, chistes y adivinanzas',
             Icons.extension_outlined,
             10,
-            colors.tertiaryContainer,
+            AppColors.brandSoft,
           ),
           (
             'elder-news',
@@ -89,7 +90,7 @@ class ElderHome extends StatelessWidget {
             'Buenas noticias para tu día',
             Icons.newspaper_outlined,
             11,
-            colors.primaryContainer,
+            AppColors.joySoft,
           ),
           (
             'circle-tab-agenda',
@@ -97,7 +98,7 @@ class ElderHome extends StatelessWidget {
             'Horarios y actividades',
             Icons.calendar_month_outlined,
             3,
-            colors.primaryContainer,
+            AppColors.agendaSoft,
           ),
           (
             'circle-tab-health',
@@ -105,7 +106,7 @@ class ElderHome extends StatelessWidget {
             'Medicamentos y controles',
             Icons.favorite_border_rounded,
             4,
-            colors.secondaryContainer,
+            AppColors.healthSoft,
           ),
         ])
           Padding(
@@ -165,21 +166,35 @@ class ElderHome extends StatelessWidget {
                   const Text('Si quieres, cuéntaselo a tu familia.'),
                   const SizedBox(height: 10),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 10,
+                    runSpacing: 10,
                     children: [
-                      for (final (face, label) in const [
-                        (Icons.sentiment_satisfied_alt, 'Bien'),
-                        (Icons.sentiment_neutral, 'Regular'),
-                        (Icons.sentiment_dissatisfied, 'Mal'),
+                      // El color acompaña al emoji y al texto; nunca informa solo.
+                      for (final (emoji, label, tone) in const [
+                        ('😊', 'Bien', AppColors.moodGood),
+                        ('😐', 'Regular', AppColors.moodSoSo),
+                        ('😔', 'Mal', AppColors.moodBad),
                       ])
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 52),
+                            minimumSize: const Size(0, 56),
+                            backgroundColor: tone,
+                            foregroundColor: AppColors.textPrimary,
+                            side: BorderSide(color: colors.outlineVariant),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                           ),
                           onPressed: () => _checkIn(context, label),
-                          icon: Icon(face),
-                          label: Text(label),
+                          icon: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 24, height: 1.1),
+                          ),
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                         ),
                     ],
                   ),

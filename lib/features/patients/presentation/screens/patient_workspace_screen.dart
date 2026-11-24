@@ -7,6 +7,7 @@ import '../../../wearable/wearable_card.dart';
 import '../../../news/news_screen.dart';
 import 'elder_home.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/domain/enums.dart';
 import '../../../../core/diagnostics/usage_events.dart';
 import '../../../photos/photos_panel.dart';
@@ -219,25 +220,29 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     context.go(selected == 'all' ? '/shell?circles=1' : '/patients/$selected');
   }
 
-  Widget _communicationTabs(int active) => Padding(
+  /// Una sola fila que se desplaza: nunca roba alto a los mensajes ni se parte.
+  Widget _communicationTabs(int active) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 4,
+    child: Row(
       children: [
         ChoiceChip(
           label: const Text('💬 Mensajes'),
           selected: active == 1,
+          showCheckmark: false,
           onSelected: (_) => _select(1),
         ),
+        const SizedBox(width: 8),
         ChoiceChip(
           label: const Text('🖼️ Fotos'),
           selected: active == 5,
+          showCheckmark: false,
           onSelected: (_) => _select(5),
         ),
+        const SizedBox(width: 8),
         ActionChip(
-          avatar: const Icon(Icons.auto_awesome_outlined),
-          label: const Text('Asistente IA'),
+          avatar: const Icon(Icons.auto_awesome_outlined, size: 18),
+          label: const Text('Asistente'),
           onPressed: _hasDraft ? null : _openAssistant,
         ),
       ],
@@ -292,9 +297,11 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     final available =
         !_denied && patient.hasValue && !patient.hasError && !patient.isLoading;
     final viewport = MediaQuery.sizeOf(context);
-    Widget withNavigationLabelScale(Widget bar) => elder && viewport.width < 480
+    // Las etiquetas de la barra no pueden partirse ni recortarse: en pantallas
+    // angostas se limita cuánto crecen. El resto de la app sí escala.
+    Widget withNavigationLabelScale(Widget bar) => viewport.width < 480
         ? MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1,
+            maxScaleFactor: elder ? 1 : 1.2,
             child: bar,
           )
         : bar;
@@ -477,7 +484,11 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                     NavigationDestination(
                       key: const Key('circle-tab-caregivers'),
                       icon: _NavEmoji(caregiver ? '💼' : '🤝'),
-                      label: caregiver ? 'Trabajo' : 'Cuidadoras',
+                      label: caregiver
+                          ? 'Trabajo'
+                          : viewport.width >= 420
+                          ? 'Cuidadoras'
+                          : 'Apoyo',
                     )
                   else if (elder)
                     const NavigationDestination(
@@ -506,8 +517,10 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
               ))
             : null,
         body: Padding(
+          // Deja libre la esquina del botón del asistente: antes tapaba la
+          // última tarjeta de la lista.
           padding: EdgeInsets.only(
-            bottom: showAssistant && !assistantInToolbar ? 48 : 0,
+            bottom: showAssistant && !assistantInToolbar ? 72 : 0,
           ),
           child: _denied
               ? _blocked('Este círculo ya no está disponible para tu cuenta.')
@@ -859,9 +872,12 @@ class CircleHome extends StatelessWidget {
               if (suiteRole) ...[
                 Text('Círculo activo', style: theme.textTheme.titleSmall),
                 Card(
+                  color: AppColors.chatSoft,
                   child: ListTile(
                     leading: const CircleAvatar(
-                      child: Icon(Icons.favorite_border),
+                      backgroundColor: Colors.white,
+                      child: Icon(Icons.favorite_rounded,
+                          color: AppColors.heart),
                     ),
                     title: Text(name, style: theme.textTheme.titleMedium),
                     subtitle: const Text('Medicamentos, controles y monitoreo'),
@@ -908,12 +924,16 @@ class CircleHome extends StatelessWidget {
                               minTileHeight: 64,
                               leading: DecoratedBox(
                                 decoration: BoxDecoration(
+                                  // Cada acceso con su matiz, siempre junto al
+                                  // emoji y al texto que lo nombran.
                                   color: switch (id) {
-                                    'circle-tab-health' =>
-                                      colors.secondaryContainer,
-                                    'circle-tab-agenda' =>
-                                      colors.tertiaryContainer,
-                                    _ => colors.primaryContainer,
+                                    'circle-tab-health' => AppColors.healthSoft,
+                                    'circle-tab-agenda' ||
+                                    'home-agenda' => AppColors.agendaSoft,
+                                    'home-caregivers' => AppColors.photosSoft,
+                                    'circle-tab-members' ||
+                                    'home-circle' => AppColors.brandSoft,
+                                    _ => AppColors.chatSoft,
                                   },
                                   borderRadius: BorderRadius.circular(12),
                                 ),

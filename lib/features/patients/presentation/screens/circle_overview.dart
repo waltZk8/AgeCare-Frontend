@@ -3,6 +3,7 @@ import '../../../../core/utils/care_urgency.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../auth/presentation/providers/session_provider.dart';
@@ -148,8 +149,9 @@ class CircleOverview extends ConsumerWidget {
               final activities = data['activities'] as List? ?? [];
               final doses = data['doses'] as List? ?? [];
               final control = data['next_control'] as Map?;
+              // El icono viaja en una pastilla del color de su sección.
               Widget card(String title, IconData icon, List<Widget> children,
-                      {Color? color}) =>
+                      {Color? color, Color tone = AppColors.chatSoft}) =>
                   Card(
                       color: color,
                       child: Padding(
@@ -157,7 +159,16 @@ class CircleOverview extends ConsumerWidget {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Icon(icon, size: 30),
+                                Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                            color: tone,
+                                            borderRadius:
+                                                BorderRadius.circular(12)),
+                                        child: Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: Icon(icon, size: 26)))),
                                 const SizedBox(height: 8),
                                 Text(title,
                                     style:
@@ -173,7 +184,7 @@ class CircleOverview extends ConsumerWidget {
                     const SizedBox(height: 8),
                     if (data['agenda_available'] == true)
                       card('Actividades pendientes',
-                          Icons.calendar_month_outlined, [
+                          Icons.calendar_month_outlined, tone: AppColors.agendaSoft, [
                         if (activities.isEmpty)
                           const Text(
                               'No hay actividades pendientes registradas para hoy.'),
@@ -189,6 +200,7 @@ class CircleOverview extends ConsumerWidget {
                     card(
                         'Medicamentos por revisar',
                         Icons.medication_outlined,
+                        tone: AppColors.healthSoft,
                         [
                           if (doses.isEmpty)
                             const Text(
@@ -216,7 +228,7 @@ class CircleOverview extends ConsumerWidget {
                             ? Theme.of(context).colorScheme.primaryContainer
                             : null),
                     card('Próximo control registrado',
-                        Icons.event_note_outlined, [
+                        Icons.event_note_outlined, tone: AppColors.photosSoft, [
                       if (control != null) CareTiming(date: control['date']),
                       Text(control == null
                           ? 'No hay controles futuros registrados.'

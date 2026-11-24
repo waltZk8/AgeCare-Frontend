@@ -100,10 +100,14 @@ class AppTheme {
               text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
       cardTheme: CardThemeData(
           color: AppColors.surfaceCard,
-          elevation: 0,
+          elevation: highContrast ? 0 : 1,
+          shadowColor: AppColors.cardShadow,
+          surfaceTintColor: Colors.transparent,
+          margin: const EdgeInsets.symmetric(vertical: 6),
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: const BorderSide(color: AppColors.border))),
+              side: BorderSide(
+                  color: highContrast ? Colors.black : AppColors.border))),
       elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
               backgroundColor: primary,
@@ -124,9 +128,15 @@ class AppTheme {
               foregroundColor: primary, minimumSize: const Size(48, 48))),
       navigationBarTheme: NavigationBarThemeData(
           backgroundColor: AppColors.surfaceCard,
+          surfaceTintColor: Colors.transparent,
+          elevation: 2,
+          shadowColor: AppColors.cardShadow,
           indicatorColor: tint,
+          // Una etiqueta larga se achica antes que partirse o recortarse.
           labelTextStyle: WidgetStateProperty.resolveWith((states) =>
               text.labelMedium?.copyWith(
+                  fontSize: 11.5,
+                  height: 1.1,
                   color: states.contains(WidgetState.selected)
                       ? primary
                       : AppColors.textSecondary,

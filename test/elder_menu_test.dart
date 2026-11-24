@@ -290,4 +290,42 @@ void main() {
     expect(draft, 'Hoy me siento regular. Dolor: moderado. Rigidez: intensa.');
     expect(t.takeException(), isNull);
   });
+  // El fallo de "Cuidadoras" partido en dos líneas se vio en el perfil de
+  // familia: esta comprobación cubre los tres perfiles acompañantes.
+  for (final profile in [RoleType.family, RoleType.caregiver, RoleType.doctor]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('$profile: cada etiqueta de la barra cabe entera a escala $scale',
+          (t) async {
+        t.view.physicalSize = const Size(360, 740);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.resetPhysicalSize);
+        addTearDown(t.view.resetDevicePixelRatio);
+        await _showWorkspace(t, profile, scale);
+        final bar = find.byType(NavigationBar);
+        final destinations =
+            find.descendant(of: bar, matching: find.byType(NavigationDestination));
+        final labels = t
+            .widgetList<NavigationDestination>(destinations)
+            .map((item) => item.label)
+            .toList();
+        expect(labels, hasLength(5));
+        for (var index = 0; index < labels.length; index++) {
+          final label = labels[index];
+          final destination = destinations.at(index);
+          expect(t.getSize(destination).width, greaterThanOrEqualTo(48));
+          final text = find.descendant(of: destination, matching: find.text(label));
+          final paragraph = t.renderObject<RenderParagraph>(text);
+          final boxes = paragraph.getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: label.length));
+          expect(boxes, isNotEmpty, reason: label);
+          expect(boxes.map((box) => box.top).toSet(), hasLength(1),
+              reason: 'La etiqueta $label no puede partirse en dos líneas');
+          expect(paragraph.getMaxIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(t.getSize(destination).width),
+              reason: 'La etiqueta completa $label debe caber en su destino');
+        }
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
 }
