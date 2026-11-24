@@ -325,23 +325,26 @@ class _NewsSplit extends StatelessWidget {
 }
 
 class _NewsCategory extends StatelessWidget {
-  const _NewsCategory(this.value, {this.showIcon = true});
+  const _NewsCategory(this.value, {this.showIcon = true, this.emoji});
 
   final String value;
   final bool showIcon;
+
+  /// Tema de la propia noticia; sustituye al emoji genérico de la categoría.
+  final String? emoji;
 
   @override
   Widget build(BuildContext context) {
     final category = _newsCategory(value);
     return Semantics(
-      label: '${category.emoji} ${category.label}',
+      label: '${emoji ?? category.emoji} ${category.label}',
       excludeSemantics: true,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (showIcon) _NewsCategoryIcon(value),
+          if (showIcon) _NewsCategoryIcon(value, emoji: emoji),
           _NewsPill(
             category.label,
             category.tint,
@@ -354,9 +357,10 @@ class _NewsCategory extends StatelessWidget {
 }
 
 class _NewsCategoryIcon extends StatelessWidget {
-  const _NewsCategoryIcon(this.value);
+  const _NewsCategoryIcon(this.value, {this.emoji});
 
   final String value;
+  final String? emoji;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +369,8 @@ class _NewsCategoryIcon extends StatelessWidget {
       decoration: BoxDecoration(shape: BoxShape.circle, color: category.tint),
       child: Padding(
         padding: const EdgeInsets.all(8),
-        child: Text(category.emoji, style: _newsText(context, size: 28)),
+        child:
+            Text(emoji ?? category.emoji, style: _newsText(context, size: 28)),
       ),
     );
   }
@@ -424,7 +429,7 @@ class _NewsIndexEntry extends StatelessWidget {
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Text(category.emoji,
+                        child: Text(item.emoji ?? category.emoji,
                             style: _newsText(context, height: 1.1)),
                       ),
                     ),
@@ -705,8 +710,8 @@ class _NewsContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-                child:
-                    _NewsCategory(item.category, showIcon: imageUrl == null)),
+                child: _NewsCategory(item.category,
+                    showIcon: imageUrl == null, emoji: item.emoji)),
             if (expandIcon != null)
               ExcludeSemantics(
                   child: Icon(expandIcon, size: 28, color: _NewsColors.ink)),

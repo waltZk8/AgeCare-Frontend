@@ -71,7 +71,8 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         !_denied &&
         _index != 1 &&
         _index != 3 &&
-        _index != 4) {
+        _index != 4 &&
+        _index != 5) {
       ref.invalidate(patientDetailProvider(widget.patientId));
     }
   }

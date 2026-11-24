@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../../../core/utils/care_urgency.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_config.dart';
@@ -176,8 +177,12 @@ class CircleOverview extends ConsumerWidget {
                         if (activities.isEmpty)
                           const Text(
                               'No hay actividades pendientes registradas para hoy.'),
-                        for (final item in activities)
+                        for (final item in activities) ...[
                           Text('${item['activity_time']} · ${item['title']}'),
+                          CareTiming(
+                              date: data['date'] ?? '',
+                              time: item['activity_time']),
+                        ],
                         if (data['more_activities'] == true)
                           const Text('Hay más actividades. Consulta Agenda.'),
                       ]),
@@ -188,9 +193,14 @@ class CircleOverview extends ConsumerWidget {
                           if (doses.isEmpty)
                             const Text(
                                 'No hay tomas pendientes en la programación disponible para hoy.'),
-                          for (final dose in doses)
+                          for (final dose in doses) ...[
+                            CareTiming(
+                                date: data['date'] ?? '',
+                                time: dose['time'],
+                                medication: true),
                             Text(
                                 '${dose['time']} · ${dose['name']} · ${dose['dose']}'),
+                          ],
                           const Text(
                               'Revisa el plan y los horarios en Salud. El resumen no sustituye la indicación registrada.'),
                           if (data['more_doses'] == true)
@@ -207,6 +217,7 @@ class CircleOverview extends ConsumerWidget {
                             : null),
                     card('Próximo control registrado',
                         Icons.event_note_outlined, [
+                      if (control != null) CareTiming(date: control['date']),
                       Text(control == null
                           ? 'No hay controles futuros registrados.'
                           : '${control['date']} · ${control['notes']}'),

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:agecare_app/features/chat/data/chat_media_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,7 +48,108 @@ class FakeChat implements ChatRepository {
       [];
 }
 
+class _PhotoMedia implements ChatMediaRepository {
+  final content = Completer<Uint8List>();
+  @override
+  Future<Uint8List> load(String patientId, String messageId, String mime,
+          CancelToken cancel) =>
+      content.future;
+
+  final ids = <String>[];
+  @override
+  Future<void> sendPhoto(
+      String patientId, String clientId, Uint8List bytes, CancelToken cancel,
+      {ProgressCallback? progress}) async {
+    ids.add(clientId);
+    progress?.call(bytes.length, bytes.length);
+    if (ids.length == 1) throw ApiException.network();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  testWidgets('la miniatura del mensaje indica carga y se amplía al tocarla',
+      (t) async {
+    final media = _PhotoMedia();
+    final repo = FakeChat()
+      ..page = ChatPage([
+        ChatMessage(
+            id: 'foto',
+            author: 'QA',
+            text: '',
+            role: RoleType.family,
+            isMine: true,
+            createdAt: DateTime(2026),
+            attachmentKind: 'image',
+            canViewAttachment: true)
+      ], canSend: true);
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          chatMediaRepositoryProvider.overrideWithValue(media),
+          chatRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: ChatPanel(
+                    patientId: 'qa',
+                    onAccessLost: () {},
+                    onDraftChanged: (_) {})))));
+    await t.pump();
+    await t.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    media.content.complete(base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='));
+    await t.pumpAndSettle();
+    final image = find.bySemanticsLabel('Foto adjunta del círculo');
+    await t.ensureVisible(image);
+    await t.pumpAndSettle();
+    await t.tap(image);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Foto del círculo'), findsOneWidget);
+    await t.tap(find.text('Cerrar'));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('foto de chat reintenta el mismo mensaje y confirma el envío',
+      (t) async {
+    final repo = FakeChat();
+    final media = _PhotoMedia();
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          chatRepositoryProvider.overrideWithValue(repo),
+          chatMediaRepositoryProvider.overrideWithValue(media),
+          photoPickerProvider.overrideWithValue(({destination}) async =>
+              base64Decode(
+                  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII=')),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: ChatPanel(
+                    patientId: 'qa',
+                    allowPhoto: true,
+                    onAccessLost: () {},
+                    onDraftChanged: (_) {})))));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('chat-photo')));
+    await t.pumpAndSettle();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final send = find.text(attempt == 0 ? 'Enviar foto' : 'Reintentar envío');
+      await t.ensureVisible(send);
+      await t.tap(send);
+      await t.pumpAndSettle();
+      if (attempt == 0) {
+        expect(find.text(ApiException.network().message), findsOneWidget);
+      }
+    }
+    expect(media.ids, hasLength(2));
+    expect(media.ids.first, media.ids.last);
+    expect(find.text('Foto enviada.'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('una nota de relevo queda limpia hasta que se escribe contenido',
       (t) async {
     final repo = FakeChat();
@@ -81,7 +184,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         chatRepositoryProvider.overrideWithValue(repo),
-        photoPickerProvider.overrideWithValue(() async => base64Decode(
+        photoPickerProvider.overrideWithValue(({destination}) async => base64Decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII=')),
       ],
       child: MaterialApp(
@@ -101,7 +204,7 @@ void main() {
     expect(find.text('Enviar foto'), findsOneWidget);
     expect(dirty, true);
     expect(repo.sends, isEmpty);
-    await tester.tap(find.text('Descartar'));
+    await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('chat-draft')), findsOneWidget);
     expect(dirty, false);

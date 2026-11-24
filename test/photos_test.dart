@@ -1,4 +1,11 @@
 import 'dart:convert';
+import 'dart:async';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:agecare_app/features/photos/photo_recovery.dart';
+import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
+import 'package:agecare_app/features/auth/domain/session_user.dart';
+import 'package:agecare_app/core/domain/enums.dart';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -31,20 +38,105 @@ class PhotosFake implements PhotoRepository {
   }
 
   @override
-  Future<void> upload(
-      String p, String caption, Uint8List bytes, CancelToken c) async {
+  Future<void> upload(String p, String caption, Uint8List bytes, CancelToken c,
+      {ProgressCallback? progress}) async {
     writes++;
     if (uploadError != null) throw uploadError!;
   }
 }
 
+class _LostPicker extends Fake implements ImagePicker {
+  @override
+  Future<LostDataResponse> retrieveLostData() async =>
+      LostDataResponse(files: [XFile.fromData(png)]);
+}
+
+class _PhotoSession extends SessionController {
+  @override
+  Future<SessionUser?> build() async => SessionUser(
+      id: 'qa-family',
+      fullName: 'Usuario QA',
+      email: 'qa@example.invalid',
+      profile: RoleType.family,
+      emailVerified: true);
+}
+
 void main() {
+  testWidgets(
+      'Android consume el marcador una vez y no recupera un archivo huérfano',
+      (t) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'circle_photo_picker_v1': jsonEncode({
+        'patient': 'qa-circle',
+        'user': 'qa-user',
+        'panel': 'chat',
+        'expires':
+            DateTime.now().add(const Duration(minutes: 1)).toIso8601String(),
+      })
+    });
+    final response = await recoverAndroidPhoto(picker: _LostPicker());
+    expect(response.interrupted, isTrue);
+    expect(response.photo?.destination,
+        (patient: 'qa-circle', user: 'qa-user', panel: 'chat'));
+    final orphan = await recoverAndroidPhoto(picker: _LostPicker());
+    expect(orphan.interrupted, isTrue);
+    expect(orphan.photo, isNull);
+  });
+  test('el borrador recuperado exige misma cuenta, ficha, sección y vigencia',
+      () {
+    const dest = (user: 'a', patient: 'p', panel: 'chat');
+    final file = XFile.fromData(png);
+    final live = RecoveredPhoto(
+        dest, DateTime.now().add(const Duration(minutes: 1)), file);
+    expect(canRestorePhoto(live, dest), isTrue);
+    for (final other in [
+      (user: 'b', patient: 'p', panel: 'chat'),
+      (user: 'a', patient: 'otra', panel: 'chat'),
+      (user: 'a', patient: 'p', panel: 'gallery')
+    ]) {
+      expect(canRestorePhoto(live, other), isFalse);
+    }
+    expect(canRestorePhoto(RecoveredPhoto(dest, DateTime(2000), file), dest),
+        isFalse);
+  });
+
+  testWidgets('recuperar la selección solo prepara la vista previa autorizada',
+      (t) async {
+    final repo = PhotosFake();
+    final scope = ProviderContainer(overrides: [
+      sessionProvider.overrideWith(_PhotoSession.new),
+      photoRepositoryProvider.overrideWithValue(repo),
+      photoPickerProvider.overrideWithValue(({destination}) async =>
+          throw StateError('No debe abrir el selector')),
+      recoveredPhotoProvider.overrideWith((_) => RecoveredPhoto(
+          (user: 'qa-family', patient: 'p', panel: 'gallery'),
+          DateTime.now().add(const Duration(minutes: 1)),
+          XFile.fromData(png))),
+    ]);
+    addTearDown(scope.dispose);
+    await scope.read(sessionProvider.future);
+    await t.pumpWidget(UncontrolledProviderScope(
+        container: scope,
+        child: MaterialApp(
+            home: Scaffold(
+                body: PhotosPanel(
+                    patientId: 'p',
+                    onAccessLost: () {},
+                    onDraftChanged: (_) {})))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Recuperar foto seleccionada'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('photos-share')), findsOneWidget);
+    expect(scope.read(recoveredPhotoProvider), isNull);
+    expect(repo.writes, 0);
+  });
+
   Future<void> mount(WidgetTester t, PhotosFake repo,
       {VoidCallback? lost}) async {
     await t.pumpWidget(ProviderScope(
         overrides: [
           photoRepositoryProvider.overrideWithValue(repo),
-          photoPickerProvider.overrideWithValue(() async => png)
+          photoPickerProvider.overrideWithValue(({destination}) async => png)
         ],
         child: MaterialApp(
             home: Scaffold(
@@ -54,6 +146,36 @@ void main() {
                     onDraftChanged: (_) {})))));
     await t.pumpAndSettle();
   }
+
+  testWidgets(
+      'al volver del selector se descarta un borrador si cambió el permiso',
+      (t) async {
+    final result = Completer<Uint8List?>();
+    final repo = PhotosFake();
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          photoRepositoryProvider.overrideWithValue(repo),
+          photoPickerProvider
+              .overrideWithValue(({destination}) => result.future),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: PhotosPanel(
+                    patientId: 'qa',
+                    onAccessLost: () {},
+                    onDraftChanged: (_) {})))));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('photos-pick')));
+    await t.pump();
+    repo.writer = false;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    result.complete(png);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Solo familiares y cuidadores'), findsOneWidget);
+    expect(find.byKey(const Key('photos-share')), findsNothing);
+    expect(repo.writes, 0);
+  });
 
   testWidgets('solo lectores no seleccionan ni suben fotos', (t) async {
     final repo = PhotosFake()..writer = false;
@@ -72,6 +194,8 @@ void main() {
     expect(find.text('Foto de prueba'), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsNothing);
     await t.ensureVisible(zoom);
+    await t.pumpAndSettle();
+    expect(zoom.hitTestable(), findsOneWidget);
     await t.tap(zoom);
     await t.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
@@ -116,6 +240,31 @@ void main() {
             .onPressed,
         isNull);
   });
+  testWidgets('vista previa permite cancelar o compartir con confirmación',
+      (t) async {
+    final repo = PhotosFake();
+    await mount(t, repo);
+    await t.tap(find.byKey(const Key('photos-pick')));
+    await t.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    await t.ensureVisible(find.text('Cancelar'));
+    await t.tap(find.text('Cancelar'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('photos-share')), findsNothing);
+    expect(repo.writes, 0);
+    await t.tap(find.byKey(const Key('photos-pick')));
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.byKey(const Key('photo-caption')), 'Prueba ficticia');
+    await t.tap(find.byKey(const Key('photos-share')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Compartir foto'));
+    await t.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(find.text('Foto compartida.'), findsOneWidget);
+    expect(find.byKey(const Key('photos-share')), findsNothing);
+  });
+
   testWidgets('retiro de membresía limpia selección y cancela consulta',
       (t) async {
     bool lost = false;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/utils/care_urgency.dart';
 import '../../../core/utils/civil_date.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -264,14 +265,8 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge),
-                                  Chip(
-                                      avatar: Icon(
-                                          a.done
-                                              ? Icons.check_circle_outline
-                                              : Icons.schedule,
-                                          size: 18),
-                                      label: Text(
-                                          a.done ? 'Realizada' : 'Pendiente'))
+                                  CareTiming(
+                                      date: a.date, time: a.time, done: a.done)
                                 ]),
                                 const SizedBox(height: 8),
                                 Text(a.title,

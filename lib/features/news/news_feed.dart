@@ -47,6 +47,28 @@ bool isNewsImageUrl(Uri uri) {
   return host.length <= 253 && host.split('.').every(_hostLabel.hasMatch);
 }
 
+// El analizador no ve el indicador `unicode: true`, que habilita \p{...}.
+final _emojiUnit = RegExp(
+  // ignore: valid_regexps
+  r'^(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|'
+  r'\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?'
+  r'(?:[\u{E0020}-\u{E007E}]+\u{E007F})?'
+  r'(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$',
+  unicode: true,
+);
+
+bool isNewsEmoji(String value) =>
+    value.length <= 64 && _emojiUnit.hasMatch(value);
+
+Uri? _mediaUrl(String raw) {
+  if (raw.length > _maxImageUrlLength ||
+      RegExp(r'[\s\\\x00-\x1f\x7f]').hasMatch(raw)) {
+    return null;
+  }
+  final uri = _parseNewsUri(raw);
+  return uri != null && isNewsImageUrl(uri) ? uri : null;
+}
+
 class NewsItem {
   const NewsItem({
     required this.id,
@@ -56,6 +78,7 @@ class NewsItem {
     required this.sourceUrl,
     required this.publishedAt,
     required this.category,
+    this.emoji,
     this.imageUrl,
     this.imageCredit,
   });
@@ -63,6 +86,7 @@ class NewsItem {
   final Uri sourceUrl;
   final DateTime publishedAt;
   final Uri? imageUrl;
+  final String? emoji;
   final String? imageCredit;
 
   static NewsItem? tryParse(Object? value) {
@@ -93,11 +117,7 @@ class NewsItem {
     if (normalized.year != y || normalized.month != m || normalized.day != d) {
       return null;
     }
-    final rawImage = field('image_url');
-    final image = rawImage.length <= _maxImageUrlLength &&
-            !RegExp(r'[\s\\\x00-\x1f\x7f]').hasMatch(rawImage)
-        ? _parseNewsUri(rawImage)
-        : null;
+    final emoji = field('emoji');
     final credit = field('image_credit');
     return NewsItem(
       id: field('id'),
@@ -109,7 +129,8 @@ class NewsItem {
       sourceUrl: uri,
       publishedAt: date,
       category: field('category'),
-      imageUrl: image != null && isNewsImageUrl(image) ? image : null,
+      imageUrl: _mediaUrl(field('image_url')),
+      emoji: isNewsEmoji(emoji) ? emoji : null,
       imageCredit: credit.isNotEmpty &&
               credit.length <= 160 &&
               !RegExp(r'[\x00-\x1f\x7f]').hasMatch(credit)

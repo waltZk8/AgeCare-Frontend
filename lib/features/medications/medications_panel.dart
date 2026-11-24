@@ -1,5 +1,6 @@
 import '../../core/diagnostics/usage_events.dart';
 import 'dart:async';
+import '../../core/utils/care_urgency.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -515,6 +516,13 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
                         if ((raw['instructions'] as String).isNotEmpty)
                           Text(raw['instructions'] as String),
                         if (_doses) ...[
+                          if (_date != null &&
+                              ['pending', 'taken'].contains(raw['status']))
+                            CareTiming(
+                                date: _date!,
+                                time: raw['time'],
+                                medication: true,
+                                done: raw['status'] == 'taken'),
                           Text('${raw['time']} — ${switch (raw['status']) {
                             'taken' => 'Administrada',
                             'omitted' => 'Omitida',

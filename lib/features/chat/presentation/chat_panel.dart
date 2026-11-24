@@ -8,6 +8,7 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/request_id.dart';
 import '../../photos/photos_panel.dart';
+import '../../photos/photo_recovery.dart';
 import '../data/chat_media_repository.dart';
 import '../data/chat_repository.dart';
 import 'chat_controller.dart';
@@ -47,6 +48,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   MemoryImage? _photo;
   bool _photoBusy = false;
   String? _photoId, _photoError;
+  double? _photoProgress;
   @override
   void initState() {
     super.initState();
@@ -76,6 +78,14 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
       );
   void _changed() {
     if (_chat.denied || _chat.error != null) _activeVoice = null;
+    if (_photo != null &&
+        _chat.loaded &&
+        !_chat.loading &&
+        !_chat.canSend &&
+        _chat.error == null) {
+      _clearPhoto();
+      _draftChanged();
+    }
     if (_chat.denied) {
       _voiceDraft = false;
       _photoRequest.cancel();
@@ -164,12 +174,20 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
     setState(() {
       _activeVoice = null;
       _photoBusy = true;
+      _photoProgress = null;
       _photoError = null;
     });
     _draftChanged();
     try {
-      final bytes = await ref.read(photoPickerProvider)();
-      if (!mounted || bytes == null || !_chat.canSend) return;
+      final bytes = await chooseCirclePhoto(
+          ref, widget.patientId, 'chat', ref.read(photoPickerProvider));
+      if (!mounted ||
+          bytes == null ||
+          _chat.denied ||
+          (!_chat.canSend && _chat.error == null) ||
+          !widget.allowPhoto) {
+        return;
+      }
       _photo = MemoryImage(bytes);
       _photoId = newRequestId();
     } catch (error) {
@@ -198,17 +216,24 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
     }
     setState(() {
       _photoBusy = true;
+      _photoProgress = null;
       _photoError = null;
     });
     try {
       await ref.read(chatMediaRepositoryProvider).sendPhoto(
-            widget.patientId,
-            id,
-            image.bytes,
-            _photoRequest,
-          );
+        widget.patientId,
+        id,
+        image.bytes,
+        _photoRequest,
+        progress: (sent, total) {
+          if (mounted && total > 0) {
+            setState(() => _photoProgress = sent / total);
+          }
+        },
+      );
       if (!mounted) return;
       _clearPhoto();
+      _photoError = 'Foto enviada.';
       unawaited(_chat.load(requestedPage: 1));
     } catch (error) {
       if (!mounted) return;
@@ -237,12 +262,15 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
               const Text('Foto para los integrantes autorizados del círculo'),
               Image(
                 image: image,
-                height: 100,
+                height: 180,
                 fit: BoxFit.contain,
                 semanticLabel: 'Vista previa de la foto',
                 errorBuilder: (_, __, ___) =>
                     const Text('No pudimos mostrar la foto.'),
               ),
+              if (_photoBusy)
+                LinearProgressIndicator(
+                    value: _photoProgress == 1 ? null : _photoProgress),
               if (_photoError != null)
                 Semantics(liveRegion: true, child: Text(_photoError!)),
               Wrap(
@@ -258,12 +286,17 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                             });
                             _draftChanged();
                           },
-                    child: const Text('Descartar'),
+                    child: const Text('Cancelar'),
                   ),
                   FilledButton(
-                    onPressed: _photoBusy || _chat.loading ? null : _sendPhoto,
-                    child:
-                        Text(_photoBusy ? 'Confirmando envío…' : 'Enviar foto'),
+                    onPressed: _photoBusy || _chat.loading || !_chat.canSend
+                        ? null
+                        : _sendPhoto,
+                    child: Text(_photoBusy
+                        ? 'Confirmando envío…'
+                        : _photoError != null
+                            ? 'Reintentar envío'
+                            : 'Enviar foto'),
                   ),
                 ],
               ),
@@ -386,7 +419,9 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold)),
                                     if (!m.isMine)
-                                      ReportAction(contentType: 'message', contentRef: m.id),
+                                      ReportAction(
+                                          contentType: 'message',
+                                          contentRef: m.id),
                                     if (m.text.isNotEmpty)
                                       SelectableText(m.text),
                                     if (m.attachmentKind != null)
@@ -409,12 +444,19 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            ChatAttachmentDialog(
-                                              key: ValueKey('preview-${m.id}'),
-                                              patientId: widget.patientId,
-                                              message: m,
-                                              photoPreview: true,
-                                            ),
+                                            InkWell(
+                                                onTap: _voiceDraft ||
+                                                        _photo != null ||
+                                                        _photoBusy
+                                                    ? null
+                                                    : () => _openImage(m),
+                                                child: ChatAttachmentDialog(
+                                                  key: ValueKey(
+                                                      'preview-${m.id}'),
+                                                  patientId: widget.patientId,
+                                                  message: m,
+                                                  photoPreview: true,
+                                                )),
                                             TextButton(
                                               key: Key(
                                                   'chat-attachment-${m.id}'),
@@ -422,19 +464,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                                       _photo != null ||
                                                       _photoBusy
                                                   ? null
-                                                  : () {
-                                                      setState(() =>
-                                                          _activeVoice = null);
-                                                      showDialog<void>(
-                                                        context: context,
-                                                        builder: (_) =>
-                                                            ChatAttachmentDialog(
-                                                          patientId:
-                                                              widget.patientId,
-                                                          message: m,
-                                                        ),
-                                                      );
-                                                    },
+                                                  : () => _openImage(m),
                                               child: const Text('Ver foto'),
                                             ),
                                           ],
@@ -485,7 +515,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
           const Padding(
               padding: EdgeInsets.all(16),
               child: Text('Tu permiso en este círculo es de solo lectura.')),
-        if (_chat.canSend)
+        if (_chat.canSend || (_photo != null && !_chat.denied))
           ConstrainedBox(
               constraints: BoxConstraints(maxHeight: limits.maxHeight * .5),
               child: SingleChildScrollView(
@@ -501,6 +531,14 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
               )),
       ]);
     });
+  }
+
+  void _openImage(ChatMessage message) {
+    setState(() => _activeVoice = null);
+    showDialog<void>(
+        context: context,
+        builder: (_) => ChatAttachmentDialog(
+            patientId: widget.patientId, message: message));
   }
 
   Widget _composer(bool compact) => SafeArea(
@@ -532,7 +570,9 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
               if (!kIsWeb && widget.allowPhoto)
                 IconButton(
                   key: const Key('chat-photo'),
-                  tooltip: 'Adjuntar foto',
+                  tooltip: hasCircleRecovery(ref, widget.patientId, 'chat')
+                      ? 'Recuperar foto seleccionada'
+                      : 'Adjuntar foto',
                   onPressed: _photoBusy ||
                           _chat.sending ||
                           _chat.loading ||

@@ -187,7 +187,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
         overrides: [
-          photoPickerProvider.overrideWithValue(() async => base64Decode(
+          photoPickerProvider.overrideWithValue(({destination}) async => base64Decode(
               'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='))
         ],
         child: const AgeCareApp()));

@@ -40,8 +40,9 @@ class ChatMediaRepository {
     String patientId,
     String clientId,
     Uint8List bytes,
-    CancelToken cancel,
-  ) =>
+    CancelToken cancel, {
+    ProgressCallback? progress,
+  }) =>
       guardApiCall(() async {
         await api.dio.post(
           '/patients/$patientId/messages/attachments',
@@ -51,6 +52,8 @@ class ChatMediaRepository {
             'media_type': detectPhotoMime(bytes),
             'content_base64': base64Encode(bytes),
           },
+          options: Options(sendTimeout: const Duration(minutes: 2)),
+          onSendProgress: progress,
           cancelToken: cancel,
         );
       });
