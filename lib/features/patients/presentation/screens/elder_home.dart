@@ -1,4 +1,5 @@
 import '../../../../core/diagnostics/usage_events.dart';
+import '../../../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class ElderHome extends StatelessWidget {
@@ -19,8 +20,8 @@ class ElderHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final date = MaterialLocalizations.of(context)
-        .formatFullDate(DateTime.now());
+    final date =
+        MaterialLocalizations.of(context).formatFullDate(DateTime.now());
     final welcome = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -32,7 +33,8 @@ class ElderHome extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.favorite_rounded, color: colors.onPrimaryContainer),
+            Icon(Icons.favorite_rounded,
+                color: AppColors.heartFor(theme.brightness), size: 30),
             const SizedBox(height: 8),
             Semantics(
               header: true,
@@ -65,7 +67,7 @@ class ElderHome extends StatelessWidget {
             'Habla y escucha a tu familia',
             Icons.chat_bubble_outline_rounded,
             1,
-            colors.primaryContainer,
+            SectionTone.chat,
           ),
           (
             'elder-photos',
@@ -73,7 +75,7 @@ class ElderHome extends StatelessWidget {
             'Recuerdos de tu círculo',
             Icons.photo_library_outlined,
             5,
-            colors.secondaryContainer,
+            SectionTone.photos,
           ),
           (
             'elder-entertainment',
@@ -81,7 +83,7 @@ class ElderHome extends StatelessWidget {
             'Juegos, chistes y adivinanzas',
             Icons.extension_outlined,
             10,
-            colors.tertiaryContainer,
+            SectionTone.circle,
           ),
           (
             'elder-news',
@@ -89,7 +91,7 @@ class ElderHome extends StatelessWidget {
             'Buenas noticias para tu día',
             Icons.newspaper_outlined,
             11,
-            colors.primaryContainer,
+            SectionTone.joy,
           ),
           (
             'circle-tab-agenda',
@@ -97,7 +99,7 @@ class ElderHome extends StatelessWidget {
             'Horarios y actividades',
             Icons.calendar_month_outlined,
             3,
-            colors.primaryContainer,
+            SectionTone.agenda,
           ),
           (
             'circle-tab-health',
@@ -105,7 +107,7 @@ class ElderHome extends StatelessWidget {
             'Medicamentos y controles',
             Icons.favorite_border_rounded,
             4,
-            colors.secondaryContainer,
+            SectionTone.health,
           ),
         ])
           Padding(
@@ -118,7 +120,7 @@ class ElderHome extends StatelessWidget {
                 minTileHeight: 68,
                 leading: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: tone,
+                    color: tone.tint(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Padding(
@@ -165,21 +167,39 @@ class ElderHome extends StatelessWidget {
                   const Text('Si quieres, cuéntaselo a tu familia.'),
                   const SizedBox(height: 10),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 10,
+                    runSpacing: 10,
                     children: [
-                      for (final (face, label) in const [
-                        (Icons.sentiment_satisfied_alt, 'Bien'),
-                        (Icons.sentiment_neutral, 'Regular'),
-                        (Icons.sentiment_dissatisfied, 'Mal'),
+                      // El color acompaña al emoji y al texto; nunca informa solo.
+                      for (final (emoji, label, tone) in const [
+                        ('😊', 'Bien', SectionTone.good),
+                        ('😐', 'Regular', SectionTone.neutral),
+                        ('😔', 'Mal', SectionTone.bad),
                       ])
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 52),
+                            minimumSize: const Size(0, 56),
+                            backgroundColor: tone.tint(context),
+                            foregroundColor: colors.onSurface,
+                            side: BorderSide(color: colors.outlineVariant),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                           ),
                           onPressed: () => _checkIn(context, label),
-                          icon: Icon(face),
-                          label: Text(label),
+                          icon: ExcludeSemantics(
+                              child: Text(
+                            emoji,
+                            style: const TextStyle(
+                                fontSize: 24,
+                                height: 1.1,
+                                fontFamilyFallback: ['Segoe UI Emoji']),
+                          )),
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                         ),
                     ],
                   ),
@@ -206,8 +226,7 @@ class ElderHome extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 1120),
         child: LayoutBuilder(
           builder: (context, box) {
-            final twoColumns =
-                box.maxWidth >= 740 &&
+            final twoColumns = box.maxWidth >= 740 &&
                 MediaQuery.textScalerOf(context).scale(16) <= 24;
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
@@ -265,23 +284,25 @@ class ElderHome extends StatelessWidget {
   Future<void> _askForHelp(BuildContext context) async {
     final prepare = await showDialog<bool>(
       context: context,
-      builder: (context) => UsageScreen(feature: UsageFeature.sos, child: AlertDialog(
-        scrollable: true,
-        title: const Text('Necesito ayuda'),
-        content: const Text(
-          'Si necesitas ayuda urgente, usa el teléfono para llamar al servicio local de emergencias. Puedes preparar un mensaje para tu círculo y enviarlo desde el chat. Este mensaje no es un aviso de emergencia.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Volver'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Preparar mensaje'),
-          ),
-        ],
-      )),
+      builder: (context) => UsageScreen(
+          feature: UsageFeature.sos,
+          child: AlertDialog(
+            scrollable: true,
+            title: const Text('Necesito ayuda'),
+            content: const Text(
+              'Si necesitas ayuda urgente, usa el teléfono para llamar al servicio local de emergencias. Puedes preparar un mensaje para tu círculo y enviarlo desde el chat. Este mensaje no es un aviso de emergencia.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Volver'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Preparar mensaje'),
+              ),
+            ],
+          )),
     );
     if (context.mounted && prepare == true) {
       onDraft?.call('Necesito ayuda. ¿Pueden contactarme?');
@@ -305,46 +326,46 @@ class _ElderCheckInState extends State<_ElderCheckIn> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: const Text('Cuéntale cómo estás'),
-    content: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Ánimo: ${widget.mood}'),
-        const SizedBox(height: 8),
-        const Text(
-          'Puedes agregar estos detalles si quieres. Tú decides si envías el mensaje.',
+        scrollable: true,
+        title: const Text('Cuéntale cómo estás'),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ánimo: ${widget.mood}'),
+            const SizedBox(height: 8),
+            const Text(
+              'Puedes agregar estos detalles si quieres. Tú decides si envías el mensaje.',
+            ),
+            const SizedBox(height: 12),
+            _level('Dolor', _pain, (value) => setState(() => _pain = value)),
+            const SizedBox(height: 12),
+            _level(
+              'Rigidez',
+              _stiffness,
+              (value) => setState(() => _stiffness = value),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        _level('Dolor', _pain, (value) => setState(() => _pain = value)),
-        const SizedBox(height: 12),
-        _level(
-          'Rigidez',
-          _stiffness,
-          (value) => setState(() => _stiffness = value),
-        ),
-      ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(
-          context,
-          [
-            'Hoy me siento ${widget.mood.toLowerCase()}.',
-            if (_pain case final level?)
-              'Dolor: ${_label('Dolor', level).toLowerCase()}.',
-            if (_stiffness case final level?)
-              'Rigidez: ${levels[level].toLowerCase()}.',
-          ].join(' '),
-        ),
-        child: const Text('Preparar mensaje'),
-      ),
-    ],
-  );
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              [
+                'Hoy me siento ${widget.mood.toLowerCase()}.',
+                if (_pain case final level?)
+                  'Dolor: ${_label('Dolor', level).toLowerCase()}.',
+                if (_stiffness case final level?)
+                  'Rigidez: ${levels[level].toLowerCase()}.',
+              ].join(' '),
+            ),
+            child: const Text('Preparar mensaje'),
+          ),
+        ],
+      );
 
   String _label(String field, int index) => field == 'Dolor'
       ? const ['Nada', 'Leve', 'Moderado', 'Intenso'][index]

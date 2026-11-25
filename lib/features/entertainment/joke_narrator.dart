@@ -22,55 +22,8 @@ abstract interface class JokeVoice {
   Future<void> finish({required bool interrupt});
 }
 
+// El criterio de voz vive en news_speaker.dart (rankedSpanishVoices).
 const _spanishLocales = ['es-MX', 'es-US', 'es-419', 'es-CL', 'es-ES'];
-
-String _locale(Object? value) =>
-    value is String ? value.replaceAll('_', '-').toLowerCase() : '';
-
-List<Map<String, String>> rankedSpanishVoices(Object? value) {
-  if (value is! List) return [];
-  int localeRank(Map<String, String> voice) {
-    final locale = _locale(voice['locale']);
-    final index = _spanishLocales.indexWhere((item) => _locale(item) == locale);
-    return index == -1 ? _spanishLocales.length : index;
-  }
-
-  int quality(Map<String, String> voice) {
-    final details = '${voice['quality']} ${voice['name']}'.toLowerCase();
-    final premium = const [
-      'neural',
-      'premium',
-      'enhanced',
-      'very_high',
-      'very high',
-      'high'
-    ].any(details.contains);
-    final network =
-        voice['network_required'] == '1' || voice['network_required'] == 'true';
-    return (premium ? 2 : 0) + (network ? 1 : 0);
-  }
-
-  final voices = value
-      .whereType<Map>()
-      .map((entry) => {
-            for (final item in entry.entries)
-              if (item.key is String &&
-                  (item.value is String ||
-                      item.value is num ||
-                      item.value is bool))
-                item.key as String: item.value.toString(),
-          })
-      .where((entry) {
-    final locale = _locale(entry['locale']);
-    return (locale == 'es' || locale.startsWith('es-')) &&
-        (entry['name']?.isNotEmpty ?? false);
-  }).toList();
-  voices.sort((a, b) {
-    final byLocale = localeRank(a).compareTo(localeRank(b));
-    return byLocale != 0 ? byLocale : quality(b).compareTo(quality(a));
-  });
-  return voices;
-}
 
 class _DeviceJokeVoice implements JokeVoice {
   _DeviceJokeVoice(this._speaker);
@@ -143,9 +96,18 @@ class _DeviceJokeVoice implements JokeVoice {
     return false;
   }
 
+  /// El chiste fija su propio ritmo y tono: la lectura de noticias no debe
+  /// reemplazarlos al compartir el adaptador de voz.
+  void _ownProsody(bool own) {
+    if (_speaker case final SpeechProsodyOwner owner) {
+      owner.externalProsody = own;
+    }
+  }
+
   @override
   Future<JokeSpeech> start(String text, JokeDelivery delivery) async {
     _configured = true;
+    _ownProsody(true);
     final voice = _voice;
     final ready = voice == null
         ? await _applyLanguage(_language ?? 'es')
@@ -169,6 +131,7 @@ class _DeviceJokeVoice implements JokeVoice {
   Future<void> finish({required bool interrupt}) async {
     if (!_configured) return;
     _configured = false;
+    _ownProsody(false);
     try {
       if (interrupt) await _speaker.stop();
     } finally {

@@ -71,7 +71,7 @@ void main() {
       overrides: [
         sessionProvider.overrideWith(CaregiverSession.new),
         marketRepositoryProvider.overrideWithValue(repo),
-        photoPickerProvider.overrideWithValue(() => picker.future),
+        photoPickerProvider.overrideWithValue(({destination}) => picker.future),
       ],
       child: const MaterialApp(home: MarketScreen()),
     ));

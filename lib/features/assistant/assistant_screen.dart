@@ -1,6 +1,7 @@
 import '../../core/diagnostics/usage_events.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
@@ -8,13 +9,13 @@ import '../auth/presentation/providers/session_provider.dart';
 import '../patients/presentation/providers/patients_providers.dart';
 
 typedef AskAssistant = Future<Map<String, dynamic>> Function(
-    String patient, String text, CancelToken cancel);
+    String patient, Map<String, dynamic> message, CancelToken cancel);
 final askAssistantProvider = Provider<AskAssistant>((ref) =>
-    (patient, text, cancel) => guardApiCall(() async => (await ref
+    (patient, message, cancel) => guardApiCall(() async => (await ref
             .read(apiClientProvider)
             .dio
             .post<Map<String, dynamic>>('/patients/$patient/assistant/messages',
-                data: {'text': text}, cancelToken: cancel))
+                data: message, cancelToken: cancel))
         .data!));
 
 class AssistantScreen extends ConsumerStatefulWidget {
@@ -33,7 +34,26 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   int _epoch = 0;
   bool _busy = false;
   String? _error;
-  Map<String, dynamic>? _response;
+  final _messages = <Map<String, String>>[];
+  List<String> _sources = [];
+  final _scroll = ScrollController();
+
+  void _clearChat() {
+    _epoch++;
+    _cancel?.cancel();
+    _question.clear();
+    _messages.clear();
+    _sources = [];
+    _error = null;
+    _busy = false;
+  }
+
+  @override
+  void didUpdateWidget(covariant AssistantScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.patientId != widget.patientId) _clearChat();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +66,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
     WidgetsBinding.instance.removeObserver(this);
     _epoch++;
     _cancel?.cancel();
+    _scroll.dispose();
     _question.dispose();
     super.dispose();
   }
@@ -53,13 +74,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _epoch++;
-      _cancel?.cancel();
-      setState(() {
-        _response = null;
-        _error = null;
-        _busy = false;
-      });
+      setState(_clearChat);
       ref.invalidate(patientDetailProvider(widget.patientId));
     }
   }
@@ -68,35 +83,49 @@ class _AssistantState extends ConsumerState<AssistantScreen>
     if (_busy || !_form.currentState!.validate()) return;
     final patient = ref.read(patientDetailProvider(widget.patientId));
     if (patient.isLoading || patient.hasError || !patient.hasValue) return;
+    final text = _question.text.trim();
+    final history = _messages
+        .skip(_messages.length > 8 ? _messages.length - 8 : 0)
+        .map((m) => Map<String, String>.of(m))
+        .toList();
     setState(() {
       _busy = true;
       _error = null;
-      _response = null;
+      _messages.add({'role': 'user', 'content': text});
+      _sources = [];
+      _question.clear();
     });
     FocusManager.instance.primaryFocus?.unfocus();
     final epoch = ++_epoch;
     final cancel = _cancel = CancelToken();
     try {
       final result = await ref.read(askAssistantProvider)(
-          widget.patientId, _question.text.trim(), cancel);
+          widget.patientId, {'text': text, 'history': history}, cancel);
       if (!mounted || epoch != _epoch) return;
       if (result['answer'] is! String ||
           (result['answer'] as String).trim().isEmpty) {
         throw const FormatException('Missing assistant answer');
       }
-      _response = {
-        'answer': result['answer'],
-        'sources': result['sources'] is List
-            ? (result['sources'] as List).whereType<String>().toList()
-            : <String>[],
-      };
+      _messages
+          .add({'role': 'assistant', 'content': result['answer'] as String});
+      _sources =
+          (result['sources'] as List? ?? []).whereType<String>().toList();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && epoch == _epoch && _scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
     } catch (e) {
       if (!mounted || epoch != _epoch) return;
-      _error = e is ApiException
-          ? e.message
-          : 'No pudimos consultar el asistente. Puedes reintentar con conexión.';
+      _messages.removeLast();
+      _question.text = text;
+      _error = e is ApiException && e.statusCode == 429
+          ? 'Alcanzaste el límite de 40 mensajes por hora. Vuelve a intentarlo más tarde.'
+          : e is ApiException
+              ? e.message
+              : 'No pudimos consultar el asistente. Puedes reintentar con conexión.';
       if (e is ApiException && [401, 403, 404].contains(e.statusCode)) {
-        _question.clear();
+        _clearChat();
         ref.invalidate(patientDetailProvider(widget.patientId));
       }
     } finally {
@@ -109,19 +138,25 @@ class _AssistantState extends ConsumerState<AssistantScreen>
     ref.listen(sessionProvider.select((value) => value.valueOrNull?.id),
         (previous, next) {
       if (previous == next) return;
-      _epoch++;
-      _cancel?.cancel();
-      _question.clear();
-      setState(() {
-        _response = null;
-        _error = null;
-        _busy = false;
-      });
+      setState(_clearChat);
+    });
+    ref.listen(patientDetailProvider(widget.patientId), (previous, next) {
+      if (next.hasError ||
+          (previous?.hasValue == true &&
+              next.hasValue &&
+              previous?.valueOrNull?.role != next.valueOrNull?.role)) {
+        setState(_clearChat);
+      }
     });
     final patient = ref.watch(patientDetailProvider(widget.patientId));
+    final background = SectionTone.chat.background(context);
+    final compactTitle = MediaQuery.sizeOf(context).width < 480 &&
+        MediaQuery.textScalerOf(context).scale(22) > 30;
     return Scaffold(
+        backgroundColor: background,
         appBar: AppBar(
-          title: const Text('Asistente AgeCare'),
+          backgroundColor: background,
+          title: Text(compactTitle ? 'Asistente' : 'Asistente AgeCare'),
           leading: widget.inSheet ? const CloseButton() : null,
         ),
         body: patient.when(
@@ -141,54 +176,106 @@ class _AssistantState extends ConsumerState<AssistantScreen>
             data: (p) => Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
-                    child:
-                        ListView(padding: const EdgeInsets.all(20), children: [
-                      Text(p.fullName,
-                          style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 12),
-                      const Text(
-                          'Consulta la información registrada de esta persona. El asistente puede equivocarse: comprueba los registros antes de actuar. No diagnostica ni prescribe.'),
-                      const SizedBox(height: 16),
-                      Form(
-                          key: _form,
-                          child: TextFormField(
-                              key: const Key('assistant-question'),
-                              controller: _question,
-                              enabled: !_busy,
-                              minLines: 2,
-                              maxLines: 5,
-                              maxLength: 2000,
-                              decoration: const InputDecoration(
-                                  labelText: '¿Qué quieres consultar?'),
-                              validator: (v) => v == null || v.trim().isEmpty
-                                  ? 'Escribe una pregunta.'
-                                  : v.trim().length > 2000
-                                      ? 'Usa hasta 2000 caracteres.'
-                                      : null)),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                          key: const Key('assistant-send'),
-                          onPressed: _busy ? null : _ask,
-                          child: Text(_busy ? 'Consultando…' : 'Consultar')),
-                      if (_error != null)
-                        Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Semantics(
-                                liveRegion: true, child: Text(_error!))),
-                      if (_response != null) ...[
-                        const SizedBox(height: 20),
-                        Card(
-                            child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: SelectableText(
-                                    _response!['answer'] as String? ??
-                                        'No se recibió una respuesta.'))),
-                        const Text('Fuentes consultadas',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                        for (final source
-                            in (_response!['sources'] as List? ?? []))
-                          Text('• $source'),
-                      ],
+                    child: Column(children: [
+                      Expanded(
+                          child: ListView(
+                              controller: _scroll,
+                              padding: const EdgeInsets.all(12),
+                              children: [
+                            Text(p.fullName,
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 8),
+                            const Text(
+                                'El asistente no reemplaza a un profesional de salud',
+                                style: TextStyle(fontWeight: FontWeight.w700)),
+                            const Text(
+                                'Responde con lo que está registrado y puede equivocarse: comprueba los registros antes de actuar. No diagnostica ni prescribe.'),
+                            const SizedBox(height: 8),
+                            const Text(
+                                'Para responder, AgeCare puede enviar a NVIDIA datos del círculo y de esta conversación. Evita incluir datos de contacto.'),
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 8, runSpacing: 4, children: [
+                              for (final prompt in const [
+                                '¿Qué medicinas tiene hoy?',
+                                '¿Qué actividades hay hoy?',
+                                '¿Cuándo es el próximo control?',
+                                '¿Cómo invito a un familiar?'
+                              ])
+                                ActionChip(
+                                    backgroundColor:
+                                        SectionTone.chat.tint(context),
+                                    label: Text(prompt),
+                                    onPressed: _busy
+                                        ? null
+                                        : () {
+                                            _question.text = prompt;
+                                            _ask();
+                                          }),
+                            ]),
+                            for (final m in _messages)
+                              Align(
+                                  alignment: m['role'] == 'user'
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Semantics(
+                                      label: m['role'] == 'user'
+                                          ? 'Tu mensaje'
+                                          : 'Asistente',
+                                      child: Card(
+                                          color: m['role'] == 'user'
+                                              ? SectionTone.chat.tint(context)
+                                              : null,
+                                          child: Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: SelectableText(
+                                                  m['content']!))))),
+                            if (_sources.isNotEmpty) ...[
+                              const Text('Fuentes consultadas'),
+                              for (final source in _sources) Text(source),
+                            ],
+                          ])),
+                      SafeArea(
+                          top: false,
+                          child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Form(
+                                        key: _form,
+                                        child: TextFormField(
+                                            key:
+                                                const Key('assistant-question'),
+                                            controller: _question,
+                                            enabled: !_busy,
+                                            minLines: 1,
+                                            maxLines: 2,
+                                            maxLength: 500,
+                                            decoration: const InputDecoration(
+                                                labelText:
+                                                    '¿Qué quieres consultar?'),
+                                            validator: (v) => v == null ||
+                                                    v.trim().isEmpty
+                                                ? 'Escribe una pregunta.'
+                                                : v.trim().length > 500
+                                                    ? 'Usa hasta 500 caracteres.'
+                                                    : null)),
+                                    const SizedBox(height: 12),
+                                    ElevatedButton(
+                                        key: const Key('assistant-send'),
+                                        onPressed: _busy ? null : _ask,
+                                        child: Text(_busy
+                                            ? 'Consultando…'
+                                            : 'Consultar')),
+                                    if (_error != null)
+                                      Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 16),
+                                          child: Semantics(
+                                              liveRegion: true,
+                                              child: Text(_error!))),
+                                  ]))),
                     ])))));
   }
 }

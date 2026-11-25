@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_config.dart';
@@ -55,12 +56,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final notice = ref.watch(logoutNoticeProvider);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = SectionTone.circle.background(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('AgeCare')),
+      backgroundColor: background,
+      appBar: AppBar(backgroundColor: background, title: const Text('AgeCare')),
       body: SafeArea(
           child: Center(
               child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: AutofillGroup(
@@ -69,9 +73,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Image.asset('assets/mobile/agecare-logo-transparente.png',
-                          height: 100, semanticLabel: 'AgeCare'),
-                      const SizedBox(height: 20),
+                      Align(
+                        child: Card(
+                          color: dark
+                              ? AppColors.brandSoft
+                              : SectionTone.circle.tint(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 10),
+                            child: Image.asset(
+                              'assets/mobile/agecare-logo-transparente.png',
+                              height: 88,
+                              semanticLabel: 'AgeCare',
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       Text('Bienvenido a AgeCare',
                           style: Theme.of(context).textTheme.headlineSmall),
                       const SizedBox(height: 8),
@@ -83,18 +101,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Semantics(liveRegion: true, child: Text(notice)),
                         const SizedBox(height: 12)
                       ],
-                      PairingCard(children: [
-                        PairingMessage(notice == assistedSessionNotice
-                            ? assistedSessionNotice
-                            : 'Muestra un QR en esta pantalla para que tu familia lo escanee.'),
-                        const SizedBox(height: 12),
-                        PairingButton(
-                          'Soy adulto mayor: entrar con código QR',
-                          _busy ? null : () => context.push(pairingLoginPath),
-                          primary: true,
-                          key: const Key('login-pairing'),
+                      Card(
+                        color: SectionTone.health.tint(context),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                liveRegion: notice == assistedSessionNotice,
+                                child: Text(
+                                  notice == assistedSessionNotice
+                                      ? assistedSessionNotice
+                                      : 'Muestra un QR en esta pantalla para que tu familia lo escanee.',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyLarge
+                                      ?.copyWith(fontSize: 20, height: 1.25),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              PairingButton(
+                                'Soy adulto mayor: entrar con código QR',
+                                _busy
+                                    ? null
+                                    : () => context.push(pairingLoginPath),
+                                primary: true,
+                                key: const Key('login-pairing'),
+                              ),
+                            ],
+                          ),
                         ),
-                      ]),
+                      ),
                       const SizedBox(height: 24),
                       TextFormField(
                           key: const Key('login-email'),

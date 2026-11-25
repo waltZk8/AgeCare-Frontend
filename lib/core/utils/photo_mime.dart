@@ -13,5 +13,6 @@ String detectPhotoMime(Uint8List bytes) {
       return 'image/webp';
     }
   }
-  throw const FormatException('Usa una imagen JPEG, PNG o WebP.');
+  throw const FormatException(
+      'Selecciona una foto JPEG, PNG o WebP. Si está en HEIC, expórtala como JPEG.');
 }

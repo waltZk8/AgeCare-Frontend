@@ -1,11 +1,11 @@
 import '../../core/diagnostics/usage_events.dart';
 import 'dart:async';
+import 'photo_recovery.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
@@ -14,7 +14,8 @@ abstract interface class PhotoRepository {
   Future<Map<String, dynamic>> list(String patient, CancelToken cancel);
   Future<Uint8List> image(String patient, String id, CancelToken cancel);
   Future<void> upload(
-      String patient, String caption, Uint8List bytes, CancelToken cancel);
+      String patient, String caption, Uint8List bytes, CancelToken cancel,
+      {ProgressCallback? progress});
   Future<void> membership(String patient, CancelToken cancel);
 }
 
@@ -40,14 +41,16 @@ class ApiPhotoRepository implements PhotoRepository {
         return base64Decode(j['image_base64'] as String);
       });
   @override
-  Future<void> upload(
-          String p, String caption, Uint8List bytes, CancelToken c) =>
+  Future<void> upload(String p, String caption, Uint8List bytes, CancelToken c,
+          {ProgressCallback? progress}) =>
       guardApiCall(() async {
         await api.dio.post('/patients/$p/photos',
             data: {
               'caption': caption.trim(),
               'image_base64': base64Encode(bytes)
             },
+            options: Options(sendTimeout: const Duration(minutes: 2)),
+            onSendProgress: progress,
             cancelToken: c);
       });
   @override
@@ -59,21 +62,7 @@ class ApiPhotoRepository implements PhotoRepository {
 final photoRepositoryProvider = Provider<PhotoRepository>(
     (ref) => ApiPhotoRepository(ref.watch(apiClientProvider)));
 // Inyectable para QA: nunca abre archivos personales durante pruebas automáticas.
-final photoPickerProvider =
-    Provider<Future<Uint8List?> Function()>((ref) => () async {
-          final picker = ImagePicker();
-          final image = await picker.pickImage(
-              source: ImageSource.gallery,
-              maxWidth: 1200,
-              maxHeight: 1200,
-              imageQuality: 78,
-              requestFullMetadata: false);
-          if (image == null) return null;
-          if (await image.length() > 2 * 1024 * 1024) {
-            throw const FormatException('Selecciona una foto de hasta 2 MB.');
-          }
-          return image.readAsBytes();
-        });
+final photoPickerProvider = Provider<PhotoPickerAction>((_) => pickNativePhoto);
 
 class PhotosPanel extends ConsumerStatefulWidget {
   final String patientId;
@@ -102,6 +91,8 @@ class _PhotosState extends ConsumerState<PhotosPanel>
       _uncertain = false,
       _denied = false;
   String? _message;
+  double? _progress;
+  bool _listed = false;
   late final PhotoRepository _repo;
   @override
   void initState() {
@@ -153,6 +144,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
       _preview = null;
       _items = [];
       _expandedPhoto = false;
+      _listed = false;
       _canUpload = false;
       try {
         await _repo.membership(widget.patientId, _cancel);
@@ -185,6 +177,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     final ticket = ++_epoch;
     setState(() {
       _busy = true;
+      _listed = false;
       _canUpload = false;
       _evict(_preview);
       _preview = null;
@@ -194,7 +187,14 @@ class _PhotosState extends ConsumerState<PhotosPanel>
       final j = await _repo.list(widget.patientId, _cancel);
       if (!mounted || ticket != _epoch) return;
       _items = (j['items'] as List).cast<Map<String, dynamic>>();
+      _listed = true;
       _canUpload = j['can_upload'] == true;
+      if (!_canUpload && _selected != null) {
+        _evict(_selected);
+        _selected = null;
+        _caption.clear();
+        widget.onDraftChanged(false);
+      }
       _index = _index.clamp(0, _items.isEmpty ? 0 : _items.length - 1);
       if (_items.isNotEmpty) {
         final bytes = await _repo.image(
@@ -216,7 +216,8 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     final ticket = ++_epoch;
     setState(() => _busy = true);
     try {
-      final bytes = await ref.read(photoPickerProvider)();
+      final bytes = await chooseCirclePhoto(
+          ref, widget.patientId, 'gallery', ref.read(photoPickerProvider));
       if (!mounted || ticket != _epoch) return;
       if (bytes != null) {
         _evict(_selected);
@@ -234,6 +235,8 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     } finally {
       if (mounted && ticket == _epoch) setState(() => _busy = false);
     }
+    // El selector pudo permanecer abierto mientras cambiaba la membresía.
+    if (mounted && ticket == _epoch) await _load();
   }
 
   Future<void> _share() async {
@@ -267,10 +270,22 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                       child: const Text('Compartir foto'))
                 ]));
     _confirming = false;
-    if (!mounted || consent != true) return;
-    setState(() => _upload = true);
+    if (!mounted ||
+        consent != true ||
+        !_canUpload ||
+        _selected == null ||
+        _busy) {
+      return;
+    }
+    setState(() {
+      _upload = true;
+      _progress = null;
+    });
     try {
-      await _repo.upload(widget.patientId, caption, _selected!, _cancel);
+      await _repo.upload(widget.patientId, caption, _selected!, _cancel,
+          progress: (sent, total) {
+        if (mounted && total > 0) setState(() => _progress = sent / total);
+      });
       if (!mounted) return;
       _evict(_selected);
       _selected = null;
@@ -279,8 +294,10 @@ class _PhotosState extends ConsumerState<PhotosPanel>
       widget.onDraftChanged(false);
     } catch (e) {
       if (!mounted) return;
-      _uncertain =
-          !(e is ApiException && [400, 413, 422, 429].contains(e.statusCode));
+      _uncertain = !(e is ApiException &&
+          e.statusCode >= 400 &&
+          e.statusCode < 500 &&
+          e.statusCode != 408);
       await _error(e, write: true);
     } finally {
       if (mounted) setState(() => _upload = false);
@@ -304,7 +321,18 @@ class _PhotosState extends ConsumerState<PhotosPanel>
           ]),
           const Text('Momentos compartidos por tu círculo.'),
           const SizedBox(height: 12),
-          if (_busy || _upload) const LinearProgressIndicator(),
+          if (_busy || _upload)
+            LinearProgressIndicator(
+                value: _upload && _progress != 1 ? _progress : null),
+          if (_upload)
+            Text(_progress == 1 ? 'Esperando confirmación…' : 'Enviando foto…'),
+          if (_listed && !_canUpload && !_busy && !_denied)
+            const Text(
+                'Puedes ver las fotos. Solo familiares y cuidadores pueden compartirlas aquí.'),
+          if (_uncertain && !_upload && !_busy && _canUpload)
+            TextButton(
+                onPressed: () => setState(() => _uncertain = false),
+                child: const Text('Revisé la galería. Habilitar reintento')),
           if (_message != null)
             Text(_message!, key: const Key('photos-feedback')),
           if (_canUpload) ...[
@@ -313,7 +341,9 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                 key: const Key('photos-pick'),
                 onPressed: _busy || _upload ? null : _pick,
                 icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Seleccionar foto')),
+                label: Text(hasCircleRecovery(ref, widget.patientId, 'gallery')
+                    ? 'Recuperar foto seleccionada'
+                    : 'Seleccionar foto')),
             if (_selected != null) ...[
               Image.memory(_selected!,
                   height: 180,
@@ -326,7 +356,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                   maxLength: 200,
                   readOnly: _upload || _uncertain,
                   decoration: const InputDecoration(
-                      labelText: 'Descripción de la foto'),
+                      labelText: 'Descripción de la foto (obligatoria)'),
                   onChanged: (_) => widget.onDraftChanged(true)),
               TextButton(
                   onPressed: _busy || _upload
@@ -340,7 +370,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                           });
                           widget.onDraftChanged(false);
                         },
-                  child: const Text('Descartar selección'))
+                  child: const Text('Cancelar'))
             ]
           ],
           if (!_busy && _items.isEmpty)
@@ -414,7 +444,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                           key: const Key('photos-share'),
                           onPressed:
                               _busy || _upload || _uncertain ? null : _share,
-                          child: const Text('Compartir foto')))))
+                          child: const Text('Enviar foto')))))
       ]);
 
   Widget _galleryImage() => Image.memory(

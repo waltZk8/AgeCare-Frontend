@@ -1,0 +1,686 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:agecare_app/core/domain/enums.dart';
+import 'package:agecare_app/core/providers/core_providers.dart';
+import 'package:agecare_app/core/theme/app_colors.dart';
+import 'package:agecare_app/core/theme/app_theme.dart';
+import 'package:agecare_app/features/assistant/assistant_screen.dart';
+import 'package:agecare_app/features/auth/domain/session_user.dart';
+import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
+import 'package:agecare_app/features/auth/presentation/screens/login_screen.dart';
+import 'package:agecare_app/features/chat/data/chat_media_repository.dart';
+import 'package:agecare_app/features/chat/data/chat_repository.dart';
+import 'package:agecare_app/features/chat/presentation/chat_panel.dart';
+import 'package:agecare_app/features/controls/presentation/controls_panel.dart';
+import 'package:agecare_app/features/marketplace/market_controller.dart';
+import 'package:agecare_app/features/marketplace/market_screen.dart';
+import 'package:agecare_app/features/notifications/notifications_screen.dart';
+import 'package:agecare_app/features/patients/domain/patient_model.dart';
+import 'package:agecare_app/features/patients/presentation/providers/patients_providers.dart';
+import 'package:agecare_app/features/patients/presentation/screens/circle_overview.dart';
+import 'package:agecare_app/features/patients/presentation/screens/patient_workspace_screen.dart';
+import 'package:agecare_app/features/routine/data/routine_repository.dart';
+import 'package:agecare_app/features/routine/presentation/routine_panel.dart';
+import 'package:agecare_app/features/settings/accessibility_preferences.dart';
+import 'package:agecare_app/features/shell/presentation/screens/dashboard_screen.dart';
+import 'package:agecare_app/features/wearable/wearable_repository.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'chat_test.dart' show FakeChat;
+import 'controls_test.dart' show FakeControls;
+import 'marketplace_test.dart' show FakeMarket;
+import 'routine_test.dart' show FakeRoutine;
+import 'wearable_card_test.dart' show FakeRepo;
+
+const _captureEnabled = bool.fromEnvironment('CAPTURE_QA');
+const _captureKey = Key('visual-qa');
+const _patientId = 'circulo-ficticio';
+const _phone = Size(360, 800);
+const _shortPhone = Size(360, 640);
+const _sizes = [_shortPhone, _phone, Size(411, 914), Size(800, 1280)];
+const _roles = {
+  RoleType.family: 'familia',
+  RoleType.caregiver: 'cuidadora',
+  RoleType.doctor: 'medico',
+  RoleType.elder: 'adulto-mayor',
+};
+const _list = Key('chat-messages');
+const _send = Key('chat-send');
+const _draft = Key('chat-draft');
+
+late Uint8List _testPhoto;
+
+class _VisualSession extends SessionController {
+  _VisualSession(this.role);
+
+  final RoleType role;
+
+  @override
+  Future<SessionUser?> build() async => SessionUser(
+        id: 'cuenta-ficticia',
+        fullName:
+            role == RoleType.elder ? 'Elena de Prueba' : 'Andrea de Prueba',
+        email: 'qa@example.invalid',
+        profile: role,
+        emailVerified: true,
+      );
+}
+
+class _VisualChat extends FakeChat {
+  _VisualChat(RoleType role, {required bool photo}) {
+    final base = DateTime(2026, 11, 24, 10);
+    page = ChatPage([
+      ChatMessage(
+        id: 'bienvenida',
+        author: 'Camila',
+        text: '¿Cómo estuvo el paseo de esta mañana?',
+        role: RoleType.family,
+        createdAt: base,
+        isMine: false,
+      ),
+      ChatMessage(
+        id: 'respuesta',
+        author: 'Andrea',
+        text: 'Muy bien. Nos sentamos un rato a descansar.',
+        role: role,
+        createdAt: base.add(const Duration(minutes: 2)),
+        isMine: true,
+      ),
+      ChatMessage(
+        id: 'agenda',
+        author: 'Camila',
+        text: 'Gracias. Dejé anotada la próxima visita en la agenda.',
+        role: RoleType.family,
+        createdAt: base.add(const Duration(minutes: 3)),
+        isMine: false,
+      ),
+      if (photo)
+        ChatMessage(
+          id: 'foto',
+          author: 'Andrea',
+          text: 'Una foto de la salida.',
+          role: role,
+          createdAt: base.add(const Duration(minutes: 5)),
+          isMine: true,
+          attachmentKind: 'image',
+          canViewAttachment: true,
+        ),
+    ], canSend: true);
+  }
+
+  @override
+  Future<List<CircleMember>> members(
+          String patientId, CancelToken cancel) async =>
+      [
+        CircleMember.fromJson({
+          'full_name': 'Camila de Prueba',
+          'role': 'family',
+          'is_owner': true,
+        }),
+        CircleMember.fromJson({
+          'full_name': 'Elena de Prueba',
+          'role': 'elder',
+        }),
+      ];
+}
+
+class _VisualMedia implements ChatMediaRepository {
+  @override
+  Future<Uint8List> load(String patientId, String messageId, String mime,
+          CancelToken cancel) async =>
+      _testPhoto;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _VisualPreferences implements PreferenceStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String value) async {}
+}
+
+void _viewport(WidgetTester t, Size size) {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = size;
+  t.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+  t.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+  addTearDown(t.view.reset);
+}
+
+Future<void> _show(
+  WidgetTester t,
+  RoleType role,
+  double scale, {
+  bool dark = false,
+  bool hasCircle = true,
+  bool photo = false,
+  Widget? home,
+}) async {
+  final patient = PatientModel(
+    id: _patientId,
+    fullName: 'Elena de Prueba',
+    role: role,
+    birthDate: DateTime(1952, 4, 8),
+    isOwner: role == RoleType.family,
+  );
+  final routine = FakeRoutine()
+    ..day = RoutineDay(
+      date: '2026-11-24',
+      canEdit: role != RoleType.elder,
+      hasMore: false,
+      activities: [
+        RoutineActivity.fromJson({
+          'activity_id': 'qa-paseo',
+          'title': 'Salir al parque',
+          'notes': 'Paseo con compañía',
+          'activity_date': '2026-11-24',
+          'activity_time': '09:00',
+          'status': 'done',
+          'version': 1,
+          'can_edit': role == RoleType.family,
+          'can_change_status': role != RoleType.elder,
+        }),
+      ],
+    );
+  await t.pumpWidget(RepaintBoundary(
+    key: _captureKey,
+    child: ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWith((_) => throw StateError('Red en QA')),
+        sessionProvider.overrideWith(() => _VisualSession(role)),
+        patientDetailProvider(_patientId).overrideWith((_) async => patient),
+        myPatientsProvider.overrideWith((_) async => [if (hasCircle) patient]),
+        accessibilityProvider
+            .overrideWith((_) => AccessibilityController(_VisualPreferences())),
+        circleOverviewProvider(_patientId).overrideWith((_) async => {
+              'date': '2026-11-24',
+              'agenda_available': true,
+              'activities': [
+                {'activity_time': '09:00', 'title': 'Salir al parque'},
+              ],
+              'doses': [],
+            }),
+        circleVitalsPreviewProvider(_patientId)
+            .overrideWith((_) async => {'items': []}),
+        noticesFeedProvider.overrideWith((_) async => {
+              'unread': 1,
+              'items': [
+                {
+                  'key': 'ficticio',
+                  'title': 'Hay nuevos mensajes en el círculo',
+                  'read': false,
+                  'patient_context': {'full_name': 'Elena de Prueba'},
+                },
+                {
+                  'key': 'ficticio-leido',
+                  'title': 'Se actualizó una actividad',
+                  'read': true,
+                  'patient_context': {'full_name': 'Elena de Prueba'},
+                },
+              ],
+            }),
+        wearableRepositoryProvider.overrideWith((ref, id) => FakeRepo()),
+        routineRepositoryProvider.overrideWithValue(routine),
+        controlsRepositoryProvider.overrideWithValue(
+            FakeControls()..canEdit = role != RoleType.elder),
+        chatRepositoryProvider
+            .overrideWithValue(_VisualChat(role, photo: photo)),
+        chatMediaRepositoryProvider.overrideWithValue(_VisualMedia()),
+        marketRepositoryProvider.overrideWithValue(FakeMarket()
+          ..result = {
+            'items': [
+              {
+                'caregiver_id': 'cuidadora-ficticia',
+                'display_name': 'Camila de Prueba',
+                'commune': 'Santiago',
+              },
+            ],
+          }),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('es', 'CL'),
+        supportedLocales: const [Locale('es', 'CL')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: dark ? AppTheme.dark() : AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: home ?? const PatientWorkspaceScreen(patientId: _patientId),
+      ),
+    ),
+  ));
+  await t.pumpAndSettle();
+}
+
+Future<void> _capture(WidgetTester t, String name) async {
+  if (!_captureEnabled) return;
+  final boundary =
+      t.renderObject<RenderRepaintBoundary>(find.byKey(_captureKey));
+  await t.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 1);
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('No se generó el PNG');
+      final folder = await Directory('build/qa/visual').create(recursive: true);
+      await File('${folder.path}/$name.png')
+          .writeAsBytes(bytes.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
+Future<void> _tap(WidgetTester t, Finder finder) async {
+  expect(finder.hitTestable(), findsOneWidget);
+  await t.tap(finder);
+  await t.pumpAndSettle();
+  expect(t.takeException(), isNull);
+}
+
+Future<void> _open(WidgetTester t, String key) async {
+  final entry = find.byKey(Key(key));
+  if (entry.hitTestable().evaluate().isEmpty) {
+    final scroll = find.byType(Scrollable).first;
+    await t.scrollUntilVisible(entry, 200, scrollable: scroll);
+    await Scrollable.ensureVisible(t.element(entry), alignment: .5);
+    await t.pumpAndSettle();
+  }
+  await _tap(t, entry);
+}
+
+void _chatGeometry(WidgetTester t,
+    {required bool keyboard, bool expandedComposer = false}) {
+  final bar = find.byType(NavigationBar);
+  final messages = t.getRect(find.byKey(_list));
+  final send = t.getRect(find.byKey(_send));
+  final field = t.getRect(find.byKey(_draft));
+  final appBar = t.getRect(find.byType(AppBar)).bottom;
+  final bottom = keyboard
+      ? t.view.physicalSize.height - t.view.viewInsets.bottom
+      : t.getTopLeft(bar).dy;
+  expect(
+      messages.height,
+      expandedComposer
+          ? greaterThan(0)
+          : greaterThanOrEqualTo((bottom - appBar) / 2),
+      reason:
+          'Mensajes $messages, campo $field, envío $send, área $appBar–$bottom');
+  expect(messages.bottom, lessThanOrEqualTo(field.top));
+  expect(send.bottom, lessThanOrEqualTo(bottom));
+  expect(send.bottom, closeTo(field.bottom, 1));
+  expect(find.byKey(_send).hitTestable(), findsOneWidget);
+  expect(find.byType(FloatingActionButton), findsNothing);
+}
+
+Future<void> _agendaGeometry(WidgetTester t, {required bool canChange}) async {
+  final region = find.byKey(const Key('agenda-content'));
+  final card = find.byKey(const Key('activity-qa-paseo'));
+  final nav = find.byType(NavigationBar);
+  expect(t.getRect(region).bottom, t.getRect(nav).top);
+  await t.scrollUntilVisible(card, 160,
+      scrollable:
+          find.descendant(of: region, matching: find.byType(Scrollable)).first);
+  await Scrollable.ensureVisible(t.element(card), alignment: 1);
+  await t.pumpAndSettle();
+  final rect = t.getRect(card);
+  expect(rect.bottom, lessThanOrEqualTo(t.getRect(nav).top));
+  expect(rect.top, greaterThanOrEqualTo(t.getRect(region).top));
+  if (canChange) {
+    expect(find.byKey(const Key('activity-status-qa-paseo')).hitTestable(),
+        findsOneWidget);
+  }
+  expect(find.byType(FloatingActionButton), findsNothing);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    await (FontLoader('NunitoSans')
+          ..addFont(rootBundle.load('assets/fonts/NunitoSans.ttf')))
+        .load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
+        .load();
+    if (Platform.isWindows) {
+      final emoji = File(r'C:\Windows\Fonts\seguiemj.ttf');
+      if (await emoji.exists()) {
+        await ui.loadFontFromList(await emoji.readAsBytes(),
+            fontFamily: 'Segoe UI Emoji');
+      }
+    }
+    _testPhoto = (await rootBundle.load('assets/mobile/game-lake.jpg'))
+        .buffer
+        .asUint8List();
+  });
+
+  test('superficies opacas y contraste AA en los tonos de los tres acentos',
+      () {
+    double contrast(Color a, Color b) =>
+        (max(a.computeLuminance(), b.computeLuminance()) + .05) /
+        (min(a.computeLuminance(), b.computeLuminance()) + .05);
+    for (final accent in AgeCareAccent.values) {
+      for (final highContrast in [false, true]) {
+        for (final theme in [
+          AppTheme.light(accent: accent, highContrast: highContrast),
+          AppTheme.dark(accent: accent, highContrast: highContrast),
+        ]) {
+          final scheme = theme.colorScheme;
+          expect(scheme.surface.a, 1);
+          for (final tone in SectionTone.values) {
+            final tint = tone.resolve(scheme);
+            final page = Color.alphaBlend(
+                tint.withValues(alpha: .52), theme.scaffoldBackgroundColor);
+            for (final background in [tint, page]) {
+              for (final foreground in [
+                scheme.onSurface,
+                scheme.onSurfaceVariant
+              ]) {
+                expect(
+                    contrast(foreground, background), greaterThanOrEqualTo(4.5),
+                    reason:
+                        '$tone en ${theme.brightness}, $accent, contraste $highContrast');
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  for (final role in _roles.keys) {
+    for (final size in _sizes) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets('${_roles[role]} ${size.width} × ${size.height} al $scale',
+            (t) async {
+          _viewport(t, size);
+          await _show(t, role, scale);
+          expect(t.takeException(), isNull);
+          final capture = size == _phone && scale == 1;
+          final name = _roles[role];
+          if (capture) await _capture(t, '${name}_inicio_claro');
+          if (size == _phone && scale == 2) {
+            await _capture(t, '${name}_inicio_360x800_200_claro');
+          }
+
+          await _open(t, 'circle-tab-chat');
+          _chatGeometry(t, keyboard: false);
+          if (capture) await _capture(t, '${name}_chat_claro');
+
+          await _open(t, 'circle-tab-record');
+          if (role == RoleType.caregiver) {
+            await _open(t, 'circle-tab-register');
+            if (capture) await _capture(t, 'cuidadora_registrar_claro');
+            final controls = find.text('Controles de salud');
+            await t.scrollUntilVisible(controls, 140);
+            final controlTile =
+                find.ancestor(of: controls, matching: find.byType(ListTile));
+            await Scrollable.ensureVisible(t.element(controlTile),
+                alignment: .4);
+            await t.pumpAndSettle();
+            await _tap(t, controlTile);
+          } else {
+            await _open(t, 'circle-tab-health');
+          }
+          expect(find.byKey(const Key('controls-list')), findsOneWidget);
+          if (capture && role == RoleType.family) {
+            await _capture(t, 'familia_salud_claro');
+          }
+
+          await _open(t, 'circle-tab-record');
+          await _open(t, 'circle-tab-agenda');
+          if (capture && role == RoleType.family) {
+            await _capture(t, 'familia_agenda_claro');
+          }
+          await _agendaGeometry(t, canChange: role != RoleType.elder);
+          if (capture && role == RoleType.family) {
+            await _capture(t, 'familia_agenda_ultima_tarjeta_claro');
+          }
+          if (size == _shortPhone && scale == 2 && role == RoleType.family) {
+            await _capture(t, 'familia_agenda_360x640_200_claro');
+          }
+
+          await _open(t, 'circle-tab-more');
+          if (capture && role == RoleType.family) {
+            await _capture(t, 'familia_mas_claro');
+          }
+          await _tap(t, find.text('Mi círculo'));
+          final members = find.text('Integrantes del círculo');
+          await t.scrollUntilVisible(members, 150);
+          await Scrollable.ensureVisible(t.element(members), alignment: .4);
+          await t.pumpAndSettle();
+          expect(members.hitTestable(), findsOneWidget);
+          if (capture && role == RoleType.family) {
+            await _capture(t, 'familia_integrantes_claro');
+          }
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('${_roles[role]} oscuro con chat y controles', (t) async {
+      _viewport(t, _phone);
+      await _show(t, role, 1, dark: true, photo: role == RoleType.family);
+      final name = _roles[role];
+      await _capture(t, '${name}_inicio_oscuro');
+      await _open(t, 'circle-tab-chat');
+      _chatGeometry(t, keyboard: false);
+      if (role == RoleType.family) {
+        final image = find.bySemanticsLabel('Foto adjunta del círculo');
+        expect(image, findsOneWidget);
+        expect(t.getSize(image).height, lessThanOrEqualTo(220));
+        await t.runAsync(
+            () => precacheImage(MemoryImage(_testPhoto), t.element(image)));
+        await t.pumpAndSettle();
+        await _capture(t, 'familia_chat_foto_oscuro');
+        await _tap(t, image);
+        expect(find.text('Foto del círculo'), findsOneWidget);
+        await _tap(t, find.text('Cerrar'));
+      } else {
+        await _capture(t, '${name}_chat_oscuro');
+      }
+      await _open(t, 'circle-tab-record');
+      if (role == RoleType.caregiver) {
+        await _open(t, 'circle-tab-register');
+        await _capture(t, 'cuidadora_registrar_oscuro');
+        await _tap(t, find.text('Controles de salud'));
+      } else {
+        await _open(t, 'circle-tab-health');
+      }
+      if (role == RoleType.family) {
+        await _capture(t, 'familia_salud_oscuro');
+        await _open(t, 'circle-tab-record');
+        await _open(t, 'circle-tab-agenda');
+        await _agendaGeometry(t, canChange: true);
+        await _capture(t, 'familia_agenda_ultima_tarjeta_oscuro');
+        await _open(t, 'circle-tab-more');
+        await _capture(t, 'familia_mas_oscuro');
+        await _tap(t, find.text('Mi círculo'));
+        await _capture(t, 'familia_integrantes_oscuro');
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final role in [RoleType.family, RoleType.elder]) {
+    testWidgets('${_roles[role]} envía a 360 × 640 al 200 % con teclado',
+        (t) async {
+      _viewport(t, _shortPhone);
+      await _show(t, role, 2);
+      await _open(t, 'circle-tab-chat');
+      final field = find.byKey(_draft);
+      await t.tap(field);
+      t.view.viewInsets = const FakeViewPadding(bottom: 300);
+      t.view.padding = const FakeViewPadding(top: 24);
+      await t.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.textContaining('/2000'), findsNothing);
+      _chatGeometry(t, keyboard: true);
+      final emptyHeight = t.getSize(field).height;
+      const message = 'Hola,\nbien.';
+      await t.enterText(field, message);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(field).maxLines, 2);
+      expect(t.getSize(field).height, greaterThan(emptyHeight));
+      _chatGeometry(t, keyboard: true, expandedComposer: true);
+      await _capture(t, '${_roles[role]}_chat_360x640_200_teclado_simulado');
+      for (final key in [
+        _send,
+        const Key('chat-photo'),
+        const Key('chat-voice')
+      ]) {
+        final size = t.getSize(find.byKey(key));
+        final target = role == RoleType.elder ? 56 : 48;
+        expect(size.width, greaterThanOrEqualTo(target));
+        expect(size.height, greaterThanOrEqualTo(target));
+      }
+      await _tap(t, find.byKey(_send));
+      final scope =
+          ProviderScope.containerOf(t.element(find.byType(ChatPanel)));
+      final chat = scope.read(chatRepositoryProvider) as FakeChat;
+      expect(chat.sends.single.$1, message);
+      expect(t.widget<TextField>(find.byKey(_draft)).controller!.text, isEmpty);
+    });
+  }
+
+  testWidgets('el campo crece y solo el botón envía el borrador multilínea',
+      (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1,
+        home: const PatientWorkspaceScreen(
+            patientId: _patientId, initialSection: 'chat'));
+    final field = find.byKey(_draft);
+    final input = t.widget<TextField>(field);
+    final emptyHeight = t.getSize(field).height;
+    expect(input.minLines, 1);
+    expect(input.maxLines, 4);
+    expect(input.keyboardType, TextInputType.multiline);
+    expect(input.textInputAction, TextInputAction.newline);
+    _chatGeometry(t, keyboard: false);
+
+    const firstLine =
+        'Este mensaje es lo bastante largo para continuar en varias líneas del chat.';
+    await t.enterText(field, firstLine);
+    await t.pumpAndSettle();
+    expect(t.getSize(field).height, greaterThan(emptyHeight));
+    _chatGeometry(t, keyboard: false, expandedComposer: true);
+
+    final scope = ProviderScope.containerOf(t.element(find.byType(ChatPanel)));
+    final chat = scope.read(chatRepositoryProvider) as FakeChat;
+    await t.testTextInput.receiveAction(TextInputAction.newline);
+    expect(chat.sends, isEmpty);
+    final message = '$firstLine\nSeguimos hablando.';
+    // El IME entrega el salto de línea como parte del valor editado.
+    t.testTextInput.updateEditingValue(TextEditingValue(
+      text: message,
+      selection: TextSelection.collapsed(offset: message.length),
+    ));
+    await t.pumpAndSettle();
+    expect(input.controller!.text, message);
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await t.pumpAndSettle();
+    expect(chat.sends, isEmpty);
+    expect(input.controller!.text, message);
+
+    await _tap(t, find.byKey(_send));
+    expect(chat.sends.single.$1, message);
+  });
+
+  testWidgets('contador de chat solo aparece cerca del límite', (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1,
+        home: const PatientWorkspaceScreen(
+            patientId: _patientId, initialSection: 'chat'));
+    await t.enterText(find.byKey(_draft), 'a' * 1799);
+    await t.pumpAndSettle();
+    expect(find.textContaining('/2000'), findsNothing);
+    await t.enterText(find.byKey(_draft), 'a' * 1800);
+    await t.pumpAndSettle();
+    expect(find.text('1800/2000'), findsOneWidget);
+    expect(find.byKey(_send).hitTestable(), findsOneWidget);
+  });
+
+  for (final (size, scale, dark) in [
+    for (final size in _sizes)
+      for (final scale in [1.0, 1.3, 2.0]) (size, scale, false),
+    (_phone, 1.0, true),
+    (_shortPhone, 2.0, true),
+  ]) {
+    final mode = dark ? 'oscuro' : 'claro';
+    testWidgets('pantallas independientes $size al $scale en $mode', (t) async {
+      _viewport(t, size);
+      for (final (name, screen, hasCircle, end) in [
+        (
+          'inicio_sesion',
+          const LoginScreen(),
+          true,
+          find.byKey(const Key('login-submit'))
+        ),
+        (
+          'mis_circulos',
+          const DashboardScreen(showCircleList: true),
+          true,
+          find.byKey(const Key('patient-$_patientId'))
+        ),
+        (
+          'inicio_sin_circulo',
+          const DashboardScreen(),
+          false,
+          find.byKey(const Key('create-patient'))
+        ),
+        (
+          'cuidadoras',
+          const MarketScreen(),
+          true,
+          find.byKey(const Key('listing-cuidadora-ficticia'))
+        ),
+        (
+          'avisos',
+          const NotificationsScreen(),
+          true,
+          find.byKey(const Key('notice-ficticio'))
+        ),
+        (
+          'asistente',
+          const AssistantScreen(patientId: _patientId),
+          true,
+          find.byKey(const Key('assistant-send'))
+        ),
+      ]) {
+        await _show(t, RoleType.family, scale,
+            home: screen, dark: dark, hasCircle: hasCircle);
+        if (screen is LoginScreen) {
+          await t.runAsync(() => precacheImage(
+              const AssetImage('assets/mobile/agecare-logo-transparente.png'),
+              t.element(find.byType(LoginScreen))));
+          await t.pumpAndSettle();
+        }
+        if (end.hitTestable().evaluate().isEmpty) {
+          await t.scrollUntilVisible(end, 160,
+              scrollable: find.byType(Scrollable).first);
+          await Scrollable.ensureVisible(t.element(end), alignment: .6);
+          await t.pumpAndSettle();
+        }
+        expect(end.hitTestable(), findsOneWidget);
+        if (size == _phone && scale == 1) {
+          await _capture(t, '${name}_$mode');
+        }
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
+}

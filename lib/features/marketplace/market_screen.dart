@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/domain/enums.dart';
@@ -34,10 +35,12 @@ class MarketScreen extends ConsumerWidget {
               child: Text(
                   'Este apartado está disponible para Familiar y Cuidador.')));
     }
-    return UsageScreen(feature: UsageFeature.marketplace, child: _MarketContent(
-        key: ValueKey(user.id),
-        repository: ref.watch(marketRepositoryProvider),
-        caregiver: user.profile == RoleType.caregiver));
+    return UsageScreen(
+        feature: UsageFeature.marketplace,
+        child: _MarketContent(
+            key: ValueKey(user.id),
+            repository: ref.watch(marketRepositoryProvider),
+            caregiver: user.profile == RoleType.caregiver));
   }
 }
 
@@ -208,6 +211,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
           }
         },
         child: Scaffold(
+          backgroundColor: SectionTone.photos.background(context),
           bottomNavigationBar: [MarketView.conversation, MarketView.compose]
                       .contains(c.view) &&
                   !c.closed &&
@@ -254,9 +258,18 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
                                       ]))))))
               : null,
           appBar: AppBar(
-              title: Text(_listingId == null
-                  ? 'Cuidadoras y cuidadores'
-                  : 'Perfil de servicios'),
+              backgroundColor: SectionTone.photos.background(context),
+              title: Text(
+                MediaQuery.sizeOf(context).width < 480 &&
+                        MediaQuery.textScalerOf(context).scale(16) > 24
+                    ? (_listingId == null ? 'Cuidadoras' : 'Perfil')
+                    : (_listingId == null
+                        ? 'Cuidadoras y cuidadores'
+                        : 'Perfil de servicios'),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
               leading: IconButton(
                   tooltip: 'Volver',
                   onPressed: _back,
@@ -387,6 +400,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
                 'No hay perfiles publicados para esta búsqueda. No se muestran personas de ejemplo como si fueran profesionales disponibles.')),
       for (final item in c.items)
         Card(
+          color: SectionTone.photos.tint(context),
           child: ListTile(
             key: Key('listing-${item['caregiver_id']}'),
             leading: const CircleAvatar(child: Icon(Icons.person_outline)),
@@ -420,7 +434,9 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             const Text('Perfil autodeclarado · Sin verificación profesional'),
             const Divider(height: 30),
-            ReportAction(contentType: 'caregiver_profile', contentRef: item['caregiver_id'] as String),
+            ReportAction(
+                contentType: 'caregiver_profile',
+                contentRef: item['caregiver_id'] as String),
             _profileSection('Presentación', item['introduction']),
             _profileSection('Servicios', item['services']),
             _profileSection('Disponibilidad declarada', item['availability']),

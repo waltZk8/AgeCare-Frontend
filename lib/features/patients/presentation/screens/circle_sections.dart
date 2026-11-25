@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class CaregiverRegister extends StatelessWidget {
   final VoidCallback onMedication;
@@ -27,6 +28,7 @@ class CaregiverRegister extends StatelessWidget {
                   'Comparte novedades con el círculo o registra cuidados.'),
               const SizedBox(height: 14),
               Card(
+                color: SectionTone.health.tint(context),
                 child: Column(
                   children: [
                     ListTile(

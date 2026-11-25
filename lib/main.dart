@@ -4,7 +4,7 @@ import 'features/settings/accessibility_preferences.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:image_picker/image_picker.dart';
+import 'features/photos/photo_recovery.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -25,24 +25,52 @@ Future<void> main() async {
     AppDiagnostics.record(DiagnosticKind.platformError);
     return true;
   };
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      // Consume interrupted picker data without attaching it to a new account
-      // or circle. The user selects again and explicitly confirms sharing.
-      await ImagePicker().retrieveLostData();
-    } catch (_) {/* A cancelled selection must never block sign-in. */}
-  }
-  runApp(const ProviderScope(child: AgeCareApp()));
+  final recovery = await recoverAndroidPhoto();
+  runApp(ProviderScope(
+      overrides: [recoveredPhotoProvider.overrideWith((_) => recovery.photo)],
+      child: AgeCareApp(
+          pickerInterrupted: recovery.interrupted && recovery.photo == null)));
+}
+
+class _InterruptedPickerNotice extends StatefulWidget {
+  final Widget child;
+  const _InterruptedPickerNotice({required this.child});
+  @override
+  State<_InterruptedPickerNotice> createState() => _InterruptedPickerState();
+}
+
+class _InterruptedPickerState extends State<_InterruptedPickerNotice> {
+  bool visible = true;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        if (visible)
+          Material(
+              child: SafeArea(
+                  bottom: false,
+                  child: ListTile(
+                      title: const Text(
+                          'La selección de foto se interrumpió. Abre el círculo y vuelve a elegirla.'),
+                      trailing: IconButton(
+                          tooltip: 'Cerrar aviso',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => visible = false))))),
+        Expanded(child: widget.child),
+      ]);
 }
 
 class AgeCareApp extends ConsumerWidget {
-  const AgeCareApp({super.key});
+  final bool pickerInterrupted;
+  const AgeCareApp({super.key, this.pickerInterrupted = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     final preferences = ref.watch(accessibilityProvider);
-    ref.listen(sessionProvider, (_, next) {
+    ref.listen(sessionProvider, (previous, next) {
+      final owner = ref.read(recoveredPhotoProvider)?.destination.user;
+      if (owner != null && !next.isLoading && next.valueOrNull?.id != owner) {
+        ref.read(recoveredPhotoProvider.notifier).state = null;
+      }
       unawaited(ref
           .read(reminderServiceProvider)
           .bind(next.valueOrNull?.id)
@@ -72,7 +100,9 @@ class AgeCareApp extends ConsumerWidget {
                 textScaler:
                     MinimumTextScaler(media.textScaler, preferences.scale),
                 highContrast: media.highContrast || preferences.highContrast),
-            child: child!);
+            child: pickerInterrupted
+                ? _InterruptedPickerNotice(child: child!)
+                : child!);
       },
       routerConfig: router,
     );

@@ -413,11 +413,17 @@ class _ChatAttachmentState extends ConsumerState<ChatAttachmentDialog>
               'No se pudo abrir el adjunto. Revisa tu acceso y conexión.');
         }
         final bytes = snapshot.data;
-        if (bytes == null) return const LinearProgressIndicator();
+        if (bytes == null) {
+          const progress =
+              SizedBox(width: 160, child: LinearProgressIndicator());
+          return widget.photoPreview
+              ? const Center(widthFactor: 1, heightFactor: 1, child: progress)
+              : progress;
+        }
         if (!_audio) {
           return Image(
               image: _image ??= MemoryImage(bytes),
-              fit: widget.photoPreview ? BoxFit.cover : BoxFit.contain,
+              fit: BoxFit.contain,
               semanticLabel: 'Foto adjunta del círculo',
               errorBuilder: (_, __, ___) =>
                   const Text('No se pudo mostrar la foto.'));
@@ -453,7 +459,11 @@ class _ChatAttachmentState extends ConsumerState<ChatAttachmentDialog>
     if (widget.photoPreview) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: SizedBox(width: 280, height: 160, child: content),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+              minWidth: 160, minHeight: 120, maxWidth: 280, maxHeight: 220),
+          child: content,
+        ),
       );
     }
     final close = widget.onClose;

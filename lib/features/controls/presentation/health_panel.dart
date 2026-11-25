@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../photos/photos_panel.dart';
 import '../../medications/medications_panel.dart';
 import '../../vitals/vitals_panel.dart';
@@ -51,7 +52,9 @@ class _HealthState extends State<HealthPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => Material(
+      color: SectionTone.health.background(context),
+      child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: Wrap(
@@ -74,6 +77,7 @@ class _HealthState extends State<HealthPanel> {
                   avatar: Icon(icon, size: 18),
                   label: Text(label),
                   selected: section == index,
+                  selectedColor: SectionTone.health.tint(context),
                   onSelected: (_) => select(index),
                 ),
             ],
@@ -112,5 +116,5 @@ class _HealthState extends State<HealthPanel> {
                               dirty = v;
                               widget.onDraftChanged(v);
                             }))
-      ]);
+      ]));
 }
