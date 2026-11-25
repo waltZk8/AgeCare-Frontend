@@ -17,9 +17,17 @@ val dartDefines = providers.gradleProperty("dart-defines").orNull.orEmpty()
     .split(",")
     .mapNotNull { runCatching { String(Base64.getDecoder().decode(it)) }.getOrNull() }
 val qaBuild = "MOBILE_QA=true" in dartDefines
+val resolvedApplicationId = extensions.extraProperties.get("agecareApplicationId") as String
+val configuredForApp = extensions.extraProperties.get("agecareFirebaseConfigured") == true
+
+if (configuredForApp) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.lifecycle("AgeCare: avisos remotos desactivados. Firebase no está configurado para este identificador Android.")
+}
 
 android {
-    namespace = "com.example.agecare_frontend"
+    namespace = "cl.agecare.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -31,8 +39,7 @@ android {
 
     defaultConfig {
         // La instalación QA no comparte sesión ni datos con la app habitual.
-        applicationId = if (qaBuild) "com.example.agecare_frontend.qa"
-            else officialApplicationId ?: "com.example.agecare_frontend"
+        applicationId = resolvedApplicationId
         manifestPlaceholders["appLabel"] = if (qaBuild) "AgeCare QA" else "AgeCare"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

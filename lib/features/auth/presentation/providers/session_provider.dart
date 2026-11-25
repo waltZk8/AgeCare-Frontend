@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/reminders/mobile_push.dart';
 import '../../../elder_pairing/pairing_repository.dart';
 import '../providers/auth_providers.dart';
 import '../../domain/session_user.dart';
@@ -68,6 +69,7 @@ class SessionController extends AsyncNotifier<SessionUser?> {
 
   Future<void> logout() async {
     final wasAssisted = state.valueOrNull?.isAssisted == true;
+    await ref.read(mobilePushProvider).prepareLogout();
     final remote = await ref.read(authRepositoryProvider).logout();
     state = const AsyncData(null);
     ref.read(logoutNoticeProvider.notifier).state = remote

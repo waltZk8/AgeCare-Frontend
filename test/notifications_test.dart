@@ -27,7 +27,7 @@ void main() {
         '/patients/00000000-0000-0000-0000-000000000001?section=agenda');
     expect(noticeDestination({'view': 'marketplace'}), '/marketplace');
   });
-  testWidgets('bandeja vacía aclara que no hay push ni avisos clínicos',
+  testWidgets('bandeja vacía muestra el estado de avisos y su límite de uso',
       (t) async {
     await t.pumpWidget(ProviderScope(overrides: [
       noticesFeedProvider
@@ -35,8 +35,9 @@ void main() {
     ], child: const MaterialApp(home: NotificationsScreen())));
     await t.pumpAndSettle();
     expect(find.text('No tienes avisos disponibles.'), findsOneWidget);
-    expect(find.textContaining('No es un servicio de emergencias'),
+    expect(find.textContaining('no es un servicio de emergencias'),
         findsOneWidget);
+    expect(find.text('El envío todavía no está disponible.'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

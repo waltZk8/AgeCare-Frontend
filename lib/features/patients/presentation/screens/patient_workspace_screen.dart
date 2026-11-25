@@ -19,6 +19,8 @@ import '../../../controls/presentation/health_panel.dart';
 import '../../../assistant/assistant_screen.dart';
 import '../../../settings/more_screen.dart';
 import '../../../notifications/notifications_screen.dart';
+import '../../../notifications/phone_push_settings.dart';
+import '../../../notifications/reminder_settings.dart';
 import '../../domain/patient_model.dart';
 import '../providers/patients_providers.dart';
 import 'circle_overview.dart';
@@ -860,6 +862,9 @@ class CircleHome extends StatelessWidget {
     if (elder) {
       return ElderHome(
         name: name,
+        patientId: patientId,
+        reminders: ReminderSettings(patientId),
+        phonePush: const PhonePushSettings(onlyPrompt: true),
         onSelect: onSelect,
         onDraft: onMood,
         overview: CircleOverview(patientId: patientId),
@@ -929,6 +934,7 @@ class CircleHome extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 12),
+              if (suiteRole) const PhonePushSettings(onlyPrompt: true),
               if (family) ...[
                 Card(
                   color: unread > 0

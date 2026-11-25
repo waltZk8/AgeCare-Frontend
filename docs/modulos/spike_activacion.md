@@ -25,4 +25,7 @@ En Render → agecare-backend-vhog → Environment, vaciar `SPIKE_ENABLED`, guar
 
 ## Pendiente de validación real
 
+Confirma con Spike la configuración de Android para el identificador de
+distribución `cl.agecare.app` y su firma. QA usa `cl.agecare.app.qa`.
+
 Confirmar que la cuenta emite un JWT compatible con el SDK con vigencia máxima de 15 minutos, que el reloj corresponde a la persona cuidada y que el proveedor entrega los eventos firmados esperados. Medir la demora y comprobar unidades, duplicados, permisos del sistema y revocación remota. Registrar resultados sin copiar claves, tokens ni datos de salud en los logs.

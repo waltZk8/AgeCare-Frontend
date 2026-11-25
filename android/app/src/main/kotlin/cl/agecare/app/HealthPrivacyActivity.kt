@@ -1,4 +1,4 @@
-package com.example.agecare_frontend
+package cl.agecare.app
 
 import android.app.Activity
 import android.os.Bundle

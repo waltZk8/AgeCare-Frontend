@@ -1,5 +1,6 @@
 import 'package:agecare_app/features/medications/medications_panel.dart';
 import 'package:agecare_app/core/reminders/reminder_service.dart';
+import 'package:agecare_app/core/reminders/local_notices.dart';
 import 'dart:convert';
 import 'package:agecare_app/features/photos/photos_panel.dart';
 import 'dart:io';
@@ -187,8 +188,9 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
         overrides: [
-          photoPickerProvider.overrideWithValue(({destination}) async => base64Decode(
-              'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='))
+          photoPickerProvider.overrideWithValue(({destination}) async =>
+              base64Decode(
+                  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='))
         ],
         child: const AgeCareApp()));
     await login(tester, 'family');
@@ -257,7 +259,7 @@ void main() {
 
     await login(tester, 'caregiver');
     await openHealth(tester);
-    final notices = NativeReminderPort();
+    final notices = NativeReminderPort(LocalNotices());
     expect(await notices.permission(), true);
     await notices.probe();
     await tester.pump(const Duration(seconds: 1));
@@ -271,6 +273,7 @@ void main() {
         true);
     await notices.cancel(9999);
     await tap(tester, find.byKey(const Key('med-enable-reminders')));
+    await tap(tester, find.text('Continuar'));
     await waitFor(tester, find.byKey(const Key('med-local-reminders-status')));
     expect(await notices.plugin.pendingNotificationRequests(), isNotEmpty);
     await see(tester, name);

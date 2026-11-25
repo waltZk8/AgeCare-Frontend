@@ -4,6 +4,9 @@ import '../../../core/utils/civil_date.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/domain/enums.dart';
+import '../../auth/presentation/providers/session_provider.dart';
+import '../../notifications/reminder_settings.dart';
 import '../../../core/providers/core_providers.dart';
 import '../data/routine_repository.dart';
 import 'routine_controller.dart';
@@ -176,6 +179,9 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
                   const SizedBox(height: 8),
                   const Text(
                       'Horarios de Santiago de Chile. Actualiza para ver los cambios de otros integrantes.'),
+                  if (ref.watch(sessionProvider).valueOrNull?.profile !=
+                      RoleType.doctor)
+                    ReminderSettings(widget.patientId),
                   const SizedBox(height: 16),
                   Row(children: [
                     IconButton(

@@ -132,6 +132,44 @@ void main() {
     expect(await storage.readTokens(), isNull);
   });
 
+  testWidgets('un cierre remoto sin respuesta se cancela a los tres segundos',
+      (t) async {
+    final storage = TokenStorage();
+    await storage.saveTokens(accessToken: 'old', refreshToken: 'refresh');
+    final waiting = Completer<ResponseBody>();
+    final refresh = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    CancelToken? cancel;
+    Object? authorization;
+    DioException? failure;
+    refresh.interceptors.add(InterceptorsWrapper(onError: (error, handler) {
+      failure = error;
+      handler.next(error);
+    }));
+    refresh.httpClientAdapter = _Adapter((options) {
+      cancel = options.cancelToken;
+      authorization = options.headers['Authorization'];
+      return waiting.future;
+    });
+    final client = ApiClient(tokenStorage: storage, refreshClient: refresh);
+    addTearDown(client.dispose);
+    bool? confirmed;
+    unawaited(client
+        .logoutRemote(await storage.readTokens())
+        .then((value) => confirmed = value));
+    await t.pump(const Duration(milliseconds: 1));
+    expect(await storage.readTokens(), isNull);
+    expect(confirmed, isNull, reason: failure.toString());
+    expect(cancel, isNotNull);
+    expect(authorization, 'Bearer old');
+    await t.pump(const Duration(seconds: 3));
+    expect(confirmed, false);
+    expect(cancel!.isCancelled, true);
+    await storage.saveTokens(accessToken: 'new', refreshToken: 'new-refresh');
+    waiting.complete(jsonReply(200, {}));
+    await t.pump();
+    expect(await storage.accessToken, 'new');
+  });
+
   test('el enlace de invitación debe pertenecer a AgeCare', () {
     const token = 'abcdefghijklmnopqrstuvwxyz0123456789_ABC';
     expect(

@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/reminders/reminder_service.dart';
+import '../../core/domain/enums.dart';
+import '../auth/presentation/providers/session_provider.dart';
+import '../notifications/reminder_settings.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/utils/request_id.dart';
 import '../../core/utils/civil_date.dart';
@@ -106,7 +109,6 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
   final _cancel = CancelToken();
   late final MedicationRepository _repo;
   Map<String, dynamic>? _data, _original, _pending;
-  bool _reminderBusy = false;
   String? _reminderMessage;
   String? _message, _date;
   int _page = 1;
@@ -148,23 +150,23 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
     if (e is ApiException && [401, 403, 404].contains(e.statusCode)) {
       _data = null;
       try {
-        await ref.read(reminderServiceProvider).disable(widget.patientId);
-      } catch (_) {
-        if (mounted) {
-          _reminderMessage =
-              'No pudimos retirar los avisos locales. Desactiva las notificaciones de AgeCare en el dispositivo hasta recuperar la conexión.';
-        }
-      }
-      if (!mounted) return;
-      try {
         await _repo.membership(widget.patientId, _cancel);
         if (!mounted) return;
+        unawaited(_syncReminders());
         _message =
             'No está disponible este módulo o permiso. Actualiza el listado antes de continuar.';
       } catch (check) {
         if (!mounted) return;
-        if (check is ApiException &&
-            [401, 403, 404].contains(check.statusCode)) {
+        if (check is ApiException && [403, 404].contains(check.statusCode)) {
+          try {
+            await ref.read(reminderServiceProvider).disable(widget.patientId);
+          } catch (_) {
+            if (mounted) {
+              _reminderMessage =
+                  'No pudimos retirar los recordatorios. Revisa los avisos del teléfono.';
+            }
+          }
+          if (!mounted) return;
           _lost = true;
           _original = null;
           _pending = null;
@@ -207,7 +209,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
 
   String _reminderStatus(ReminderResult r) => !r.permitted
       ? 'No hay permiso para notificaciones. Los avisos no están activados.'
-      : '${r.scheduled} avisos de revisión programados para las próximas 24 horas, de ${r.available} tomas próximas. El sistema puede retrasarlos; vuelve a abrir la agenda para actualizarlos.';
+      : '${r.scheduled} recordatorios programados de ${r.available} próximos.';
   Future<void> _syncReminders() async {
     try {
       final r =
@@ -218,41 +220,6 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
         _reminderMessage =
             'No se pudieron actualizar los avisos locales. Revisa los permisos y la conexión.';
       }
-    }
-  }
-
-  Future<void> _enableReminders() async {
-    if (_busy || _reminderBusy) return;
-    setState(() => _reminderBusy = true);
-    try {
-      final r =
-          await ref.read(reminderServiceProvider).enable(widget.patientId);
-      if (mounted) _reminderMessage = _reminderStatus(r);
-    } catch (_) {
-      if (mounted) {
-        _reminderMessage =
-            'No se pudieron programar avisos. Revisa permisos y conexión antes de depender de ellos.';
-      }
-    } finally {
-      if (mounted) setState(() => _reminderBusy = false);
-    }
-  }
-
-  Future<void> _disableReminders() async {
-    if (_busy || _reminderBusy) return;
-    setState(() => _reminderBusy = true);
-    try {
-      await ref.read(reminderServiceProvider).disable(widget.patientId);
-      if (mounted) {
-        _reminderMessage = 'Avisos locales de este círculo desactivados.';
-      }
-    } catch (_) {
-      if (mounted) {
-        _reminderMessage =
-            'No pudimos confirmar la desactivación. Revisa las notificaciones de la app.';
-      }
-    } finally {
-      if (mounted) setState(() => _reminderBusy = false);
     }
   }
 
@@ -444,19 +411,9 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
             selected: _doses,
             onSelected: _busy ? null : (_) => _switch(true))
       ]),
-      if (_data?['can_record_doses'] == true)
-        Wrap(spacing: 12, children: [
-          OutlinedButton(
-              key: const Key('med-enable-reminders'),
-              onPressed: _busy || _reminderBusy ? null : _enableReminders,
-              child: const Text('Activar avisos de revisión')),
-          TextButton(
-              key: const Key('med-disable-reminders'),
-              onPressed: _busy || _reminderBusy ? null : _disableReminders,
-              child: const Text('Desactivar avisos'))
-        ]),
-      if (_reminderMessage != null)
-        Text(_reminderMessage!, key: const Key('med-local-reminders-status')),
+      if (ref.watch(sessionProvider).valueOrNull?.profile != RoleType.doctor)
+        ReminderSettings(widget.patientId, keyPrefix: 'med'),
+      if (_reminderMessage != null) Text(_reminderMessage!),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null) Text(_message!, key: const Key('med-feedback')),
       if (_data == null && !_busy)

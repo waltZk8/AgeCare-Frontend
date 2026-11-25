@@ -12,6 +12,9 @@ class ApiClient {
   final Dio _refreshDio;
   final TokenStorage _tokenStorage;
   final _expired = StreamController<void>.broadcast();
+  final _careChanges = StreamController<String>.broadcast();
+  static final _careMutation =
+      RegExp(r'^/patients/([^/]+)/(activities|controls|medications)(?:/|$)');
   Future<bool>? _refreshing;
   int _generation = 0;
   CancelToken _requests = CancelToken();
@@ -44,10 +47,18 @@ class ApiClient {
                 receiveTimeout: const Duration(seconds: 20))) {
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
-        options.extra['session_generation'] = _generation;
+        final generation = _generation;
+        options.extra['session_generation'] = generation;
         if (!_isPublic(options.path)) {
-          final token = await _tokenStorage.accessToken;
           options.cancelToken ??= _requests;
+          final token = await _tokenStorage.accessToken;
+          if (generation != _generation) {
+            handler.reject(DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+                message: 'La sesión cambió.'));
+            return;
+          }
           if (token != null) options.headers['Authorization'] = 'Bearer $token';
         }
         handler.next(options);
@@ -61,6 +72,15 @@ class ApiClient {
               type: DioExceptionType.cancel,
               message: 'La sesión cambió.'));
           return;
+        }
+        final request = response.requestOptions;
+        if (['POST', 'PATCH', 'DELETE'].contains(request.method) &&
+            (response.statusCode ?? 0) < 300) {
+          final patient =
+              _careMutation.firstMatch(Uri.parse(request.path).path)?.group(1);
+          if (patient != null && !_careChanges.isClosed) {
+            _careChanges.add(patient);
+          }
         }
         handler.next(response);
       },
@@ -107,6 +127,7 @@ class ApiClient {
 
   bool _isPublic(String path) => _public.contains(Uri.parse(path).path);
   Stream<void> get sessionExpired => _expired.stream;
+  Stream<String> get careChanges => _careChanges.stream;
 
   Future<void> clearLocalSession() async {
     AppDiagnostics.clear();
@@ -159,13 +180,23 @@ class ApiClient {
   Future<bool> logoutRemote(Map<String, String>? tokens) async {
     await clearLocalSession();
     if (tokens == null) return true;
+    final cancel = CancelToken();
     try {
-      await _refreshDio.post('/auth/logout',
-          data: {'refresh_token': tokens['refresh_token']},
-          options: Options(
-              headers: {'Authorization': 'Bearer ${tokens['access_token']}'}));
+      await _refreshDio
+          .post('/auth/logout',
+              data: {'refresh_token': tokens['refresh_token']},
+              cancelToken: cancel,
+              options: Options(headers: {
+                'Authorization': 'Bearer ${tokens['access_token']}'
+              }))
+          .timeout(const Duration(seconds: 3), onTimeout: () {
+        cancel.cancel();
+        throw TimeoutException('Cierre remoto sin confirmar');
+      });
       return true;
     } on DioException {
+      return false;
+    } on TimeoutException {
       return false;
     }
   }
@@ -175,5 +206,6 @@ class ApiClient {
     dio.close();
     _refreshDio.close();
     _expired.close();
+    _careChanges.close();
   }
 }

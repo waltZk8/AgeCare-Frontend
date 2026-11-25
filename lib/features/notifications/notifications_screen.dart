@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/network/api_exception.dart';
 import '../auth/presentation/providers/session_provider.dart';
+import 'phone_push_settings.dart';
 
 abstract interface class NoticesRepository {
   Future<Map<String, dynamic>> load(CancelToken cancel);
@@ -150,7 +151,9 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
           skipLoadingOnRefresh: false,
           skipLoadingOnReload: false,
           loading: () => const CircularProgressIndicator(),
-          error: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+          error: (_, __) =>
+              ListView(padding: const EdgeInsets.all(20), children: [
+            const PhonePushSettings(),
             const Text('No pudimos actualizar tus avisos.'),
             TextButton(
                 onPressed: () => ref.invalidate(noticesFeedProvider),
@@ -165,7 +168,8 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
               const Text('Novedades de tus círculos',
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
               const Text(
-                  'Esta bandeja consulta los registros al abrirla o actualizarla. No es un servicio de emergencias ni confirma la entrega de notificaciones remotas.'),
+                  'Aquí puedes revisar los avisos de tus círculos. AgeCare no es un servicio de emergencias.'),
+              const PhonePushSettings(),
               const SizedBox(height: 12),
               Text(data['scope'] as String? ?? ''),
               if (_error != null)
