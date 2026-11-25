@@ -26,17 +26,53 @@ class AppTheme {
       tertiary: AppColors.brandGold,
       onTertiary: AppColors.textPrimary,
     );
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       fontFamily: 'NunitoSans',
       scaffoldBackgroundColor: scheme.surface,
+    );
+    final shape =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    return base.copyWith(
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          minimumSize: const Size.fromHeight(52),
+          shape: shape,
+          textStyle: base.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          shape: shape,
+        ),
+      ),
       cardTheme: CardThemeData(
+        color: scheme.surfaceContainer,
         elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: scheme.outlineVariant),
+          side: BorderSide(
+              color: highContrast ? scheme.outline : scheme.outlineVariant),
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surface,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              fontFamily: 'NunitoSans',
+              fontSize: 11.5,
+              height: 1.1,
+              color: scheme.onSurface,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w800
+                  : FontWeight.w600,
+            )),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -53,16 +89,19 @@ class AppTheme {
       AgeCareAccent.teal => const Color(0xFFD5F0E8),
       AgeCareAccent.plum => const Color(0xFFF4DEF2),
     };
-    final scheme =
-        ColorScheme.fromSeed(seedColor: AppColors.brandBlue).copyWith(
+    final scheme = ColorScheme.fromSeed(
+      seedColor: accent == AgeCareAccent.brand ? AppColors.brandBlue : primary,
+      contrastLevel: highContrast ? .5 : 0,
+    ).copyWith(
       primary: primary,
       onPrimary: Colors.white,
       primaryContainer: tint,
       onPrimaryContainer: primary,
       secondary: AppColors.brandLavender,
       onSecondary: AppColors.textPrimary,
-      secondaryContainer: AppColors.brandSoft,
-      onSecondaryContainer: AppColors.brandIndigo,
+      secondaryContainer:
+          accent == AgeCareAccent.brand ? AppColors.brandSoft : tint,
+      onSecondaryContainer: primary,
       tertiary: AppColors.brandGold,
       onTertiary: AppColors.textPrimary,
       tertiaryContainer: AppColors.goldSoft,
@@ -71,7 +110,7 @@ class AppTheme {
       onError: Colors.white,
       errorContainer: AppColors.attention100,
       onErrorContainer: AppColors.textPrimary,
-      surface: AppColors.surfaceCard,
+      surface: AppColors.surface,
       onSurface: highContrast ? Colors.black : AppColors.textPrimary,
       surfaceContainerLow: AppColors.surfaceBg,
       surfaceContainer: AppColors.surfaceSunken,
@@ -127,14 +166,14 @@ class AppTheme {
           style: TextButton.styleFrom(
               foregroundColor: primary, minimumSize: const Size(48, 48))),
       navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: AppColors.surfaceCard,
+          backgroundColor: AppColors.surface,
           surfaceTintColor: Colors.transparent,
           elevation: 2,
           shadowColor: AppColors.cardShadow,
           indicatorColor: tint,
-          // Una etiqueta larga se achica antes que partirse o recortarse.
           labelTextStyle: WidgetStateProperty.resolveWith((states) =>
               text.labelMedium?.copyWith(
+                  fontFamily: 'NunitoSans',
                   fontSize: 11.5,
                   height: 1.1,
                   color: states.contains(WidgetState.selected)
@@ -144,13 +183,13 @@ class AppTheme {
                       ? FontWeight.w800
                       : FontWeight.w600))),
       chipTheme: base.chipTheme.copyWith(
-          backgroundColor: AppColors.surfaceCard,
+          backgroundColor: AppColors.surface,
           selectedColor: tint,
           labelStyle: text.labelLarge?.copyWith(color: primary),
           side: const BorderSide(color: AppColors.border)),
       inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: AppColors.surfaceCard,
+          fillColor: AppColors.surface,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           border: OutlineInputBorder(

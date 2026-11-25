@@ -151,7 +151,7 @@ class CircleOverview extends ConsumerWidget {
               final control = data['next_control'] as Map?;
               // El icono viaja en una pastilla del color de su sección.
               Widget card(String title, IconData icon, List<Widget> children,
-                      {Color? color, Color tone = AppColors.chatSoft}) =>
+                      {Color? color, SectionTone tone = SectionTone.chat}) =>
                   Card(
                       color: color,
                       child: Padding(
@@ -163,7 +163,7 @@ class CircleOverview extends ConsumerWidget {
                                     alignment: AlignmentDirectional.centerStart,
                                     child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                            color: tone,
+                                            color: tone.tint(context),
                                             borderRadius:
                                                 BorderRadius.circular(12)),
                                         child: Padding(
@@ -183,24 +183,29 @@ class CircleOverview extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
                     if (data['agenda_available'] == true)
-                      card('Actividades pendientes',
-                          Icons.calendar_month_outlined, tone: AppColors.agendaSoft, [
-                        if (activities.isEmpty)
-                          const Text(
-                              'No hay actividades pendientes registradas para hoy.'),
-                        for (final item in activities) ...[
-                          Text('${item['activity_time']} · ${item['title']}'),
-                          CareTiming(
-                              date: data['date'] ?? '',
-                              time: item['activity_time']),
-                        ],
-                        if (data['more_activities'] == true)
-                          const Text('Hay más actividades. Consulta Agenda.'),
-                      ]),
+                      card(
+                          'Actividades pendientes',
+                          Icons.calendar_month_outlined,
+                          tone: SectionTone.agenda,
+                          [
+                            if (activities.isEmpty)
+                              const Text(
+                                  'No hay actividades pendientes registradas para hoy.'),
+                            for (final item in activities) ...[
+                              Text(
+                                  '${item['activity_time']} · ${item['title']}'),
+                              CareTiming(
+                                  date: data['date'] ?? '',
+                                  time: item['activity_time']),
+                            ],
+                            if (data['more_activities'] == true)
+                              const Text(
+                                  'Hay más actividades. Consulta Agenda.'),
+                          ]),
                     card(
                         'Medicamentos por revisar',
                         Icons.medication_outlined,
-                        tone: AppColors.healthSoft,
+                        tone: SectionTone.health,
                         [
                           if (doses.isEmpty)
                             const Text(
@@ -227,13 +232,17 @@ class CircleOverview extends ConsumerWidget {
                         color: onMedication != null
                             ? Theme.of(context).colorScheme.primaryContainer
                             : null),
-                    card('Próximo control registrado',
-                        Icons.event_note_outlined, tone: AppColors.photosSoft, [
-                      if (control != null) CareTiming(date: control['date']),
-                      Text(control == null
-                          ? 'No hay controles futuros registrados.'
-                          : '${control['date']} · ${control['notes']}'),
-                    ]),
+                    card(
+                        'Próximo control registrado',
+                        Icons.event_note_outlined,
+                        tone: SectionTone.photos,
+                        [
+                          if (control != null)
+                            CareTiming(date: control['date']),
+                          Text(control == null
+                              ? 'No hay controles futuros registrados.'
+                              : '${control['date']} · ${control['notes']}'),
+                        ]),
                     Text(data['scope'] as String? ?? ''),
                     Align(
                         alignment: Alignment.centerRight,

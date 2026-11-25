@@ -54,7 +54,9 @@ void main() {
             home: PatientWorkspaceScreen(
                 patientId: 'qa', initialSection: 'chat'))));
     await t.pumpAndSettle();
-    await t.tap(find.text('🖼️ Fotos'));
+    final photos = find.byKey(const Key('communication-photos'));
+    expect(photos.hitTestable(), findsOneWidget);
+    await t.tap(photos);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('photos-pick')));
     await t.pump();

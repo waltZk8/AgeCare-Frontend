@@ -98,14 +98,27 @@ void main() {
                     onDraftChanged: (_) {})))));
     await t.pump();
     await t.pump();
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    final preview = find.byKey(const ValueKey('preview-foto'));
+    expect(
+        find.descendant(
+            of: preview, matching: find.byType(LinearProgressIndicator)),
+        findsOneWidget);
+    final loadingSize = t.getSize(preview);
     media.content.complete(base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='));
     await t.pumpAndSettle();
-    final image = find.bySemanticsLabel('Foto adjunta del círculo');
-    await t.ensureVisible(image);
+    final image = find.descendant(
+        of: preview,
+        matching: find.bySemanticsLabel('Foto adjunta del círculo'));
+    await t.ensureVisible(preview);
     await t.pumpAndSettle();
-    await t.tap(image);
+    for (final size in [t.getSize(image), loadingSize]) {
+      expect(size.width, inInclusiveRange(160, 280));
+      expect(size.height, inInclusiveRange(120, 220));
+    }
+    final touchableImage = image.hitTestable();
+    expect(touchableImage, findsOneWidget);
+    await t.tap(touchableImage);
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('Foto del círculo'), findsOneWidget);

@@ -25,12 +25,16 @@ class ChatPanel extends ConsumerStatefulWidget {
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   final bool allowPhoto;
+  final bool elder;
+  final Widget? sectionSwitch;
   const ChatPanel(
       {super.key,
       required this.patientId,
       this.initialDraft,
       this.initialTemplate,
       this.allowPhoto = false,
+      this.elder = false,
+      this.sectionSwitch,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -327,26 +331,28 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, limits) {
-      // En teléfono el espacio es para los mensajes: la nota larga se guarda
-      // detrás del icono de ayuda y el título ocupa una sola línea.
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
       final compact = limits.maxHeight < 760;
+      final tight = limits.maxHeight < 340;
       const note =
           'Visible para los integrantes autorizados. Se actualiza cada 15 segundos mientras estás aquí.';
       return Column(children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
             child: Row(children: [
-              const Expanded(
-                  child: Text('Chat del círculo',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w800, fontSize: 17))),
-              if (compact)
+              Expanded(
+                child: widget.sectionSwitch ??
+                    Text(
+                      tight ? 'Chat' : 'Chat del círculo',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+              ),
+              if (compact && !tight)
                 IconButton(
                     tooltip: note,
-                    onPressed: () =>
-                        ScaffoldMessenger.of(context).showSnackBar(
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text(note)),
                         ),
                     icon: const Icon(Icons.info_outline)),
@@ -360,184 +366,215 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
             ])),
         if (!compact)
           const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(note)),
-        if (_chat.error != null)
-          Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(_chat.error!,
-                  key: const Key('chat-load-error'),
-                  semanticsLabel: _chat.error)),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text(note)),
+        if (_chat.error != null && _chat.messages.isNotEmpty)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: limits.maxHeight * .28),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(_chat.error!, key: const Key('chat-load-error')),
+              ),
+            ),
+          ),
         if (_chat.loading) const LinearProgressIndicator(),
         if (_chat.page > 1 || _chat.messages.length == 30)
-          Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton(
-                    key: const Key('chat-newer'),
-                    onPressed: _chat.page > 1 && !_chat.loading
-                        ? () => _chat.load(requestedPage: _chat.page - 1)
-                        : null,
-                    child: const Text('Más recientes')),
-                Text('Página ${_chat.page}'),
-                TextButton(
-                    key: const Key('chat-older'),
-                    onPressed: _chat.messages.length == 30 && !_chat.loading
-                        ? () => _chat.load(requestedPage: _chat.page + 1)
-                        : null,
-                    child: const Text('Anteriores')),
-              ]),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconButton(
+                key: const Key('chat-newer'),
+                tooltip: 'Más recientes',
+                onPressed: _chat.page > 1 && !_chat.loading
+                    ? () => _chat.load(requestedPage: _chat.page - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left)),
+            Text('Página ${_chat.page}'),
+            IconButton(
+                key: const Key('chat-older'),
+                tooltip: 'Anteriores',
+                onPressed: _chat.messages.length == 30 && !_chat.loading
+                    ? () => _chat.load(requestedPage: _chat.page + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right)),
+          ]),
         Expanded(
-            child: _chat.messages.isEmpty
-                ? Center(
-                    child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Text(_chat.loading
-                            ? 'Cargando mensajes…'
-                            : _chat.error != null
-                                ? 'No hay historial disponible para mostrar.'
+            child: _chat.error != null && _chat.messages.isEmpty
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child:
+                        Text(_chat.error!, key: const Key('chat-load-error')))
+                : _chat.messages.isEmpty
+                    ? Center(
+                        child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Text(_chat.loading
+                                ? 'Cargando mensajes…'
                                 : _chat.page == 1
                                     ? 'Todavía no hay mensajes en este círculo.'
                                     : 'No hay más mensajes en esta página.')))
-                : ListView.builder(
-                    key: const Key('chat-messages'),
-                    reverse: true,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _chat.messages.length,
-                    itemBuilder: (context, index) {
-                      final m =
-                          _chat.messages[_chat.messages.length - 1 - index];
-                      final local = MaterialLocalizations.of(context);
-                      return Align(
-                          alignment: m.isMine
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                              key: Key('message-${m.id}'),
-                              constraints: const BoxConstraints(maxWidth: 560),
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                  color: m.isMine
-                                      ? AppColors.chatSoft
-                                      : Colors.white,
-                                  border: Border.all(
+                    : ListView.builder(
+                        key: const Key('chat-messages'),
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        itemCount: _chat.messages.length,
+                        itemBuilder: (context, index) {
+                          final m =
+                              _chat.messages[_chat.messages.length - 1 - index];
+                          final local = MaterialLocalizations.of(context);
+                          return Align(
+                              alignment: m.isMine
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: Container(
+                                  key: Key('message-${m.id}'),
+                                  constraints: BoxConstraints(
+                                      maxWidth: limits.maxWidth >= 720
+                                          ? 560
+                                          : limits.maxWidth * .82),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
                                       color: m.isMine
-                                          ? AppColors.blueSoft
-                                          : AppColors.border),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                        color: AppColors.cardShadow,
-                                        blurRadius: 6,
-                                        offset: Offset(0, 2)),
-                                  ],
-                                  borderRadius: BorderRadius.only(
-                                      topLeft: const Radius.circular(16),
-                                      topRight: const Radius.circular(16),
-                                      bottomLeft: Radius.circular(
-                                          m.isMine ? 16 : 4),
-                                      bottomRight: Radius.circular(
-                                          m.isMine ? 4 : 16))),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(m.authorLabel,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    if (!m.isMine)
-                                      ReportAction(
-                                          contentType: 'message',
-                                          contentRef: m.id),
-                                    if (m.text.isNotEmpty)
-                                      SelectableText(m.text),
-                                    if (m.attachmentKind != null)
-                                      if (!m.canViewAttachment ||
-                                          kIsWeb ||
-                                          _chat.error != null)
-                                        const Text(
-                                            'Adjunto no disponible en esta vista.')
-                                      else if (m.attachmentKind == 'audio' &&
-                                          _activeVoice == m.id)
-                                        ChatAttachmentDialog(
-                                          key: ValueKey(m.id),
-                                          patientId: widget.patientId,
-                                          message: m,
-                                          onClose: () => setState(
-                                              () => _activeVoice = null),
-                                        )
-                                      else if (m.attachmentKind == 'image')
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            InkWell(
-                                                onTap: _voiceDraft ||
-                                                        _photo != null ||
-                                                        _photoBusy
-                                                    ? null
-                                                    : () => _openImage(m),
-                                                child: ChatAttachmentDialog(
-                                                  key: ValueKey(
-                                                      'preview-${m.id}'),
-                                                  patientId: widget.patientId,
-                                                  message: m,
-                                                  photoPreview: true,
-                                                )),
-                                            TextButton(
+                                          ? SectionTone.chat.tint(context)
+                                          : colors.surface,
+                                      border: Border.all(
+                                          color: colors.outlineVariant),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                            color: AppColors.cardShadow,
+                                            blurRadius: 6,
+                                            offset: Offset(0, 2)),
+                                      ],
+                                      borderRadius: BorderRadius.only(
+                                          topLeft: const Radius.circular(16),
+                                          topRight: const Radius.circular(16),
+                                          bottomLeft: Radius.circular(
+                                              m.isMine ? 16 : 4),
+                                          bottomRight: Radius.circular(
+                                              m.isMine ? 4 : 16))),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (m.isMine)
+                                          Text(m.authorLabel,
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold))
+                                        else
+                                          Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Flexible(
+                                                    child: Text(m.authorLabel,
+                                                        style: const TextStyle(
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold))),
+                                                ReportAction(
+                                                    contentType: 'message',
+                                                    contentRef: m.id,
+                                                    compact: true),
+                                              ]),
+                                        if (m.text.isNotEmpty)
+                                          SelectableText(m.text,
+                                              style: widget.elder
+                                                  ? const TextStyle(
+                                                      fontSize: 20)
+                                                  : null),
+                                        if (m.attachmentKind != null)
+                                          if (!m.canViewAttachment ||
+                                              kIsWeb ||
+                                              _chat.error != null)
+                                            const Text(
+                                                'Adjunto no disponible en esta vista.')
+                                          else if (m.attachmentKind ==
+                                                  'audio' &&
+                                              _activeVoice == m.id)
+                                            ChatAttachmentDialog(
+                                              key: ValueKey(m.id),
+                                              patientId: widget.patientId,
+                                              message: m,
+                                              onClose: () => setState(
+                                                  () => _activeVoice = null),
+                                            )
+                                          else if (m.attachmentKind == 'image')
+                                            Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                InkWell(
+                                                    onTap: _voiceDraft ||
+                                                            _photo != null ||
+                                                            _photoBusy
+                                                        ? null
+                                                        : () => _openImage(m),
+                                                    child: ChatAttachmentDialog(
+                                                      key: ValueKey(
+                                                          'preview-${m.id}'),
+                                                      patientId:
+                                                          widget.patientId,
+                                                      message: m,
+                                                      photoPreview: true,
+                                                    )),
+                                                TextButton(
+                                                  key: Key(
+                                                      'chat-attachment-${m.id}'),
+                                                  onPressed: _voiceDraft ||
+                                                          _photo != null ||
+                                                          _photoBusy
+                                                      ? null
+                                                      : () => _openImage(m),
+                                                  child: const Text('Ver foto'),
+                                                ),
+                                              ],
+                                            )
+                                          else
+                                            TextButton.icon(
                                               key: Key(
                                                   'chat-attachment-${m.id}'),
+                                              icon: Icon(
+                                                  m.attachmentKind == 'audio'
+                                                      ? Icons.play_arrow
+                                                      : Icons.photo_outlined),
+                                              label: Text(
+                                                  m.attachmentKind == 'audio'
+                                                      ? 'Nota de voz'
+                                                      : 'Ver foto'),
                                               onPressed: _voiceDraft ||
                                                       _photo != null ||
                                                       _photoBusy
                                                   ? null
-                                                  : () => _openImage(m),
-                                              child: const Text('Ver foto'),
+                                                  : () {
+                                                      if (m.attachmentKind ==
+                                                          'audio') {
+                                                        setState(() =>
+                                                            _activeVoice =
+                                                                m.id);
+                                                      } else {
+                                                        setState(() =>
+                                                            _activeVoice =
+                                                                null);
+                                                        showDialog<void>(
+                                                          context: context,
+                                                          builder: (_) =>
+                                                              ChatAttachmentDialog(
+                                                            patientId: widget
+                                                                .patientId,
+                                                            message: m,
+                                                          ),
+                                                        );
+                                                      }
+                                                    },
                                             ),
-                                          ],
-                                        )
-                                      else
-                                        TextButton.icon(
-                                          key: Key('chat-attachment-${m.id}'),
-                                          icon: Icon(m.attachmentKind == 'audio'
-                                              ? Icons.play_arrow
-                                              : Icons.photo_outlined),
-                                          label: Text(
-                                              m.attachmentKind == 'audio'
-                                                  ? 'Nota de voz'
-                                                  : 'Ver foto'),
-                                          onPressed: _voiceDraft ||
-                                                  _photo != null ||
-                                                  _photoBusy
-                                              ? null
-                                              : () {
-                                                  if (m.attachmentKind ==
-                                                      'audio') {
-                                                    setState(() =>
-                                                        _activeVoice = m.id);
-                                                  } else {
-                                                    setState(() =>
-                                                        _activeVoice = null);
-                                                    showDialog<void>(
-                                                      context: context,
-                                                      builder: (_) =>
-                                                          ChatAttachmentDialog(
-                                                        patientId:
-                                                            widget.patientId,
-                                                        message: m,
-                                                      ),
-                                                    );
-                                                  }
-                                                },
-                                        ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                        '${local.formatCompactDate(m.createdAt)} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(m.createdAt))}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall),
-                                  ])));
-                    })),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                            '${local.formatCompactDate(m.createdAt)} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(m.createdAt))}',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall),
+                                      ])));
+                        })),
         if (_chat.loaded && !_chat.canSend && _chat.error == null)
           const Padding(
               padding: EdgeInsets.all(16),
@@ -554,7 +591,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                       )
                     : _photo != null
                         ? _photoComposer(_photo!)
-                        : _composer(compact),
+                        : _composer(limits.maxHeight * .5),
               )),
       ]);
     });
@@ -568,86 +605,160 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
             patientId: widget.patientId, message: message));
   }
 
-  Widget _composer(bool compact) => DecoratedBox(
-      // La zona de escritura se apoya en una superficie propia para separarla
-      // de los mensajes sin añadir una línea dura.
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.cardShadow,
-              blurRadius: 10,
-              offset: Offset(0, -2)),
-        ],
-      ),
-      child: SafeArea(
-      top: false,
-      child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (_chat.sendError != null)
-              Text(_chat.sendError!, key: const Key('chat-send-error')),
-            if (_photoError != null)
-              Semantics(liveRegion: true, child: Text(_photoError!)),
-            TextField(
-                key: const Key('chat-draft'),
-                controller: _draft,
-                maxLength: 2000 - (_template?.length ?? 0),
-                minLines: 1,
-                maxLines: compact ? 2 : 4,
-                readOnly: _chat.sending || _chat.hasPendingSend,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                    labelText:
-                        _template?.trim().replaceFirst(RegExp(r':$'), '') ??
-                            'Mensaje al círculo',
-                    hintText: _template == null
-                        ? 'Escribe tu mensaje'
-                        : 'Escribe lo que quieres compartir')),
-            Row(children: [
-              if (!kIsWeb && widget.allowPhoto)
-                IconButton(
-                  key: const Key('chat-photo'),
-                  tooltip: hasCircleRecovery(ref, widget.patientId, 'chat')
-                      ? 'Recuperar foto seleccionada'
-                      : 'Adjuntar foto',
-                  onPressed: _photoBusy ||
-                          _chat.sending ||
-                          _chat.loading ||
-                          _chat.hasPendingSend
-                      ? null
-                      : _pickPhoto,
-                  icon: const Icon(Icons.photo_outlined),
-                ),
-              if (!kIsWeb)
-                IconButton(
-                  key: const Key('chat-voice'),
-                  tooltip: 'Grabar nota de voz',
-                  onPressed: _photoBusy ||
-                          _chat.sending ||
-                          _chat.loading ||
-                          _chat.hasPendingSend
-                      ? null
-                      : _voiceNote,
-                  icon: const Icon(Icons.mic_none),
-                ),
-              Expanded(
-                  child: ElevatedButton(
-                      key: const Key('chat-send'),
-                      onPressed: _photoBusy || _chat.sending || _chat.loading
-                          ? null
-                          : _send,
-                      child: Text(_chat.sending
-                          ? 'Confirmando envío…'
-                          : _chat.hasPendingSend
-                              ? 'Reintentar mismo envío'
-                              : 'Enviar mensaje'))),
-            ]),
-            if (_chat.hasPendingSend && !_chat.sending)
-              TextButton(
-                  onPressed: _discardRetry,
-                  child: const Text('Descartar reintento')),
-          ]))));
+  Widget _composer(double availableHeight) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final target = widget.elder ? 56.0 : 48.0;
+    final iconSize = widget.elder ? 28.0 : 24.0;
+    final fontSize = widget.elder ? 20.0 : 16.0;
+    const lineHeight = 1.15;
+    final lineSize =
+        MediaQuery.textScalerOf(context).scale(fontSize) * lineHeight;
+    final fieldPadding = ((target - lineSize) / 2).clamp(8.0, target / 2);
+    const composerPadding = EdgeInsets.fromLTRB(8, 6, 8, 6);
+    final expandedText = lineSize > fontSize * lineHeight * 1.25;
+    final fourLineHeight =
+        4 * lineSize + 2 * fieldPadding + composerPadding.vertical;
+    final maxLines = expandedText && fourLineHeight > availableHeight ? 2 : 4;
+    final iconStyle = IconButton.styleFrom(
+      minimumSize: Size.square(target),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.padded,
+    );
+    final limit = 2000 - (_template?.length ?? 0);
+    return DecoratedBox(
+        decoration: BoxDecoration(
+          color: SectionTone.chat.tint(context),
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: SafeArea(
+            top: false,
+            child: Padding(
+                padding: composerPadding,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_template != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                          child: Text(
+                              _template!.trim().replaceFirst(RegExp(r':$'), ''),
+                              style: theme.textTheme.labelLarge),
+                        ),
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (!kIsWeb && widget.allowPhoto)
+                              IconButton(
+                                key: const Key('chat-photo'),
+                                style: iconStyle,
+                                iconSize: iconSize,
+                                tooltip: hasCircleRecovery(
+                                        ref, widget.patientId, 'chat')
+                                    ? 'Recuperar foto seleccionada'
+                                    : 'Adjuntar foto',
+                                onPressed: _photoBusy ||
+                                        _chat.sending ||
+                                        _chat.loading ||
+                                        _chat.hasPendingSend
+                                    ? null
+                                    : _pickPhoto,
+                                icon: const Icon(Icons.photo_outlined),
+                              ),
+                            if (!kIsWeb)
+                              IconButton(
+                                key: const Key('chat-voice'),
+                                style: iconStyle,
+                                iconSize: iconSize,
+                                tooltip: 'Grabar nota de voz',
+                                onPressed: _photoBusy ||
+                                        _chat.sending ||
+                                        _chat.loading ||
+                                        _chat.hasPendingSend
+                                    ? null
+                                    : _voiceNote,
+                                icon: const Icon(Icons.mic_none),
+                              ),
+                            Expanded(
+                              child: Semantics(
+                                label: 'Mensaje al círculo',
+                                child: TextField(
+                                  key: const Key('chat-draft'),
+                                  controller: _draft,
+                                  maxLength: limit,
+                                  minLines: 1,
+                                  maxLines: maxLines,
+                                  keyboardType: TextInputType.multiline,
+                                  textInputAction: TextInputAction.newline,
+                                  readOnly:
+                                      _chat.sending || _chat.hasPendingSend,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontSize: fontSize,
+                                    height: lineHeight,
+                                  ),
+                                  buildCounter: (_,
+                                          {required currentLength,
+                                          required isFocused,
+                                          required maxLength}) =>
+                                      null,
+                                  decoration: InputDecoration(
+                                    hintText: 'Mensaje',
+                                    hintMaxLines: 1,
+                                    fillColor: colors.surface,
+                                    contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: fieldPadding),
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.filled(
+                              key: const Key('chat-send'),
+                              style: iconStyle,
+                              iconSize: iconSize,
+                              tooltip: _chat.sending
+                                  ? 'Confirmando envío…'
+                                  : _chat.hasPendingSend
+                                      ? 'Reintentar mismo envío'
+                                      : 'Enviar mensaje',
+                              onPressed:
+                                  _photoBusy || _chat.sending || _chat.loading
+                                      ? null
+                                      : _send,
+                              icon: Icon(_chat.hasPendingSend
+                                  ? Icons.refresh_rounded
+                                  : Icons.send_rounded),
+                            ),
+                          ]),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _draft,
+                        builder: (context, value, _) {
+                          final count = value.text.characters.length;
+                          if (count < limit - 200) {
+                            return const SizedBox.shrink();
+                          }
+                          return Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Text('$count/$limit',
+                                semanticsLabel: '$count de $limit caracteres',
+                                style: theme.textTheme.bodySmall),
+                          );
+                        },
+                      ),
+                      if (_chat.sendError != null)
+                        Semantics(
+                            liveRegion: true,
+                            child: Text(_chat.sendError!,
+                                key: const Key('chat-send-error'))),
+                      if (_photoError != null)
+                        Semantics(liveRegion: true, child: Text(_photoError!)),
+                      if (_chat.hasPendingSend && !_chat.sending)
+                        TextButton(
+                            onPressed: _discardRetry,
+                            child: const Text('Descartar reintento')),
+                    ]))));
+  }
 }

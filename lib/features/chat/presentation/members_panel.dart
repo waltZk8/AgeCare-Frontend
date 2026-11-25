@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/domain/session_user.dart';
@@ -9,8 +10,13 @@ import 'chat_panel.dart';
 class MembersPanel extends ConsumerStatefulWidget {
   final String patientId;
   final VoidCallback onAccessLost;
-  const MembersPanel(
-      {super.key, required this.patientId, required this.onAccessLost});
+  final List<Widget> actions;
+  const MembersPanel({
+    super.key,
+    required this.patientId,
+    required this.onAccessLost,
+    this.actions = const [],
+  });
   @override
   ConsumerState<MembersPanel> createState() => _MembersPanelState();
 }
@@ -60,32 +66,31 @@ class _MembersPanelState extends ConsumerState<MembersPanel> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) {
-      return Center(
-          child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(_error!),
-                TextButton(
-                    onPressed: () {
-                      setState(() => _loading = true);
-                      _load();
-                    },
-                    child: const Text('Reintentar'))
-              ])));
-    }
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Integrantes del círculo',
-          style: TextStyle(fontWeight: FontWeight.bold)),
+      ...widget.actions,
+      Text('Integrantes del círculo',
+          style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
-      for (final member in _members)
-        Card(
-            child: ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(member.name),
-                subtitle: Text(
-                    '${member.role.label}${member.isOwner ? ' · Responsable' : ''}'))),
+      if (_loading) const LinearProgressIndicator(),
+      if (!_loading && _error != null) ...[
+        Text(_error!),
+        TextButton(
+          onPressed: () {
+            setState(() => _loading = true);
+            _load();
+          },
+          child: const Text('Reintentar'),
+        ),
+      ],
+      if (!_loading && _error == null)
+        for (final member in _members)
+          Card(
+              color: SectionTone.circle.tint(context),
+              child: ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(member.name),
+                  subtitle: Text(
+                      '${member.role.label}${member.isOwner ? ' · Responsable' : ''}'))),
     ]);
   }
 }

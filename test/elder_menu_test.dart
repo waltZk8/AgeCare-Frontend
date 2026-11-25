@@ -14,6 +14,9 @@ import 'package:agecare_app/features/patients/presentation/providers/patients_pr
 import 'package:agecare_app/features/patients/presentation/screens/patient_workspace_screen.dart';
 import 'package:agecare_app/features/patients/presentation/screens/circle_overview.dart';
 import 'package:agecare_app/features/patients/presentation/screens/elder_home.dart';
+import 'package:agecare_app/main.dart' show MinimumTextScaler;
+
+const _navigationScales = [1.0, 1.15, 1.3, 2.0];
 
 class _MenuSession extends SessionController {
   _MenuSession(this.profile);
@@ -44,10 +47,11 @@ class _NoVoice implements NewsSpeaker {
   Future<void> stop() async {}
 }
 
-Future<void> _showWorkspace(
-    WidgetTester t, RoleType profile, double scale) async {
+Future<void> _showWorkspace(WidgetTester t, RoleType profile, double scale,
+    {double? appScale}) async {
   final patient = PatientModel(
       id: 'qa', fullName: 'Elena QA', birthDate: DateTime(1950), role: profile);
+  final systemScaler = TextScaler.linear(scale);
   await t.pumpWidget(ProviderScope(
     overrides: [
       sessionProvider.overrideWith(() => _MenuSession(profile)),
@@ -63,14 +67,46 @@ Future<void> _showWorkspace(
     child: MaterialApp(
       theme: AppTheme.light(),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context).copyWith(
+            textScaler: appScale == null
+                ? systemScaler
+                : MinimumTextScaler(systemScaler, appScale)),
         child: child!,
       ),
       home: const PatientWorkspaceScreen(patientId: 'qa'),
     ),
   ));
   await t.pumpAndSettle();
+}
+
+void _expectVisibleNavigationLabels(WidgetTester t, List<String> labels) {
+  final bar = find.byType(NavigationBar);
+  expect(t.widget<NavigationBar>(bar).labelBehavior,
+      NavigationDestinationLabelBehavior.alwaysShow);
+  final destinations =
+      find.descendant(of: bar, matching: find.byType(NavigationDestination));
+  expect(
+      t
+          .widgetList<NavigationDestination>(destinations)
+          .map((item) => item.label),
+      labels);
+  for (var index = 0; index < labels.length; index++) {
+    final label = labels[index];
+    final destination = destinations.at(index);
+    expect(t.getSize(destination).width, greaterThanOrEqualTo(48));
+    expect(t.getSize(destination).height, greaterThanOrEqualTo(48));
+    expect(find.descendant(of: destination, matching: find.byTooltip(label)),
+        findsOneWidget);
+    final text = find.descendant(of: destination, matching: find.text(label));
+    final paragraph = t.renderObject<RenderParagraph>(text);
+    final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: label.length));
+    expect(boxes, isNotEmpty, reason: label);
+    expect(boxes.map((box) => box.top).toSet(), hasLength(1), reason: label);
+    expect(paragraph.getMaxIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(t.getSize(destination).width),
+        reason: 'La etiqueta completa $label debe caber en su destino');
+  }
 }
 
 void main() {
@@ -86,7 +122,7 @@ void main() {
     const Size(800, 1280),
     const Size(1280, 800)
   ]) {
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in (size.width == 360 ? _navigationScales : [1.0, 2.0])) {
       testWidgets('Adulto mayor tiene seis destinos en $size a escala $scale',
           (t) async {
         t.view.physicalSize = size;
@@ -95,8 +131,6 @@ void main() {
         addTearDown(t.view.resetDevicePixelRatio);
         await _showWorkspace(t, RoleType.elder, scale);
         final bar = find.byType(NavigationBar);
-        final destinations = find.descendant(
-            of: bar, matching: find.byType(NavigationDestination));
         const labels = [
           'Inicio',
           'Familia',
@@ -105,28 +139,8 @@ void main() {
           'Alegrías',
           'Más'
         ];
-        expect(
-            t
-                .widgetList<NavigationDestination>(destinations)
-                .map((item) => item.label),
-            labels);
         expect(t.widget<NavigationBar>(bar).selectedIndex, 0);
-        for (var index = 0; index < labels.length; index++) {
-          final label = labels[index];
-          final destination = destinations.at(index);
-          expect(t.getSize(destination).width, greaterThanOrEqualTo(48));
-          expect(t.getSize(destination).height, greaterThanOrEqualTo(48));
-          final text =
-              find.descendant(of: destination, matching: find.text(label));
-          final paragraph = t.renderObject<RenderParagraph>(text);
-          final boxes = paragraph.getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: label.length));
-          expect(boxes, isNotEmpty);
-          expect(boxes.map((box) => box.top).toSet(), hasLength(1));
-          expect(paragraph.getMaxIntrinsicWidth(double.infinity),
-              lessThanOrEqualTo(t.getSize(destination).width),
-              reason: 'La etiqueta completa $label debe caber en su destino');
-        }
+        _expectVisibleNavigationLabels(t, labels);
 
         await t.tap(find.byKey(const Key('circle-tab-news')));
         await t.pumpAndSettle();
@@ -292,9 +306,14 @@ void main() {
   });
   // El fallo de "Cuidadoras" partido en dos líneas se vio en el perfil de
   // familia: esta comprobación cubre los tres perfiles acompañantes.
-  for (final profile in [RoleType.family, RoleType.caregiver, RoleType.doctor]) {
-    for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('$profile: cada etiqueta de la barra cabe entera a escala $scale',
+  for (final profile in [
+    RoleType.family,
+    RoleType.caregiver,
+    RoleType.doctor
+  ]) {
+    for (final scale in _navigationScales) {
+      testWidgets(
+          '$profile: cada etiqueta de la barra cabe entera a escala $scale',
           (t) async {
         t.view.physicalSize = const Size(360, 740);
         t.view.devicePixelRatio = 1;
@@ -302,30 +321,33 @@ void main() {
         addTearDown(t.view.resetDevicePixelRatio);
         await _showWorkspace(t, profile, scale);
         final bar = find.byType(NavigationBar);
-        final destinations =
-            find.descendant(of: bar, matching: find.byType(NavigationDestination));
         final labels = t
-            .widgetList<NavigationDestination>(destinations)
+            .widget<NavigationBar>(bar)
+            .destinations
+            .cast<NavigationDestination>()
             .map((item) => item.label)
             .toList();
         expect(labels, hasLength(5));
-        for (var index = 0; index < labels.length; index++) {
-          final label = labels[index];
-          final destination = destinations.at(index);
-          expect(t.getSize(destination).width, greaterThanOrEqualTo(48));
-          final text = find.descendant(of: destination, matching: find.text(label));
-          final paragraph = t.renderObject<RenderParagraph>(text);
-          final boxes = paragraph.getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: label.length));
-          expect(boxes, isNotEmpty, reason: label);
-          expect(boxes.map((box) => box.top).toSet(), hasLength(1),
-              reason: 'La etiqueta $label no puede partirse en dos líneas');
-          expect(paragraph.getMaxIntrinsicWidth(double.infinity),
-              lessThanOrEqualTo(t.getSize(destination).width),
-              reason: 'La etiqueta completa $label debe caber en su destino');
-        }
+        _expectVisibleNavigationLabels(t, labels);
         expect(t.takeException(), isNull);
       });
     }
   }
+
+  testWidgets('La preferencia 200 % mantiene etiquetas y escala del cuerpo',
+      (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await _showWorkspace(t, RoleType.elder, 1.15, appScale: 2);
+
+    _expectVisibleNavigationLabels(
+        t, const ['Inicio', 'Familia', 'Fotos', 'Juegos', 'Alegrías', 'Más']);
+    final barContext = t.element(find.byType(NavigationBar));
+    expect(MediaQuery.textScalerOf(barContext).scale(20),
+        inInclusiveRange(20, 26));
+    final bodyContext = t.element(find.byType(ElderHome));
+    expect(MediaQuery.textScalerOf(bodyContext).scale(20), 40);
+    expect(t.takeException(), isNull);
+  });
 }

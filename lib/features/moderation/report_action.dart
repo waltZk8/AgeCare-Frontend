@@ -7,32 +7,40 @@ import '../auth/presentation/providers/session_provider.dart';
 
 class ReportAction extends ConsumerWidget {
   const ReportAction(
-      {super.key, required this.contentType, required this.contentRef});
+      {super.key,
+      required this.contentType,
+      required this.contentRef,
+      this.compact = false});
   final String contentType;
   final String contentRef;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
-        icon: const Icon(Icons.flag_outlined),
-        label: const Text('Reportar'),
-        onPressed: () async {
-          final account = ref.read(sessionProvider).valueOrNull?.id;
-          if (account == null) return;
-          final sent = await showModalBottomSheet<bool>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            builder: (_) => _ReportForm(
-                type: contentType, reference: contentRef, account: account),
-          );
-          if (sent == true &&
-              context.mounted &&
-              ref.read(sessionProvider).valueOrNull?.id == account) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Recibimos tu reporte.')));
-          }
-        },
+  Widget build(BuildContext context, WidgetRef ref) {
+    Future<void> report() async {
+      final account = ref.read(sessionProvider).valueOrNull?.id;
+      if (account == null) return;
+      final sent = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => _ReportForm(
+            type: contentType, reference: contentRef, account: account),
       );
+      if (sent == true &&
+          context.mounted &&
+          ref.read(sessionProvider).valueOrNull?.id == account) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Recibimos tu reporte.')));
+      }
+    }
+
+    const icon = Icon(Icons.flag_outlined);
+    return compact
+        ? IconButton(tooltip: 'Reportar', icon: icon, onPressed: report)
+        : TextButton.icon(
+            icon: icon, label: const Text('Reportar'), onPressed: report);
+  }
 }
 
 class _ReportForm extends ConsumerStatefulWidget {
@@ -59,7 +67,8 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
   }
 
   Future<void> submit() async {
-    if (sending || ref.read(sessionProvider).valueOrNull?.id != widget.account) {
+    if (sending ||
+        ref.read(sessionProvider).valueOrNull?.id != widget.account) {
       return;
     }
     final text = reason.text.trim();

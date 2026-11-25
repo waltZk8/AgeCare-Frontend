@@ -73,7 +73,8 @@ class _WearableCardState extends ConsumerState<WearableCard> {
   Widget button(String label, Future<void> Function() action) => OutlinedButton(
         style: OutlinedButton.styleFrom(
             minimumSize: const Size(64, 64),
-            textStyle: const TextStyle(fontSize: 20)),
+            textStyle:
+                Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 20)),
         onPressed: busy ? null : action,
         child: Text(label, textAlign: TextAlign.center),
       );

@@ -1,6 +1,7 @@
 import '../../core/diagnostics/usage_events.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
@@ -148,9 +149,14 @@ class _AssistantState extends ConsumerState<AssistantScreen>
       }
     });
     final patient = ref.watch(patientDetailProvider(widget.patientId));
+    final background = SectionTone.chat.background(context);
+    final compactTitle = MediaQuery.sizeOf(context).width < 480 &&
+        MediaQuery.textScalerOf(context).scale(22) > 30;
     return Scaffold(
+        backgroundColor: background,
         appBar: AppBar(
-          title: const Text('Asistente AgeCare'),
+          backgroundColor: background,
+          title: Text(compactTitle ? 'Asistente' : 'Asistente AgeCare'),
           leading: widget.inSheet ? const CloseButton() : null,
         ),
         body: patient.when(
@@ -178,13 +184,17 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                               children: [
                             Text(p.fullName,
                                 style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 8),
                             const Text(
-                                'El asistente no reemplaza a un profesional de salud'),
+                                'El asistente no reemplaza a un profesional de salud',
+                                style: TextStyle(fontWeight: FontWeight.w700)),
                             const Text(
                                 'Responde con lo que está registrado y puede equivocarse: comprueba los registros antes de actuar. No diagnostica ni prescribe.'),
+                            const SizedBox(height: 8),
                             const Text(
                                 'Para responder, AgeCare puede enviar a NVIDIA datos del círculo y de esta conversación. Evita incluir datos de contacto.'),
-                            Wrap(spacing: 8, children: [
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 8, runSpacing: 4, children: [
                               for (final prompt in const [
                                 '¿Qué medicinas tiene hoy?',
                                 '¿Qué actividades hay hoy?',
@@ -192,6 +202,8 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                 '¿Cómo invito a un familiar?'
                               ])
                                 ActionChip(
+                                    backgroundColor:
+                                        SectionTone.chat.tint(context),
                                     label: Text(prompt),
                                     onPressed: _busy
                                         ? null
@@ -211,9 +223,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                           : 'Asistente',
                                       child: Card(
                                           color: m['role'] == 'user'
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .primaryContainer
+                                              ? SectionTone.chat.tint(context)
                                               : null,
                                           child: Padding(
                                               padding: const EdgeInsets.all(12),

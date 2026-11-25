@@ -14,6 +14,7 @@ class AppColors {
 
   /// Fondo tenue con un matiz del logo: evita el blanco plano de pantalla.
   static const surfaceBg = Color(0xFFF1F2FC);
+  static const surface = Color(0xFFFAF9FE);
 
   /// Las tarjetas dejan pasar un poco del fondo para suavizar el blanco.
   static const surfaceCard = Color(0xF2FFFFFF);
@@ -24,7 +25,6 @@ class AppColors {
   static const cardShadow = Color(0x14312B6B);
 
   /// Matices por sección: siempre acompañados de texto e icono.
-  static const chatSoft = Color(0xFFE2ECFF);
   static const agendaSoft = Color(0xFFEDE6FF);
   static const healthSoft = Color(0xFFDFF3EC);
   static const photosSoft = Color(0xFFFFEEDC);
@@ -35,6 +35,8 @@ class AppColors {
   static const moodSoSo = Color(0xFFFDEFCF);
   static const moodBad = Color(0xFFFBE2DE);
   static const heart = Color(0xFFD33B4B);
+  static Color heartFor(Brightness brightness) =>
+      brightness == Brightness.dark ? const Color(0xFFFF8A99) : heart;
   static const textPrimary = Color(0xFF202642);
   static const textSecondary = Color(0xFF555D73);
   static const ok600 = Color(0xFF247A4A);
@@ -43,4 +45,43 @@ class AppColors {
   static const warn100 = Color(0xFFFCEFD1);
   static const attention600 = Color(0xFFC8362B);
   static const attention100 = Color(0xFFFADCD8);
+}
+
+enum SectionTone {
+  chat,
+  agenda,
+  health,
+  photos,
+  joy,
+  circle,
+  good,
+  neutral,
+  bad;
+
+  Color tint(BuildContext context) => resolve(Theme.of(context).colorScheme);
+
+  Color background(BuildContext context) {
+    final theme = Theme.of(context);
+    return Color.alphaBlend(
+      resolve(theme.colorScheme).withValues(alpha: .52),
+      theme.scaffoldBackgroundColor,
+    );
+  }
+
+  Color resolve(ColorScheme scheme) {
+    final (light, dark) = switch (this) {
+      chat => (scheme.primaryContainer, scheme.primary),
+      agenda => (AppColors.agendaSoft, const Color(0xFFA78BE8)),
+      health => (AppColors.healthSoft, const Color(0xFF68C6AA)),
+      photos => (AppColors.photosSoft, const Color(0xFFE5A06B)),
+      joy => (AppColors.joySoft, const Color(0xFFE8C05E)),
+      circle => (scheme.secondaryContainer, scheme.secondary),
+      good => (AppColors.moodGood, const Color(0xFF7AD699)),
+      neutral => (AppColors.moodSoSo, const Color(0xFFEAC46B)),
+      bad => (AppColors.moodBad, const Color(0xFFF39D97)),
+    };
+    return scheme.brightness == Brightness.dark
+        ? Color.alphaBlend(dark.withValues(alpha: .17), scheme.surface)
+        : light;
+  }
 }

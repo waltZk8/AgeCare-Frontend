@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/core_providers.dart';
@@ -60,9 +61,8 @@ String? noticeDestination(Map<String, dynamic> item) {
   }
   return switch (item['view']) {
     'marketplace' => '/marketplace',
-    'support' => const bool.fromEnvironment('ENABLE_CONSOLE_PILOT')
-        ? '/support'
-        : null,
+    'support' =>
+      const bool.fromEnvironment('ENABLE_CONSOLE_PILOT') ? '/support' : null,
     'account' => '/invitation',
     _ => null
   };
@@ -130,13 +130,18 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
   @override
   Widget build(BuildContext context) {
     final feed = ref.watch(noticesFeedProvider);
+    final background = SectionTone.joy.background(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Avisos'), actions: [
-        IconButton(
-            tooltip: 'Actualizar avisos',
-            onPressed: () => ref.invalidate(noticesFeedProvider),
-            icon: const Icon(Icons.refresh))
-      ]),
+      backgroundColor: background,
+      appBar: AppBar(
+          backgroundColor: background,
+          title: const Text('Avisos'),
+          actions: [
+            IconButton(
+                tooltip: 'Actualizar avisos',
+                onPressed: () => ref.invalidate(noticesFeedProvider),
+                icon: const Icon(Icons.refresh))
+          ]),
       body: SafeArea(
           child: Center(
               child: ConstrainedBox(
@@ -171,23 +176,27 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
                     child: Text('No tienes avisos disponibles.')),
               for (final item in items)
                 Card(
+                    color: item['read'] == true
+                        ? null
+                        : SectionTone.joy.tint(context),
                     child: ListTile(
-                  key: Key('notice-${item['key']}'),
-                  leading: Icon(item['read'] == true
-                      ? Icons.drafts_outlined
-                      : Icons.mark_email_unread_outlined),
-                  title: Text(item['title'] as String? ?? 'Novedad en AgeCare'),
-                  subtitle: Text(
-                      '${item['patient_context'] is Map ? item['patient_context']['full_name'] ?? '' : ''}\n${item['read'] == true ? 'Leído' : 'Sin leer'}'),
-                  isThreeLine: true,
-                  trailing: _busy == item['key']
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator())
-                      : const Icon(Icons.chevron_right),
-                  onTap: _busy != null ? null : () => _open(item),
-                )),
+                      key: Key('notice-${item['key']}'),
+                      leading: Icon(item['read'] == true
+                          ? Icons.drafts_outlined
+                          : Icons.mark_email_unread_outlined),
+                      title: Text(
+                          item['title'] as String? ?? 'Novedad en AgeCare'),
+                      subtitle: Text(
+                          '${item['patient_context'] is Map ? item['patient_context']['full_name'] ?? '' : ''}\n${item['read'] == true ? 'Leído' : 'Sin leer'}'),
+                      isThreeLine: true,
+                      trailing: _busy == item['key']
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator())
+                          : const Icon(Icons.chevron_right),
+                      onTap: _busy != null ? null : () => _open(item),
+                    )),
             ]);
           },
         ),
