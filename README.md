@@ -1,62 +1,73 @@
-> Avance móvil 06/11/2026: ver [estado y límites](docs/continuidad-20261106/ESTADO_Y_ENTREGA.md), [manual técnico](docs/continuidad-20261106/MANUAL_TECNICO.md) y [QA](docs/continuidad-20261106/RESULTADOS_QA.md). La rama de revisión conserva la versión oficial y utiliza datos ficticios.
+# AgeCare para teléfonos
 
-<img src="demo-web/assets/agecare-logo-transparente.png" alt="AgeCare" width="100">
+App Flutter para organizar el cuidado de una persona mayor. Familiares, cuidadores y médicos acceden a sus círculos según su cuenta y sus permisos. La persona mayor puede usar un acceso asistido por QR o código.
 
-# AgeCare · Interfaz de coordinación del cuidado
+## Disponible en main
 
-Aplicación web adaptable para coordinar a Familia, Cuidador, Médico y Adulto mayor. La experiencia prioriza teléfono y tablet, con cuentas, círculos privados y herramientas compartidas.
+- Acceso y registro, confirmación y recuperación por código, invitaciones y gestión de fichas y miembros según el rol.
+- Inicio del círculo, chat de texto y adjuntos, fotos, agenda de actividades, controles y medicamentos con consulta o registro de tomas según el permiso.
+- Bandeja de avisos dentro de la app, noticias, juegos y chistes para el adulto mayor, consultas entre familias y cuidadores y asistente sujeto a la configuración del servidor.
+- Vista de lecturas y simulación identificada como tal. La integración con una pulsera real requiere validación con el proveedor y el teléfono.
 
-**Web del piloto:** [Abrir AgeCare](https://agecarevercelmvp.vercel.app/conectado) · **API:** [AgeCare-Backend](https://github.com/waltZk8/AgeCare-Backend)
+Flutter y Dart, Riverpod para estado, GoRouter para navegación, Dio para la API y almacenamiento seguro para los tokens de sesión.
 
-## Funcionalidades integradas
+| Ruta | Contenido |
+| --- | --- |
+| [lib/](lib/) | Funciones de la app, navegación y cliente de la API |
+| [android/](android/) y [ios/](ios/) | Proyectos nativos |
+| [assets/](assets/) | Recursos de la app |
+| [test/](test/) y [integration_test/](integration_test/) | Pruebas automatizadas |
+| [docs/](docs/README.md) | Guías de arquitectura, configuración y verificación |
 
-- Registro, inicio de sesión, perfil visible y confirmación de correo.
-- Invitaciones, integrantes y chat textual privado por círculo.
-- Fichas básicas, controles con fecha/notas y galería familiar privada.
-- Rutina compartida con horario de Santiago y registro de cumplimiento.
-- Marketplace de cuidadores con publicación voluntaria, consultas, respuestas y estados.
-- Asistente contextual, juegos, chistes, lectura en voz alta y ajustes de texto/tema.
+## Ejecución local en Android
 
-Una cuenta Cuidador sin círculo inicia en consultas y perfil profesional. Aceptar disponibilidad no concede acceso a una persona; se requiere la invitación del responsable. Elegir un perfil Médico tampoco acredita habilitación profesional.
+Instala Flutter y el SDK de Android. Inicia la API local con datos ficticios en el puerto 8000 y abre un emulador de Android Studio. Desde la raíz del frontend, ejecuta en PowerShell:
 
-## Tecnologías y alcance móvil
-
-La **web publicada** utiliza HTML, CSS y JavaScript modular y se despliega en Vercel. Consume FastAPI/PostgreSQL mediante un proxy del mismo origen. Brevo y NVIDIA se integran exclusivamente desde el backend.
-
-El repositorio también conserva una **base Flutter/Dart** en `lib/`, con Riverpod, GoRouter, Dio y almacenamiento seguro. Su cobertura es independiente: los incrementos de la web no están trasladados automáticamente a Flutter. La APK y su validación en dispositivos físicos siguen pendientes.
-
-## Estructura del repositorio
-
-```text
-demo-web/
-  conectado/     Aplicación web con API y cuentas
-  presentacion.html  Acceso al prototipo local de referencia
-  assets/        Logo, tipografía e imágenes
-  tests/         Pruebas de lógica y cliente HTTP
-  scripts/       Recorridos de navegador y comprobaciones locales
-lib/             Base Flutter organizada por funcionalidades
-android/, ios/   Proyectos de plataforma Flutter
-test/            Pruebas de la base Flutter
-docs/            Estado, arquitectura, módulos y antecedentes
+```powershell
+$env:API_BASE_URL = 'http://10.0.2.2:8000'
+flutter pub get
+flutter devices
+flutter run --debug "--dart-define=API_BASE_URL=$env:API_BASE_URL"
 ```
 
-## Documentación
+La app añade `/api/v1`. Si omites `API_BASE_URL` en una compilación normal, la app se conecta a la API publicada en Render, que es el servidor de la app. `MOBILE_QA` tiene un origen local predeterminado en otro puerto, así que fija el origen explícito para usar esta receta.
 
-- [Índice de guías](docs/README.md)
-- [Estado publicado y plan pendiente](docs/estado-y-plan.md)
-- [Arquitectura web y base Flutter](docs/arquitectura.md)
-- [Despliegue en Vercel](docs/despliegue-vercel.md)
-- [Uso y desarrollo de la web conectada](docs/web-conectada.md)
-- [Pruebas y evidencia para la presentación](docs/pruebas-y-evidencia.md)
+En debug, Android permite HTTP solo hacia `10.0.2.2` y `localhost`. Para un teléfono de desarrollo conectado por USB, habilita la depuración USB y reenvía el puerto local antes de ejecutar la app:
 
-## Correcciones del 26/10/2026
+```powershell
+adb -d reverse tcp:8000 tcp:8000
+$env:API_BASE_URL = 'http://localhost:8000'
+flutter devices
+$phoneId = Read-Host 'Identificador del teléfono que muestra flutter devices'
+flutter run --debug -d "$phoneId" "--dart-define=API_BASE_URL=$env:API_BASE_URL"
+```
 
-[Detalle de permisos, sesiones, invitaciones, avisos, archivos y verificación](docs/correcciones-20261026.md). Esta guía actualiza el alcance de las referencias históricas siguientes.
+Usa el identificador que muestra `flutter devices`. La [guía de prueba local](docs/modulos/prueba_local.md) explica cómo levantar el backend con datos ficticios.
 
-## Estado de entrega
+`MOBILE_QA` identifica las compilaciones de QA y `MOBILE_API_EXTENSIONS` controla el resumen y la recuperación de cuenta. `USE_WEARABLE_SIMULATOR` permite la opción de simulación cuando el servidor la autoriza. `SPIKE_APP_ID` corresponde a la integración con Spike.
 
-La línea publicada incorpora el marketplace, la entrada del cuidador y la rutina compartida hasta el [PR #7](https://github.com/waltZk8/AgeCare-Frontend/pull/7). `/conectado` usa cuentas y datos persistentes del servidor; `/presentacion` conserva una referencia local con datos simulados.
+## Pruebas y APK
 
-Pulsera permanece en el [PR #8, en borrador](https://github.com/waltZk8/AgeCare-Frontend/pull/8) y depende del [Backend #10](https://github.com/waltZk8/AgeCare-Backend/pull/10). No está incorporada a la aplicación publicada. Medicación conectada, recuperación de contraseña y APK continúan pendientes. Avisos web y sesiones revocables se incorporan en la corrección del 26/10; su entrega en dispositivos físicos requiere validación.
+Tras resolver las dependencias:
 
-El piloto utiliza datos ficticios. Los recorridos locales, pruebas automáticas y revisión adaptable no equivalen a validación clínica ni a evaluación con usuarios mayores en dispositivos físicos.
+```powershell
+flutter analyze --no-pub
+flutter test --no-pub
+flutter build apk --debug "--dart-define=API_BASE_URL=$env:API_BASE_URL"
+```
+
+En `main`, el identificador Android por defecto es `com.example.agecare_frontend`. La variante de QA usa `com.example.agecare_frontend.qa`. Para distribución, Gradle exige `AGECARE_ANDROID_APPLICATION_ID`, `AGECARE_KEYSTORE_PATH`, `AGECARE_KEYSTORE_PASSWORD`, `AGECARE_KEY_ALIAS`, `AGECARE_KEY_PASSWORD` y un origen HTTPS explícito en `API_BASE_URL`. El build de distribución rechaza `MOBILE_QA` y `USE_MOCKS` habilitados.
+
+```powershell
+flutter build apk --release "--dart-define=API_BASE_URL=$env:API_BASE_URL"
+```
+
+## Fase 2 de la app en revisión
+
+La rama `feat/fase2-avisos-alarma-20261125` sigue sin fusionar a `main`. Contiene la activación de avisos FCM en Android, la alarma local «Necesito ayuda» y los recordatorios de tomas, actividades y controles. El pedido de ayuda no es un servicio de emergencias.
+
+En esa rama, Android pasa a `cl.agecare.app` y QA a `cl.agecare.app.qa`. Firebase se habilita si `android/app/google-services.json` está disponible localmente y contiene un cliente para el identificador del build. La API necesita su configuración `FCM_SERVICE_ACCOUNT_JSON` para enviar.
+
+Quedan pendientes la prueba de estos recorridos en teléfonos físicos, la entrega real de avisos y la validación de iOS. La alarma de esta fase se implementó para Android.
+
+[Documentación móvil](docs/README.md) · [Repositorio del backend](https://github.com/waltZk8/AgeCare-Backend)
