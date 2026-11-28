@@ -1,3 +1,5 @@
+> Registro histórico editado. Se omitieron pasajes que ya no aplican. Las evidencias conservadas mantienen su fecha y alcance.
+
 # AgeCare — manual de continuidad del prototipo móvil
 
 Versión de trabajo: 06/11/2026 (Santiago). Acompañar con `ESTADO_Y_ENTREGA.md`, `FUENTES_Y_DECISIONES.md` y la evidencia de QA. No constituye una política legal ni una aprobación para tratar datos clínicos reales.
@@ -7,7 +9,6 @@ Versión de trabajo: 06/11/2026 (Santiago). Acompañar con `ESTADO_Y_ENTREGA.md`
 ```mermaid
 flowchart LR
   A[Flutter Android e iOS] --> B[FastAPI Python]
-  W[Web previa] --> B
   B --> P[PostgreSQL mediante SQLAlchemy]
   B --> E[Brevo: correo si está configurado]
   B --> N[NVIDIA: asistente si está configurado]
@@ -16,11 +17,11 @@ flowchart LR
   T[Pruebas de concurrencia] --> D[PostgreSQL 16 en Docker local]
 ```
 
-Las pantallas móviles están escritas en Dart/Flutter. Android Studio aporta SDK/emulador y herramientas de compilación; no convierte el HTML de la web en aplicación móvil. Android e iOS comparten el código Flutter, pero cada plataforma necesita compilación, firma y pruebas propias.
+Las pantallas móviles están escritas en Dart/Flutter. Android Studio aporta SDK/emulador y herramientas de compilación. Android e iOS comparten el código Flutter, pero cada plataforma necesita compilación, firma y pruebas propias.
 
-Los dos repositorios separan cliente y API: `AgeCare-Frontend` contiene Flutter y `demo-web`; `AgeCare-Backend` contiene API, modelos y migraciones. Permite mantener clientes distintos sobre el mismo contrato y desplegar la API independientemente. No son dos bases de datos por el hecho de existir dos repositorios.
+Los dos repositorios separan cliente y API: `AgeCare-Frontend` contiene Flutter; `AgeCare-Backend` contiene API, modelos y migraciones. Permite mantener clientes distintos sobre el mismo contrato y desplegar la API independientemente. No son dos bases de datos por el hecho de existir dos repositorios.
 
-Render y Vercel pertenecen a la infraestructura previa. El código móvil incluye una URL predeterminada de Render; esa URL configurada no prueba que un despliegue esté actualizado. La conexión de PostgreSQL se inyecta mediante `DATABASE_URL`; no se copiaron credenciales de Neon a la app. Este avance no migró ni reinició producción.
+Render formaba parte de la infraestructura previa. El código móvil incluye una URL predeterminada de Render; esa URL configurada no prueba que un despliegue esté actualizado. La conexión de PostgreSQL se inyecta mediante `DATABASE_URL`; no se copiaron credenciales de Neon a la app. Este avance no migró ni reinició producción.
 
 Docker se utilizó aquí para ejecutar PostgreSQL 16 local y comprobar migraciones, bloqueos y concurrencia. El contenedor dispone de un volumen nuevo y puerto enlazado solo a `127.0.0.1`. El SonarQube utilizado históricamente es otra herramienta/contenedor; no se recalcularon sus métricas para esta entrega. Los usuarios reales no se almacenan dentro de la APK ni en el contenedor QA.
 
@@ -160,7 +161,7 @@ El script de evidencia `check_postgresql.py` valida que el destino sea el conten
 
 La bandeja `/notifications` deriva avisos de registros y vuelve a comprobar visibilidad al marcarlos leídos. El cliente solo acepta destinos internos conocidos; las pantallas de destino revalidan su acceso. Los recordatorios locales previos invitan a revisar la app: no garantizan una toma ni una atención clínica.
 
-El backend posee mecanismos de web push, que no equivalen a FCM/APNs nativos implementados y probados. No se habilitaron notificaciones remotas nuevas en esta entrega.
+El backend posee mecanismos de Web Push de compatibilidad. No se habilitaron notificaciones remotas nuevas en esta entrega.
 
 El asistente utiliza el endpoint del backend por paciente. No se incorpora ninguna clave NVIDIA al APK. La UI cancela o descarta respuestas antiguas al salir/volver y muestra un error cuando el proveedor no está configurado. Hace falta evaluar la minimización de texto libre, la configuración real y sus respuestas antes de usar datos reales; no se afirma anonimización total ni validación clínica.
 
@@ -174,7 +175,7 @@ Móvil: máximo de 60 eventos en memoria, con categoría, fecha, estado HTTP e I
 
 Las políticas de retención, acceso operativo, alertas y auditoría de quién consultó cada expediente aún deben acordarse. Los metadatos operativos no sustituyen una bitácora clínica completa.
 
-Variables principales por nombre, sin sus valores reales: `DATABASE_URL`, `DATABASE_SSL`, `JWT_SECRET`, `ENVIRONMENT`, `CORS_ORIGINS`, `EMAIL_ENABLED`, `BREVO_API_KEY`, `EMAIL_FROM`, `APP_PUBLIC_URL`, `AI_ENABLED`, `AI_MODEL`, `NVIDIA_API_KEY`, `PUSH_ENABLED`, claves web push y el indicador del simulador. En Flutter: `API_BASE_URL`, `MOBILE_QA`, `USE_MOCKS` y los indicadores de funciones existentes. Revisar el contrato/código antes de añadir variables que no existan.
+Variables principales por nombre, sin sus valores reales: `DATABASE_URL`, `DATABASE_SSL`, `JWT_SECRET`, `ENVIRONMENT`, `CORS_ORIGINS`, `EMAIL_ENABLED`, `BREVO_API_KEY`, `EMAIL_FROM`, `AI_ENABLED`, `AI_MODEL`, `NVIDIA_API_KEY`, `PUSH_ENABLED`, claves Web Push y el indicador del simulador. En Flutter: `API_BASE_URL`, `MOBILE_QA`, `USE_MOCKS` y los indicadores de funciones existentes. Revisar el contrato/código antes de añadir variables que no existan.
 
 ## 10. Firma, iOS y publicación
 
@@ -182,7 +183,7 @@ Android release ya no usa la clave debug silenciosamente. El bloqueo de distribu
 
 iOS/iPadOS requiere macOS/Xcode, configuración de firma, identificador y un canal de instalación válido. El código común no demuestra funcionamiento en iPhone/iPad. Se corrigió el nombre visible a AgeCare, pero no se ejecutó una compilación Apple. Antes de usar Codemagic hay que comprobar cuenta y cuotas gratuitas; no se activó un flujo de pago ni se inscribió una cuenta Apple.
 
-La rama de revisión móvil desactiva el despliegue automático de esa rama en Vercel. Eso no fusiona ni publica una nueva versión oficial. Los cambios de producción requieren comprobar el entorno objetivo y sus condiciones de reversión, aunque exista autorización general del propietario.
+Los cambios de producción requieren comprobar el entorno objetivo y sus condiciones de reversión, aunque exista autorización general del propietario.
 
 ## 11. Próxima continuación
 

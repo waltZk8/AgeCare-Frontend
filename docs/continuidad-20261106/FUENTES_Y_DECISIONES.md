@@ -1,3 +1,5 @@
+> Registro histórico editado. Se omitieron pasajes que ya no aplican. Las evidencias conservadas mantienen su fecha y alcance.
+
 # Fuentes y decisiones — índice de consulta selectiva
 
 Corte 06/11/2026, Santiago. Las instrucciones actuales del propietario prevalecen sobre documentos anteriores. Los textos, personas y métricas de wireframes son ejemplos; no se usan como datos verificados.
@@ -27,7 +29,6 @@ Corte 06/11/2026, Santiago. Las instrucciones actuales del propietario prevalece
 
 - [Pillow 13.0.0: notas de seguridad oficiales](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html).
 - [pypdf 6.21.4: metadatos publicados en PyPI](https://pypi.org/project/pypdf/6.21.4/).
-- [Vercel: git.deploymentEnabled](https://vercel.com/docs/project-configuration/git-configuration#git.deploymentenabled), para excluir únicamente la rama QA del despliegue automático.
 
 ## No resuelto por inferencia
 

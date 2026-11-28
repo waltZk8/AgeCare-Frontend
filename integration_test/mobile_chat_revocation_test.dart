@@ -93,7 +93,7 @@ void main() {
     await login(tester, 'caregiver');
     await tap(tester, find.text('Aceptar una invitación'));
     await tester.enterText(find.byKey(const Key('invitation-input')),
-        invite['invitation_url'] as String);
+        invite['token'] as String);
     await tap(tester, find.byKey(const Key('invitation-preview')));
     await waitFor(tester, find.text('Persona: $name'));
     await tap(tester, find.byKey(const Key('invitation-accept')));

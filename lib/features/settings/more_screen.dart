@@ -67,7 +67,7 @@ class MoreScreen extends ConsumerWidget {
                                   const Icon(Icons.mark_email_unread_outlined),
                               title: const Text('Aceptar invitación'),
                               subtitle: const Text(
-                                  'Revisar un código o enlace recibido'),
+                                  'Revisar un código de invitación'),
                               onTap: () => context.push('/invitation'),
                             ),
                         ])),

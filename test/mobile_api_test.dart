@@ -132,33 +132,32 @@ void main() {
     expect(await storage.readTokens(), isNull);
   });
 
-  test('el enlace de invitación debe pertenecer a AgeCare', () {
+  test('la invitación acepta códigos y rechaza una URL pegada', () {
     const token = 'abcdefghijklmnopqrstuvwxyz0123456789_ABC';
-    expect(
-        CircleRepository.parseInvitation(
-            'https://agecarevercelmvp.vercel.app/conectado/#invitacion=$token'),
-        token);
+    const numericLongToken = '1234567890-1234567890-1234567890-1234567890';
+    expect(CircleRepository.parseInvitation(token), token);
+    expect(CircleRepository.parseInvitation(numericLongToken), numericLongToken);
+    expect(CircleRepository.parseInvitation(' 1234 5678-9012 '), '123456789012');
     expect(
         () => CircleRepository.parseInvitation(
-            'https://otro.invalid/conectado/#invitacion=$token'),
-        throwsFormatException);
+            'https://ejemplo.invalid/invitacion#$token'),
+        throwsA(isA<FormatException>().having((error) => error.message,
+            'mensaje', contains('código de invitación'))));
     expect(
         () => CircleRepository.parseInvitation('corto'), throwsFormatException);
-    expect(CircleRepository.parseInvitation('1234 5678 9012'), '123456789012');
   });
 
-  test('la confirmación móvil acepta código y enlace anterior de AgeCare', () {
+  test('la confirmación acepta códigos y rechaza una URL pegada', () {
     const token = 'abcdefghijklmnopqrstuvwxyz0123456789_ABC';
+    const numericLongToken = '1234567890-1234567890-1234567890-1234567890';
     expect(AuthRepository.parseConfirmation(token), token);
-    expect(AuthRepository.parseConfirmation('1234-5678-9012'), '123456789012');
-    expect(
-        AuthRepository.parseConfirmation(
-            'https://agecarevercelmvp.vercel.app/conectado/#confirmar=$token'),
-        token);
+    expect(AuthRepository.parseConfirmation(numericLongToken), numericLongToken);
+    expect(AuthRepository.parseConfirmation(' 1234-5678 9012 '), '123456789012');
     expect(
         () => AuthRepository.parseConfirmation(
-            'https://otro.invalid/conectado/#confirmar=$token'),
-        throwsFormatException);
+            'https://ejemplo.invalid/confirmar#$token'),
+        throwsA(isA<FormatException>().having((error) => error.message,
+            'mensaje', contains('código de confirmación'))));
   });
 
   test('la app usa la ruta numérica y solicita correos móviles sin enlace',

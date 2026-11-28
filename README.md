@@ -30,7 +30,7 @@ flutter devices
 flutter run --debug "--dart-define=API_BASE_URL=$env:API_BASE_URL"
 ```
 
-La app añade `/api/v1`. Si omites `API_BASE_URL` en una compilación normal, la app se conecta a la API publicada en Render, que es el servidor de la app. `MOBILE_QA` tiene un origen local predeterminado en otro puerto, así que fija el origen explícito para usar esta receta.
+La app añade `/api/v1`. Si omites `API_BASE_URL` en una compilación normal, la app apunta a la API publicada en Render (el servidor de la app). `MOBILE_QA` tiene un origen local predeterminado en otro puerto, así que fija el origen explícito para usar esta receta.
 
 En debug, Android permite HTTP solo hacia `10.0.2.2` y `localhost`. Para un teléfono de desarrollo conectado por USB, habilita la depuración USB y reenvía el puerto local antes de ejecutar la app:
 
