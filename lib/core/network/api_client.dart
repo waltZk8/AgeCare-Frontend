@@ -12,6 +12,9 @@ class ApiClient {
   final Dio _refreshDio;
   final TokenStorage _tokenStorage;
   final _expired = StreamController<void>.broadcast();
+  final _careChanges = StreamController<String>.broadcast();
+  static final _careMutation =
+      RegExp(r'^/patients/([^/]+)/(activities|controls|medications)(?:/|$)');
   Future<bool>? _refreshing;
   int _generation = 0;
   CancelToken _requests = CancelToken();
@@ -44,10 +47,25 @@ class ApiClient {
                 receiveTimeout: const Duration(seconds: 20))) {
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
-        options.extra['session_generation'] = _generation;
+        final generation = _generation;
+        options.extra['session_generation'] = generation;
         if (!_isPublic(options.path)) {
-          final token = await _tokenStorage.accessToken;
           options.cancelToken ??= _requests;
+          final String? token;
+          try {
+            token = await _tokenStorage.accessToken;
+          } catch (_) {
+            handler.reject(DioException(
+                requestOptions: options, error: ApiException.network()));
+            return;
+          }
+          if (generation != _generation) {
+            handler.reject(DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+                message: 'La sesión cambió.'));
+            return;
+          }
           if (token != null) options.headers['Authorization'] = 'Bearer $token';
         }
         handler.next(options);
@@ -61,6 +79,15 @@ class ApiClient {
               type: DioExceptionType.cancel,
               message: 'La sesión cambió.'));
           return;
+        }
+        final request = response.requestOptions;
+        if (['POST', 'PATCH', 'DELETE'].contains(request.method) &&
+            (response.statusCode ?? 0) < 300) {
+          final patient =
+              _careMutation.firstMatch(Uri.parse(request.path).path)?.group(1);
+          if (patient != null && !_careChanges.isClosed) {
+            _careChanges.add(patient);
+          }
         }
         handler.next(response);
       },
@@ -82,10 +109,6 @@ class ApiClient {
               return;
             }
           }
-        } else if (error.response?.statusCode == 401 &&
-            request.extra['agecare_retried'] == true &&
-            generation == _generation) {
-          await expireSession();
         }
         final response = error.response;
         final data = response?.data;
@@ -107,6 +130,7 @@ class ApiClient {
 
   bool _isPublic(String path) => _public.contains(Uri.parse(path).path);
   Stream<void> get sessionExpired => _expired.stream;
+  Stream<String> get careChanges => _careChanges.stream;
 
   Future<void> clearLocalSession() async {
     AppDiagnostics.clear();
@@ -127,31 +151,40 @@ class ApiClient {
 
   Future<bool> _rotate() async {
     final generation = _generation;
-    final tokens = await _tokenStorage.readTokens();
-    if (tokens == null) {
-      if (generation == _generation) await expireSession();
-      return false;
-    }
     try {
-      final result = await _refreshDio.post<Map<String, dynamic>>(
-          '/auth/refresh',
-          data: {'refresh_token': tokens['refresh_token']});
+      final tokens = await _tokenStorage.readTokens();
       if (generation != _generation) return false;
-      final data = result.data!;
+      if (tokens == null) {
+        await expireSession();
+        return false;
+      }
+      final Response<Map<String, dynamic>> result;
+      try {
+        result = await _refreshDio.post<Map<String, dynamic>>('/auth/refresh',
+            data: {'refresh_token': tokens['refresh_token']});
+      } on DioException catch (error) {
+        if (generation == _generation &&
+            (error.response?.statusCode == 401 ||
+                error.response?.statusCode == 403)) {
+          await expireSession();
+        }
+        return false;
+      }
+      if (generation != _generation) return false;
+      final access = result.data?['access_token'];
+      final refresh = result.data?['refresh_token'];
+      if (access is! String ||
+          access.isEmpty ||
+          refresh is! String ||
+          refresh.isEmpty) {
+        return false;
+      }
       await _tokenStorage.saveTokens(
-          accessToken: data['access_token'] as String,
-          refreshToken: data['refresh_token'] as String);
+          accessToken: access, refreshToken: refresh);
       // Si se cerró la sesión durante la escritura, clear() quedó en cola después.
       return generation == _generation;
-    } on DioException catch (error) {
-      if (generation == _generation &&
-          (error.response?.statusCode == 401 ||
-              error.response?.statusCode == 403)) {
-        await expireSession();
-      }
-      return false;
     } catch (_) {
-      if (generation == _generation) await expireSession();
+      // Storage failures also leave restoration uncertain, without expiring it.
       return false;
     }
   }
@@ -159,13 +192,23 @@ class ApiClient {
   Future<bool> logoutRemote(Map<String, String>? tokens) async {
     await clearLocalSession();
     if (tokens == null) return true;
+    final cancel = CancelToken();
     try {
-      await _refreshDio.post('/auth/logout',
-          data: {'refresh_token': tokens['refresh_token']},
-          options: Options(
-              headers: {'Authorization': 'Bearer ${tokens['access_token']}'}));
+      await _refreshDio
+          .post('/auth/logout',
+              data: {'refresh_token': tokens['refresh_token']},
+              cancelToken: cancel,
+              options: Options(headers: {
+                'Authorization': 'Bearer ${tokens['access_token']}'
+              }))
+          .timeout(const Duration(seconds: 3), onTimeout: () {
+        cancel.cancel();
+        throw TimeoutException('Cierre remoto sin confirmar');
+      });
       return true;
     } on DioException {
+      return false;
+    } on TimeoutException {
       return false;
     }
   }
@@ -175,5 +218,6 @@ class ApiClient {
     dio.close();
     _refreshDio.close();
     _expired.close();
+    _careChanges.close();
   }
 }

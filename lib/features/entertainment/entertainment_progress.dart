@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/storage/device_storage.dart';
 
 import '../auth/presentation/providers/session_provider.dart';
 import 'game_models.dart';
@@ -16,7 +16,7 @@ abstract interface class EntertainmentStorage {
 }
 
 class _SecureEntertainmentStorage implements EntertainmentStorage {
-  final _storage = const FlutterSecureStorage();
+  final _storage = deviceStorage;
   Future<void> _pending = Future.value();
 
   String _key(String account) =>

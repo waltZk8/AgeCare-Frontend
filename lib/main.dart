@@ -7,10 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'features/photos/photo_recovery.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
 
 import 'core/router/app_router.dart';
 import 'core/reminders/reminder_service.dart';
+import 'core/reminders/local_notices.dart';
+import 'core/reminders/mobile_push.dart';
+import 'core/providers/core_providers.dart';
 import 'features/auth/presentation/providers/session_provider.dart';
+import 'features/elder_pairing/pairing_repository.dart';
+import 'features/notifications/notifications_screen.dart';
 import 'core/theme/app_theme.dart';
 
 Future<void> main() async {
@@ -58,26 +64,135 @@ class _InterruptedPickerState extends State<_InterruptedPickerNotice> {
       ]);
 }
 
-class AgeCareApp extends ConsumerWidget {
+class AgeCareApp extends ConsumerStatefulWidget {
   final bool pickerInterrupted;
   const AgeCareApp({super.key, this.pickerInterrupted = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(routerProvider);
-    final preferences = ref.watch(accessibilityProvider);
-    ref.listen(sessionProvider, (previous, next) {
+  ConsumerState<AgeCareApp> createState() => _AgeCareAppState();
+}
+
+class _AgeCareAppState extends ConsumerState<AgeCareApp>
+    with WidgetsBindingObserver {
+  late final MobilePush _push;
+  late final GoRouter _router;
+  late final StreamSubscription<void> _pushTaps, _localTaps;
+  StreamSubscription<String>? _careChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final local = ref.read(localNoticesProvider);
+    _push = ref.read(mobilePushProvider);
+    _router = ref.read(routerProvider);
+    _router.routerDelegate.addListener(_openInbox);
+    _push.refreshInbox = () {
+      if (mounted) ref.invalidate(noticesFeedProvider);
+    };
+    _pushTaps = _push.taps.listen((_) => _openInbox());
+    _localTaps = local.taps.listen((_) => _push.openInbox());
+    unawaited(local.init().then((_) {
+      if (mounted && local.openedFromInbox) _push.openInbox();
+    }).catchError((Object _) {}));
+    ref.listenManual(sessionProvider, (previous, next) {
+      if (next.isLoading || next.hasError) return;
       final owner = ref.read(recoveredPhotoProvider)?.destination.user;
-      if (owner != null && !next.isLoading && next.valueOrNull?.id != owner) {
+      if (owner != null && next.valueOrNull?.id != owner) {
         ref.read(recoveredPhotoProvider.notifier).state = null;
       }
-      unawaited(ref
-          .read(reminderServiceProvider)
-          .bind(next.valueOrNull?.id)
-          .catchError((Object _) {
-        /* No bloquear el acceso por un fallo del sistema de avisos. */
-      }));
+      final user = next.valueOrNull;
+      if (user != null && _careChanges == null) {
+        _careChanges =
+            ref.read(apiClientProvider).careChanges.listen((patient) {
+          if (!mounted) return;
+          final session = ref.read(sessionProvider);
+          if (!session.isLoading &&
+              !session.hasError &&
+              session.valueOrNull != null) {
+            unawaited(ref
+                .read(reminderServiceProvider)
+                .reconcile(patient)
+                .then<void>((_) {})
+                .catchError((Object _) {}));
+          }
+        });
+      }
+      _syncReminders(user?.id);
+      unawaited(_push.bind(user?.id));
+      _openInbox();
+    }, fireImmediately: true);
+  }
+
+  void _syncReminders(String? owner) {
+    final reminders = ref.read(reminderServiceProvider);
+    unawaited(reminders
+        .bind(owner)
+        .then((_) => reminders.reconcileAll())
+        .catchError((Object _) {}));
+  }
+
+  void _openInbox() {
+    if (!_push.pendingTap) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_push.pendingTap) return;
+      final session = ref.read(sessionProvider);
+      if (session.isLoading ||
+          session.hasError ||
+          session.valueOrNull?.canUseCircle != true) {
+        return;
+      }
+      final stack = _router.routerDelegate.currentConfiguration;
+      if (stack.isEmpty || stack.isError) return;
+      final current = stack.last.matchedLocation;
+      if (const {'/loading', '/login', '/register', pairingLoginPath}
+          .contains(current)) {
+        return;
+      }
+      _push.pendingTap = false;
+      ref.invalidate(noticesFeedProvider);
+      const inbox = '/notifications';
+      if (current == inbox) return;
+      if (stack.matches.whereType<RouteMatch>().any(
+            (match) => match.matchedLocation == inbox,
+          )) {
+        _router.routerDelegate.navigatorKey.currentState?.popUntil(
+            (route) => route.settings.name == inbox || route.isFirst);
+      } else {
+        unawaited(_router.push<void>(inbox));
+      }
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final session = ref.read(sessionProvider);
+    if (session.isLoading) return;
+    if (session.hasError) {
+      ref.invalidate(sessionProvider);
+      return;
+    }
+    final owner = session.valueOrNull?.id;
+    _syncReminders(owner);
+    unawaited(_push.bind(owner, refresh: true));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _router.routerDelegate.removeListener(_openInbox);
+    unawaited(_pushTaps.cancel());
+    unawaited(_localTaps.cancel());
+    unawaited(_careChanges?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final router = ref.watch(routerProvider);
+    final preferences = ref.watch(accessibilityProvider);
     return MaterialApp.router(
       title: 'AgeCare',
       locale: const Locale('es', 'CL'),
@@ -100,7 +215,7 @@ class AgeCareApp extends ConsumerWidget {
                 textScaler:
                     MinimumTextScaler(media.textScaler, preferences.scale),
                 highContrast: media.highContrast || preferences.highContrast),
-            child: pickerInterrupted
+            child: widget.pickerInterrupted
                 ? _InterruptedPickerNotice(child: child!)
                 : child!);
       },

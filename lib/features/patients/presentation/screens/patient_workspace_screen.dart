@@ -19,6 +19,8 @@ import '../../../controls/presentation/health_panel.dart';
 import '../../../assistant/assistant_screen.dart';
 import '../../../settings/more_screen.dart';
 import '../../../notifications/notifications_screen.dart';
+import '../../../notifications/phone_push_settings.dart';
+import '../../../notifications/reminder_settings.dart';
 import '../../domain/patient_model.dart';
 import '../providers/patients_providers.dart';
 import 'circle_overview.dart';
@@ -255,8 +257,8 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         ref.watch(myPatientsProvider).valueOrNull ?? const <PatientModel>[];
     final membership =
         circles.where((p) => p.id == widget.patientId).firstOrNull;
-    final elder =
-        (patient.valueOrNull?.role ?? membership?.role) == RoleType.elder;
+    final memberRole = patient.valueOrNull?.role ?? membership?.role;
+    final elder = memberRole == RoleType.elder;
     ref.listen(patientDetailProvider(widget.patientId), (before, after) {
       final previous = before?.valueOrNull?.role;
       final next = after.valueOrNull?.role;
@@ -613,6 +615,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                       ),
                     3 => RoutinePanel(
                         patientId: widget.patientId,
+                        medicationReminders: memberRole == RoleType.caregiver,
                         onAccessLost: _lostAccess,
                         onDraftChanged: (value) {
                           if (mounted && _hasDraft != value) {
@@ -638,6 +641,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                       ),
                     4 => HealthPanel(
                         patientId: widget.patientId,
+                        medicationReminders: memberRole == RoleType.caregiver,
                         initialSection: _healthSection,
                         showDoseList: _showDoseList,
                         onAccessLost: _lostAccess,
@@ -860,6 +864,9 @@ class CircleHome extends StatelessWidget {
     if (elder) {
       return ElderHome(
         name: name,
+        patientId: patientId,
+        reminders: ReminderSettings(patientId),
+        phonePush: const PhonePushSettings(onlyPrompt: true),
         onSelect: onSelect,
         onDraft: onMood,
         overview: CircleOverview(patientId: patientId),
@@ -929,6 +936,7 @@ class CircleHome extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 12),
+              if (suiteRole) const PhonePushSettings(onlyPrompt: true),
               if (family) ...[
                 Card(
                   color: unread > 0

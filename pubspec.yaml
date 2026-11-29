@@ -27,6 +27,8 @@ dependencies:
   qr_flutter: ^4.1.0
   mobile_scanner: ^7.5.0
   spike_flutter_sdk: ^4.8.14
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -41,6 +43,7 @@ flutter:
     - assets/mobile/agecare-logo-transparente.png
     - assets/mobile/game-lake.jpg
     - assets/mobile/game-mountains.jpg
+    - assets/audio/agecare_help_alarm.wav
   fonts:
     - family: NunitoSans
       fonts:

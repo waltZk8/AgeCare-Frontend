@@ -145,7 +145,7 @@ void main() {
             '/patients/${created['patient_id']}/invitations',
             data: {'email': 'caregiver.qa@example.com', 'role': 'caregiver'}))
         .data;
-    final url = invitation['invitation_url'] as String;
+    final code = invitation['token'] as String;
     await logout(tester);
     expect(await storage.readTokens(), isNull);
 
@@ -153,7 +153,7 @@ void main() {
     expect(find.byKey(const Key('create-patient')), findsNothing);
     expect(find.text('Ficha privada QA'), findsNothing);
     await tap(tester, find.text('Aceptar una invitación'));
-    await tester.enterText(find.byKey(const Key('invitation-input')), url);
+    await tester.enterText(find.byKey(const Key('invitation-input')), code);
     await tap(tester, find.byKey(const Key('invitation-preview')));
     await waitFor(tester, find.text('Persona: $name'));
     expect(find.text('Cuenta: caregiver.qa@example.com'), findsOneWidget);

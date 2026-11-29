@@ -295,10 +295,12 @@ void main() {
                     onDraftChanged: (_) {})))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('agenda-create')), findsNothing);
+    final mark = find.text('Esta marca fue realizada por otro integrante.');
+    await tester.scrollUntilVisible(mark, 150,
+        scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const Key('activity-edit-uno')), findsNothing);
     expect(find.byKey(const Key('activity-status-uno')), findsNothing);
-    expect(find.text('Esta marca fue realizada por otro integrante.'),
-        findsOneWidget);
+    expect(mark, findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(

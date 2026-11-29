@@ -1,3 +1,5 @@
+> Registro histórico editado. Se omitieron pasajes que ya no aplican. Las evidencias conservadas mantienen su fecha y alcance.
+
 # AgeCare — entrega del avance móvil
 
 Corte: 6 de noviembre de 2026, America/Santiago. Algunas evidencias tienen fecha 7 de noviembre en UTC. Este archivo describe un prototipo QA, no una certificación de producción ni aprobación clínica.
@@ -24,7 +26,7 @@ El directorio `backend` y el directorio `frontend` de esta entrega son worktrees
 | Fotografías | Cuidador comparte en su círculo; normalización de imágenes y control de acceso previos | Recorrido con imagen de prueba y selector sustituido. Falta selector real/dispositivo físico |
 | Telemetría | Simulador rotulado y lecturas trazables existentes | Prototipo simulado; no conexión real a Spike ni alarmas clínicas |
 | Avisos dentro de app | Bandeja del servidor, estados leído/sin leer y navegación interna autorizada | Implementado; se actualiza al abrir/actualizar. No garantiza entrega remota |
-| Push nativo | Recordatorios locales previos, separados de bandeja y web push | FCM/APNs nativos pendientes de configuración y pruebas en dispositivos |
+| Push nativo | Recordatorios locales previos, separados de la bandeja y de Web Push del backend | FCM/APNs nativos pendientes de configuración y pruebas en dispositivos |
 | Asistente | Pantalla por círculo, validación de acceso, cancelación de respuestas antiguas y error de proveedor no configurado | Implementado. No se hicieron llamadas pagadas ni se certificó calidad clínica del modelo |
 | Cuidadoras/cuidadores | Catálogo, búsqueda, perfil publicado voluntariamente, consultas, respuestas, cierre/reapertura y aceptación | Implementado núcleo móvil. Avatares/certificados profesionales del backend aún no tienen interfaz móvil completa |
 | Registros | Metadatos operativos, ID de correlación validado, exclusión de excepciones con valores sensibles, diagnóstico móvil limitado | Implementado. Pendientes retención/acceso operativo formal, alertas externas y auditoría clínica conforme a política aprobada |
@@ -59,10 +61,10 @@ Estas pruebas no miden cobertura de código. Los porcentajes históricos de pyte
 5. Completar imágenes/documentos profesionales en móvil si entran en la demostración acordada; el perfil autodeclarado no acredita a un profesional.
 6. Acordar consentimiento y tratamiento de datos de salud, retención, auditoría clínica, roles operativos y respuesta a incidentes antes de datos reales. No se inventó una política legal ni una aprobación empresarial.
 7. Definir identificadores oficiales, firma y canal de distribución. Verificar cuotas gratuitas antes de cualquier compilación en la nube.
-8. Finalizar comparación visual con los wireframes, lector de pantalla y pruebas con usuarios. Esta entrega mejora la experiencia, pero no acredita conformidad integral WCAG ni paridad completa con la web.
+8. Finalizar comparación visual con los wireframes, lector de pantalla y pruebas con usuarios. Esta entrega mejora la experiencia, pero no acredita conformidad integral WCAG.
 
 ## Cambios de infraestructura y límites de publicación
 
 Se creó un contenedor Docker PostgreSQL local de QA y un volumen nuevo; se conservaron registros y archivos anteriores. No se crearon servicios pagados. La base local permite probar las migraciones reales; SQLite sigue sirviendo los datos ficticios de la demo móvil. La app y el backend no se han convertido por ello en un despliegue completo dentro de Docker.
 
-La autorización posterior del propietario permite publicar mejoras validadas. Para esta entrega se prepara la rama revisable, sin fusionar `main`. La rama móvil lleva desactivado su despliegue automático de Vercel para evitar compilaciones ajenas al objetivo móvil y consumo de cuotas. Render no tenía un workspace seleccionado en el conector; no se eligió uno por inferencia ni se inició un despliegue de producción.
+La autorización posterior del propietario permite publicar mejoras validadas. Para esta entrega se prepara la rama revisable, sin fusionar `main`. Render no tenía un workspace seleccionado en el conector; no se eligió uno por inferencia ni se inició un despliegue de producción.

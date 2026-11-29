@@ -89,7 +89,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('denegación del servidor retira avisos ya programados',
+  testWidgets('retiro de membresía cancela los avisos ya programados',
       (t) async {
     final port = FakeReminderPort();
     final reminders = ReminderService(
@@ -108,12 +108,49 @@ void main() {
     await reminders.bind('qa');
     await reminders.enable('fictional');
     expect(port.scheduled, isNotEmpty);
+    const denied = ApiException(
+        statusCode: 403, code: 'FORBIDDEN', message: 'Sin permiso');
     final repo = MedFake()
-      ..error = const ApiException(
-          statusCode: 403, code: 'FORBIDDEN', message: 'Sin permiso');
+      ..error = denied
+      ..memberError = denied;
     await mount(t, repo, reminders: reminders);
     expect(port.scheduled, isEmpty);
     expect(await reminders.enabled('fictional'), false);
+  });
+
+  testWidgets('un 401 pasajero de membresía conserva los recordatorios',
+      (t) async {
+    final port = FakeReminderPort();
+    final reminders = ReminderService(
+      port: port,
+      store: MemoryReminders(),
+      load: (_) async => [
+        {
+          'status': 'pending',
+          'can_log': true,
+          'scheduled_at': DateTime.now()
+              .toUtc()
+              .add(const Duration(hours: 1))
+              .toIso8601String(),
+        },
+      ],
+    );
+    await reminders.bind('qa');
+    await reminders.enable('fictional');
+    final before = Map.of(port.scheduled);
+    const unauthorized = ApiException(
+        statusCode: 401, code: 'UNAUTHORIZED', message: 'Sesión no confirmada');
+    var accessLost = false;
+    await mount(
+        t,
+        MedFake()
+          ..error = unauthorized
+          ..memberError = unauthorized,
+        reminders: reminders,
+        lost: () => accessLost = true);
+    expect(port.scheduled, before);
+    expect(await reminders.enabled('fictional'), true);
+    expect(accessLost, false);
   });
 
   Future<void> press(WidgetTester t, String key) async {

@@ -1,6 +1,7 @@
 import '../../../../core/diagnostics/usage_events.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../../notifications/help_alarm_screen.dart';
 
 class ElderHome extends StatelessWidget {
   const ElderHome({
@@ -8,6 +9,9 @@ class ElderHome extends StatelessWidget {
     required this.name,
     required this.onSelect,
     required this.overview,
+    this.patientId,
+    this.reminders,
+    this.phonePush,
     this.onDraft,
   });
 
@@ -15,6 +19,8 @@ class ElderHome extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final ValueChanged<String>? onDraft;
   final Widget overview;
+  final String? patientId;
+  final Widget? reminders, phonePush;
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +152,23 @@ class ElderHome extends StatelessWidget {
     final personal = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (onDraft != null) ...[
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 60),
+              backgroundColor: colors.errorContainer,
+              foregroundColor: colors.onErrorContainer,
+              textStyle: theme.textTheme.titleMedium?.copyWith(fontSize: 20),
+            ),
+            onPressed: () => _askForHelp(context),
+            icon: const Icon(Icons.volunteer_activism_outlined),
+            label: const Text('Necesito ayuda'),
+          ),
+          const SizedBox(height: 12),
+        ],
         welcome,
+        if (phonePush != null) phonePush!,
+        if (reminders != null) reminders!,
         if (onDraft != null) ...[
           const SizedBox(height: 14),
           Card(
@@ -205,15 +227,6 @@ class ElderHome extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () => _askForHelp(context),
-              icon: const Icon(Icons.volunteer_activism_outlined),
-              label: const Text('Necesito ayuda'),
             ),
           ),
         ],
@@ -282,29 +295,49 @@ class ElderHome extends StatelessWidget {
   }
 
   Future<void> _askForHelp(BuildContext context) async {
-    final prepare = await showDialog<bool>(
+    final action = await showDialog<String>(
       context: context,
       builder: (context) => UsageScreen(
           feature: UsageFeature.sos,
           child: AlertDialog(
             scrollable: true,
             title: const Text('Necesito ayuda'),
-            content: const Text(
-              'Si necesitas ayuda urgente, usa el teléfono para llamar al servicio local de emergencias. Puedes preparar un mensaje para tu círculo y enviarlo desde el chat. Este mensaje no es un aviso de emergencia.',
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                    'En Android sonará una alarma en este teléfono y se intentará avisar a tu círculo. Si es urgente, llama al 131.'),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'chat'),
+                  child: const Text('Preparar mensaje'),
+                ),
+              ],
             ),
             actions: [
               TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(56, 56)),
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Volver'),
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Preparar mensaje'),
-              ),
+              if (patientId != null)
+                FilledButton(
+                  style:
+                      FilledButton.styleFrom(minimumSize: const Size(56, 56)),
+                  onPressed: () => Navigator.pop(context, 'alarm'),
+                  child: const Text('Activar alarma y avisar'),
+                ),
             ],
           )),
     );
-    if (context.mounted && prepare == true) {
+    if (!context.mounted) return;
+    final prepare = action == 'chat' ||
+        (action == 'alarm' &&
+            await Navigator.of(context).push<bool>(MaterialPageRoute(
+                  builder: (_) => HelpAlarmScreen(patientId: patientId!),
+                )) ==
+                true);
+    if (context.mounted && prepare) {
       onDraft?.call('Necesito ayuda. ¿Pueden contactarme?');
     }
   }
