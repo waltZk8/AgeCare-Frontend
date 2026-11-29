@@ -8,32 +8,14 @@ class CircleRepository {
   CircleRepository(this.api);
 
   static String parseInvitation(String input) {
-    var token = input.trim();
-    final url = Uri.tryParse(token);
-    if (url != null && url.hasScheme) {
-      if (url.scheme != 'https' ||
-          url.host != 'agecarevercelmvp.vercel.app' ||
-          url.userInfo.isNotEmpty ||
-          url.path != '/conectado/') {
-        // La web también comparte /conectado sin barra final.
-        if (url.scheme != 'https' ||
-            url.host != 'agecarevercelmvp.vercel.app' ||
-            url.userInfo.isNotEmpty ||
-            url.path != '/conectado') {
-          throw const FormatException(
-              'Pega un enlace de invitación de AgeCare o su código.');
-        }
-      }
-      token = Uri.splitQueryString(url.fragment)['invitacion'] ?? '';
-    }
-    if (RegExp(r'^[0-9\s-]+$').hasMatch(token)) {
-      token = token.replaceAll(RegExp(r'[\s-]'), '');
-    }
-    if (!RegExp(r'^[0-9]{12}$|^[A-Za-z0-9_-]{32,128}$').hasMatch(token)) {
-      throw const FormatException(
-          'El código de invitación no tiene un formato válido.');
-    }
-    return token;
+    final code = input.trim();
+    if (RegExp(r'^[A-Za-z0-9_-]{32,128}$').hasMatch(code)) return code;
+
+    final digits = code.replaceAll(RegExp(r'[\s-]'), '');
+    if (RegExp(r'^[0-9]{12}$').hasMatch(digits)) return digits;
+
+    throw const FormatException(
+        'Pega el código de invitación completo que recibiste.');
   }
 
   Future<Map<String, dynamic>> preview(String token) => guardApiCall(() async {

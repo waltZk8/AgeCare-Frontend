@@ -69,7 +69,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-              'Pega aquí el código numérico del correo de AgeCare. Vence en 15 minutos. También puedes pegar un enlace anterior.'),
+              'Pega el código del correo de AgeCare. El código de 12 dígitos vence en 15 minutos. Si recibiste un código largo, pégalo completo.'),
           const SizedBox(height: 16),
           TextField(
               key: const Key('confirmation-code'),
@@ -77,8 +77,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               enabled: !_busy,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(
-                  labelText: 'Código de 12 dígitos o enlace anterior')),
+              decoration:
+                  const InputDecoration(labelText: 'Código de confirmación')),
           ElevatedButton(
               key: const Key('account-verify-email'),
               onPressed: _busy
@@ -88,8 +88,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         try {
                           code = AuthRepository.parseConfirmation(
                               _confirmationCode.text);
-                        } on FormatException {
-                          return 'Revisa el código o enlace recibido por correo.';
+                        } on FormatException catch (error) {
+                          return error.message;
                         }
                         final confirmedUserId = await ref
                             .read(authRepositoryProvider)
