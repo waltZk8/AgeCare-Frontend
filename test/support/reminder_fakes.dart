@@ -46,4 +46,7 @@ class FakeReminderPort implements ReminderPort {
 
   @override
   Future<int> activeCount() async => probed ? 1 : 0;
+
+  @override
+  Future<Set<int>> pendingIds() async => scheduled.keys.toSet();
 }

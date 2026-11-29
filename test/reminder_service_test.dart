@@ -5,6 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:agecare_app/core/reminders/reminder_service.dart';
 import 'support/reminder_fakes.dart';
 
+class _IntermittentReminders extends MemoryReminders {
+  bool failRead = false;
+
+  @override
+  Future<String?> read() async {
+    if (failRead) throw StateError('Almacenamiento ocupado');
+    return super.read();
+  }
+}
+
 void main() {
   test('metadatos corruptos retiran avisos y recuperan estado seguro',
       () async {
@@ -96,7 +106,7 @@ void main() {
     expect((await service.enable('circle')).scheduled, 2);
     expect(port.scheduled.values, [near, control]);
   });
-  test('permiso revocado retira avisos programados y no mantiene estado activo',
+  test('permiso revocado retira alarmas, conserva preferencia y reprograma',
       () async {
     final port = FakeReminderPort();
     final s = ReminderService(
@@ -109,7 +119,62 @@ void main() {
     port.granted = false;
     expect((await s.reconcile('one'))!.permitted, false);
     expect(port.scheduled, isEmpty);
-    expect(await s.enabled('one'), false);
+    expect(await s.enabled('one'), true);
+    port.granted = true;
+    await s.reconcileAll();
+    expect(port.scheduled, hasLength(2));
+  });
+
+  test('leer la preferencia no espera una actualización de red lenta',
+      () async {
+    final response = Completer<List<Map<String, dynamic>>>();
+    var slow = false;
+    final service = ReminderService(
+      port: FakeReminderPort(),
+      store: MemoryReminders(),
+      now: () => now,
+      load: (_) => slow ? response.future : Future.value(rows(1)),
+    );
+    await service.bind('qa');
+    await service.enable('one');
+    slow = true;
+    final updating = service.reconcileAll();
+    try {
+      await Future<void>.delayed(Duration.zero);
+      expect(await service.enabled('one').timeout(const Duration(seconds: 1)),
+          true);
+    } finally {
+      response.complete(rows(1));
+      await updating;
+    }
+  });
+
+  test(
+      'al reiniciar solo conserva alarmas referenciadas y cuenta las pendientes',
+      () async {
+    final port = FakeReminderPort(), store = MemoryReminders();
+    ReminderService open() => ReminderService(
+          port: port,
+          store: store,
+          now: () => now,
+          load: (_) async => rows(2),
+        );
+    final first = open();
+    await first.bind('qa');
+    await first.enable('one');
+    final originalIds = port.scheduled.keys.toList();
+    port.scheduled.remove(originalIds.first);
+    port.scheduled[9000] = now.add(const Duration(hours: 1));
+    final restarted = open();
+    await restarted.bind('qa');
+    expect(port.scheduled.keys, [originalIds.last]);
+    final status = await restarted.status('one');
+    expect(status.enabled, true);
+    expect(status.permitted, true);
+    expect(status.scheduled, 1);
+    await restarted.bind('different');
+    expect(port.scheduled, isEmpty);
+    expect((await restarted.status('one')).enabled, false);
   });
   test(
       'cambio de cuenta y cierre de sesión limpian avisos del usuario anterior',
@@ -126,6 +191,24 @@ void main() {
     await s.bind(null);
     expect(port.scheduled, isEmpty);
     expect(await s.enabled('two'), false);
+  });
+  test('al volver reintenta el cambio de cuenta si falló el almacenamiento',
+      () async {
+    final port = FakeReminderPort(), store = _IntermittentReminders();
+    final service = ReminderService(
+        port: port, store: store, now: () => now, load: (_) async => rows(1));
+    await service.bind('old');
+    await service.enable('one');
+
+    store.failRead = true;
+    await expectLater(service.bind('new'), throwsStateError);
+    expect(port.scheduled, hasLength(1));
+
+    store.failRead = false;
+    await service.bind('new');
+    await service.reconcileAll();
+    expect(port.scheduled, isEmpty);
+    expect(jsonDecode(store.value!)['owner'], 'new');
   });
   test(
       'fallo parcial limpia reservas, conserva la preferencia y permite reprogramar',

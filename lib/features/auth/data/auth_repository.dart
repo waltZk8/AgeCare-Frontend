@@ -42,8 +42,9 @@ class AuthRepository {
     if (await _tokenStorage.refreshToken == null) return null;
     try {
       return await currentUser();
-    } on ApiException catch (error) {
-      if (error.statusCode == 401 || error.statusCode == 403) return null;
+    } on ApiException {
+      // Only the refresh flow (or a local sign-out) removes a confirmed session.
+      if (await _tokenStorage.refreshToken == null) return null;
       rethrow;
     }
   }

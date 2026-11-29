@@ -138,13 +138,45 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 class _SessionLoading extends ConsumerWidget {
   const _SessionLoading();
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: const Text('Cerrar sesión en este teléfono'),
+        content: const Text(
+            'Se quitarán los recordatorios de este teléfono. Para volver, inicia sesión o pide a tu familia que te conecte con el QR.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Volver')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Cerrar sesión')),
+        ],
+      ),
+    );
+    if (!context.mounted || confirmed != true) return;
+    final session = ref.read(sessionProvider);
+    if (!session.hasError || session.isLoading) return;
+    try {
+      await ref.read(sessionProvider.notifier).logout();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('No pudimos cerrar la sesión en este teléfono.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final error = ref.watch(sessionProvider).hasError;
+    final session = ref.watch(sessionProvider);
+    final error = session.hasError && !session.isLoading;
     return Scaffold(
         body: SafeArea(
             child: Center(
-                child: Padding(
+                child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: error
           ? Column(mainAxisSize: MainAxisSize.min, children: [
@@ -159,6 +191,9 @@ class _SessionLoading extends ConsumerWidget {
               ElevatedButton(
                   onPressed: () => ref.invalidate(sessionProvider),
                   child: const Text('Reintentar')),
+              TextButton(
+                  onPressed: () => _confirmLogout(context, ref),
+                  child: const Text('Cerrar sesión en este teléfono')),
             ])
           : const CircularProgressIndicator(),
     ))));

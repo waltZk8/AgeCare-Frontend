@@ -51,7 +51,14 @@ class ApiClient {
         options.extra['session_generation'] = generation;
         if (!_isPublic(options.path)) {
           options.cancelToken ??= _requests;
-          final token = await _tokenStorage.accessToken;
+          final String? token;
+          try {
+            token = await _tokenStorage.accessToken;
+          } catch (_) {
+            handler.reject(DioException(
+                requestOptions: options, error: ApiException.network()));
+            return;
+          }
           if (generation != _generation) {
             handler.reject(DioException(
                 requestOptions: options,
@@ -102,10 +109,6 @@ class ApiClient {
               return;
             }
           }
-        } else if (error.response?.statusCode == 401 &&
-            request.extra['agecare_retried'] == true &&
-            generation == _generation) {
-          await expireSession();
         }
         final response = error.response;
         final data = response?.data;
@@ -148,31 +151,40 @@ class ApiClient {
 
   Future<bool> _rotate() async {
     final generation = _generation;
-    final tokens = await _tokenStorage.readTokens();
-    if (tokens == null) {
-      if (generation == _generation) await expireSession();
-      return false;
-    }
     try {
-      final result = await _refreshDio.post<Map<String, dynamic>>(
-          '/auth/refresh',
-          data: {'refresh_token': tokens['refresh_token']});
+      final tokens = await _tokenStorage.readTokens();
       if (generation != _generation) return false;
-      final data = result.data!;
+      if (tokens == null) {
+        await expireSession();
+        return false;
+      }
+      final Response<Map<String, dynamic>> result;
+      try {
+        result = await _refreshDio.post<Map<String, dynamic>>('/auth/refresh',
+            data: {'refresh_token': tokens['refresh_token']});
+      } on DioException catch (error) {
+        if (generation == _generation &&
+            (error.response?.statusCode == 401 ||
+                error.response?.statusCode == 403)) {
+          await expireSession();
+        }
+        return false;
+      }
+      if (generation != _generation) return false;
+      final access = result.data?['access_token'];
+      final refresh = result.data?['refresh_token'];
+      if (access is! String ||
+          access.isEmpty ||
+          refresh is! String ||
+          refresh.isEmpty) {
+        return false;
+      }
       await _tokenStorage.saveTokens(
-          accessToken: data['access_token'] as String,
-          refreshToken: data['refresh_token'] as String);
+          accessToken: access, refreshToken: refresh);
       // Si se cerró la sesión durante la escritura, clear() quedó en cola después.
       return generation == _generation;
-    } on DioException catch (error) {
-      if (generation == _generation &&
-          (error.response?.statusCode == 401 ||
-              error.response?.statusCode == 403)) {
-        await expireSession();
-      }
-      return false;
     } catch (_) {
-      if (generation == _generation) await expireSession();
+      // Storage failures also leave restoration uncertain, without expiring it.
       return false;
     }
   }

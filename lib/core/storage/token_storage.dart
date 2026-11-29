@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'device_storage.dart';
 
 /// Almacenamiento seguro de los tokens de sesión.
 ///
@@ -8,13 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// almacenamiento plano, tal como exige la Documentación de Seguridad
 /// (sección 2.3, verificada contra el código real de agecare_app/lib/core).
 class TokenStorage {
-  final FlutterSecureStorage _storage;
-
-  TokenStorage({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
+  final _storage = deviceStorage;
 
   static const _accessTokenKey = 'agecare_access_token';
   static const _refreshTokenKey = 'agecare_refresh_token';
@@ -39,9 +33,9 @@ class TokenStorage {
         }
         final access = await _storage.read(key: _accessTokenKey);
         final refresh = await _storage.read(key: _refreshTokenKey);
-        return access == null || refresh == null
+        return refresh == null || refresh.isEmpty
             ? null
-            : {'access_token': access, 'refresh_token': refresh};
+            : {'access_token': access ?? '', 'refresh_token': refresh};
       });
 
   Future<void> saveTokens(
@@ -55,13 +49,15 @@ class TokenStorage {
         })));
   }
 
-  Future<String?> get accessToken async =>
-      (await readTokens())?['access_token'];
+  Future<String?> get accessToken async {
+    final access = (await readTokens())?['access_token'];
+    return access == null || access.isEmpty ? null : access;
+  }
 
   Future<String?> get refreshToken async =>
       (await readTokens())?['refresh_token'];
 
-  /// Limpia la sesión local (logout, o refresh fallido — ver ApiClient).
+  /// Limpia la sesión local al salir o confirmar su expiración.
   Future<void> clear() async {
     await _serial(() async {
       await _storage.delete(key: _sessionKey);

@@ -68,9 +68,17 @@ class SessionController extends AsyncNotifier<SessionUser?> {
   }
 
   Future<void> logout() async {
+    final previous = state;
     final wasAssisted = state.valueOrNull?.isAssisted == true;
-    await ref.read(mobilePushProvider).prepareLogout();
-    final remote = await ref.read(authRepositoryProvider).logout();
+    if (previous.hasError) state = const AsyncLoading();
+    final bool remote;
+    try {
+      await ref.read(mobilePushProvider).prepareLogout();
+      remote = await ref.read(authRepositoryProvider).logout();
+    } catch (_) {
+      if (previous.hasError) state = previous;
+      rethrow;
+    }
     state = const AsyncData(null);
     ref.read(logoutNoticeProvider.notifier).state = remote
         ? (wasAssisted ? assistedSessionNotice : null)

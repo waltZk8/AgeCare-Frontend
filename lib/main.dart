@@ -96,19 +96,20 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
       if (mounted && local.openedFromInbox) _push.openInbox();
     }).catchError((Object _) {}));
     ref.listenManual(sessionProvider, (previous, next) {
+      if (next.isLoading || next.hasError) return;
       final owner = ref.read(recoveredPhotoProvider)?.destination.user;
-      if (owner != null && !next.isLoading && next.valueOrNull?.id != owner) {
+      if (owner != null && next.valueOrNull?.id != owner) {
         ref.read(recoveredPhotoProvider.notifier).state = null;
-      }
-      if (next.isLoading) {
-        if (previous == null) unawaited(_push.retryPendingDeletion());
-        return;
       }
       final user = next.valueOrNull;
       if (user != null && _careChanges == null) {
         _careChanges =
             ref.read(apiClientProvider).careChanges.listen((patient) {
-          if (mounted) {
+          if (!mounted) return;
+          final session = ref.read(sessionProvider);
+          if (!session.isLoading &&
+              !session.hasError &&
+              session.valueOrNull != null) {
             unawaited(ref
                 .read(reminderServiceProvider)
                 .reconcile(patient)
@@ -136,7 +137,9 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_push.pendingTap) return;
       final session = ref.read(sessionProvider);
-      if (session.isLoading || session.valueOrNull?.canUseCircle != true) {
+      if (session.isLoading ||
+          session.hasError ||
+          session.valueOrNull?.canUseCircle != true) {
         return;
       }
       final stack = _router.routerDelegate.currentConfiguration;
@@ -166,8 +169,9 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     final session = ref.read(sessionProvider);
-    if (session.isLoading) {
-      unawaited(_push.retryPendingDeletion());
+    if (session.isLoading) return;
+    if (session.hasError) {
+      ref.invalidate(sessionProvider);
       return;
     }
     final owner = session.valueOrNull?.id;

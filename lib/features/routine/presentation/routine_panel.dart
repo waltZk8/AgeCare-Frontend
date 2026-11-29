@@ -17,11 +17,13 @@ final routineRepositoryProvider = Provider<RoutineRepository>(
 
 class RoutinePanel extends ConsumerStatefulWidget {
   final String patientId;
+  final bool medicationReminders;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const RoutinePanel(
       {super.key,
       required this.patientId,
+      this.medicationReminders = false,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -181,7 +183,8 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
                       'Horarios de Santiago de Chile. Actualiza para ver los cambios de otros integrantes.'),
                   if (ref.watch(sessionProvider).valueOrNull?.profile !=
                       RoleType.doctor)
-                    ReminderSettings(widget.patientId),
+                    ReminderSettings(widget.patientId,
+                        medicationReminders: widget.medicationReminders),
                   const SizedBox(height: 16),
                   Row(children: [
                     IconButton(

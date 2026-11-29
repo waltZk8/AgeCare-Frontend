@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/storage/device_storage.dart';
 
 abstract interface class PreferenceStore {
   Future<String?> read();
@@ -8,7 +8,7 @@ abstract interface class PreferenceStore {
 }
 
 class DevicePreferenceStore implements PreferenceStore {
-  final _storage = const FlutterSecureStorage();
+  final _storage = deviceStorage;
   @override
   Future<String?> read() => _storage.read(key: 'agecare_accessibility_v1');
   @override

@@ -10,6 +10,7 @@ import 'package:agecare_app/features/auth/domain/session_user.dart';
 import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
 import 'package:agecare_app/features/notifications/help_alarm_screen.dart';
 import 'package:agecare_app/features/notifications/notifications_screen.dart';
+import 'package:agecare_app/features/notifications/phone_push_settings.dart';
 import 'package:agecare_app/features/notifications/reminder_settings.dart';
 import 'package:agecare_app/features/patients/presentation/screens/circle_overview.dart';
 import 'package:agecare_app/features/patients/presentation/screens/elder_home.dart';
@@ -50,6 +51,10 @@ class _PushPort implements MobilePushPort {
   Completer<String?>? pendingToken;
   Completer<void>? pendingDeletion;
   Object? deletionError;
+  bool granted = true;
+
+  @override
+  Future<void> openNotificationSettings() async => events.add('settings');
 
   @override
   bool get supported => true;
@@ -58,7 +63,7 @@ class _PushPort implements MobilePushPort {
   @override
   Future<bool> permission({required bool ask}) async {
     if (ask) events.add('permission');
-    return true;
+    return granted;
   }
 
   @override
@@ -96,6 +101,13 @@ class _RestoringSession extends SessionController {
   Future<SessionUser?> build() => restore.future;
 }
 
+class _NetworkRestoringSession extends SessionController {
+  final responses = <Future<SessionUser?> Function()>[];
+
+  @override
+  Future<SessionUser?> build() => responses.removeAt(0)();
+}
+
 class _NoExactStatus extends FakeReminderPort implements ExactReminderPort {
   @override
   Future<bool?> exactAllowed() async =>
@@ -106,6 +118,112 @@ class _NoExactStatus extends FakeReminderPort implements ExactReminderPort {
 }
 
 void main() {
+  testWidgets('el inicio muestra el bloqueo y reintenta el retiro remoto',
+      (t) async {
+    final events = <String>[];
+    final port = _PushPort(events)..granted = false;
+    String? saved = 'qa';
+    var offline = true;
+    MobilePush create() => MobilePush(
+          port: port,
+          config: () async {
+            if (offline) throw ApiException.network();
+            return true;
+          },
+          register: (token) async => events.add('register:$token'),
+          unregister: () async {
+            events.add('unregister');
+            if (offline) throw ApiException.network();
+          },
+          readOwner: () async => saved,
+          saveOwner: (value) async => saved = value,
+          refreshInbox: () {},
+        );
+    final first = create();
+    await first.bind('qa');
+    expect(events, contains('unregister'));
+    expect(first.active, false);
+    expect(saved, isNotNull);
+    first.dispose();
+
+    final service = create();
+    await service.bind('qa');
+    await t.pumpWidget(ProviderScope(
+      overrides: [mobilePushProvider.overrideWith((_) => service)],
+      child: const MaterialApp(
+          home: Scaffold(body: PhonePushSettings(onlyPrompt: true))),
+    ));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Avisos bloqueados'), findsOneWidget);
+    expect(find.text('Abrir ajustes de notificaciones'), findsOneWidget);
+    expect(find.text('Activados'), findsNothing);
+    expect(find.text('Desactivar avisos'), findsNothing);
+    await t.tap(find.text('Abrir ajustes de notificaciones').hitTestable());
+    await t.pumpAndSettle();
+    expect(events.last, 'settings');
+
+    offline = false;
+    port.granted = true;
+    await service.bind('qa', refresh: true);
+    await t.pumpAndSettle();
+    expect(events.last, 'register:first-device');
+    expect(events.lastIndexOf('unregister'), lessThan(events.length - 1));
+    expect(service.active, true);
+    expect(saved, 'qa');
+  });
+
+  test('servidor sin envío disponible no deja los avisos activos', () async {
+    final events = <String>[];
+    final service = MobilePush(
+      port: _PushPort(events),
+      config: () async => false,
+      register: (_) async => events.add('register'),
+      unregister: () async => events.add('unregister'),
+      readOwner: () async => 'qa',
+      saveOwner: (_) async =>
+          fail('La disponibilidad no modifica la intención'),
+      refreshInbox: () {},
+    );
+    addTearDown(service.dispose);
+    await service.bind('qa');
+    expect(service.active, false);
+    expect(events, isEmpty);
+  });
+  test('un aviso en primer plano no espera a la red si la cuenta está guardada',
+      () async {
+    final events = <String>[];
+    final port = _PushPort(events);
+    final config = Completer<bool>();
+    var offline = true;
+    final service = MobilePush(
+      port: port,
+      config: () => offline ? config.future : Future.value(true),
+      register: (token) async => events.add('register:$token'),
+      unregister: () async {},
+      readOwner: () async => 'qa',
+      saveOwner: (_) async {},
+      refreshInbox: () {},
+    );
+    addTearDown(service.dispose);
+    final binding = service.bind('qa');
+    try {
+      await Future<void>.delayed(Duration.zero);
+      port.messages.add('help');
+      await Future<void>.delayed(Duration.zero);
+      expect(events, ['show:help']);
+    } finally {
+      config.completeError(ApiException.network());
+      await binding;
+    }
+    expect(service.active, false);
+    expect(service.preferred, true);
+    port.messages.add('update');
+    await Future<void>.delayed(Duration.zero);
+    expect(events, ['show:help', 'show:update']);
+    offline = false;
+    await service.bind('qa', refresh: true);
+    expect(events.last, 'register:first-device');
+  });
   testWidgets(
       'ayuda a 360 × 640 y al 200 % suena al confirmar y reintenta el mismo pedido',
       (t) async {
@@ -319,7 +437,7 @@ void main() {
     expect(events.where((event) => event == 'delete-local'), hasLength(2));
   });
 
-  testWidgets('arranque y regreso reintentan sin esperar a restaurar sesión',
+  testWidgets('el borrado pedido espera a que se confirme que no hay sesión',
       (t) async {
     final events = <String>[];
     final port = _PushPort(events)..deletionError = ApiException.network();
@@ -357,13 +475,16 @@ void main() {
     ));
     await t.pumpAndSettle();
     expect(find.text('Restaurando'), findsOneWidget);
-    expect(events, ['delete-local']);
+    expect(events, isEmpty);
     expect(saved, isNotNull);
     port.deletionError = null;
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
-    expect(events, ['delete-local', 'delete-local']);
+    expect(events, isEmpty);
+    session.restore.complete(null);
+    await t.pumpAndSettle();
+    expect(events, ['delete-local']);
     expect(saved, isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
@@ -381,14 +502,136 @@ void main() {
       child: const MaterialApp(
           home: Scaffold(body: ReminderSettings('fictional'))),
     ));
+    expect(find.text('Activar recordatorios'), findsNothing);
+    await t.pumpAndSettle();
     await t.tap(find.text('Activar recordatorios').hitTestable());
     await t.pumpAndSettle();
     await t.tap(find.text('Continuar').hitTestable());
     await t.pumpAndSettle();
     expect(await reminders.enabled('fictional'), true);
     expect(find.text('Desactivar recordatorios'), findsOneWidget);
-    expect(find.textContaining('Aún no pudimos programar'), findsOneWidget);
+    expect(find.text('Recordatorios activados, pero aún no van a sonar.'),
+        findsOneWidget);
     expect(find.textContaining('volver a la app'), findsOneWidget);
+  });
+
+  testWidgets('restauración sin red conserva el estado y reintenta al volver',
+      (t) async {
+    const user = SessionUser(
+      id: 'qa',
+      fullName: 'Cuenta QA',
+      email: 'qa@example.invalid',
+      profile: RoleType.family,
+      emailVerified: false,
+    );
+    final session = _NetworkRestoringSession()
+      ..responses.add(() async => throw ApiException.network())
+      ..responses.add(() async => throw ApiException.timeout())
+      ..responses.add(() async => user);
+    final port = FakeReminderPort();
+    final store = MemoryReminders();
+    final now = DateTime.utc(2026, 11, 29);
+    final reminders = ReminderService(
+      port: port,
+      store: store,
+      now: () => now,
+      load: (_) async => [
+        {
+          'scheduled_at': now.add(const Duration(hours: 1)).toIso8601String(),
+          'status': 'pending',
+          'can_log': true,
+        },
+      ],
+    );
+    await reminders.bind(user.id);
+    await reminders.enable('circle');
+    final alarms = Map.of(port.scheduled);
+    String? saved = user.id;
+    final pushEvents = <String>[];
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(() => session),
+        reminderServiceProvider.overrideWithValue(reminders),
+        mobilePushProvider.overrideWith((_) => MobilePush(
+              port: _PushPort(pushEvents),
+              config: () async => true,
+              register: (_) async => pushEvents.add('register'),
+              unregister: () async => pushEvents.add('unregister'),
+              readOwner: () async => saved,
+              saveOwner: (value) async => saved = value,
+              refreshInbox: () {},
+            )),
+      ],
+      child: const AgeCareApp(),
+    ));
+    await t.pumpAndSettle();
+    expect(
+        find.textContaining('No pudimos comprobar tu sesión'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+    expect(port.scheduled, alarms);
+    expect(await reminders.enabled('circle'), true);
+    expect(saved, user.id);
+    expect(pushEvents, isEmpty);
+
+    await t.tap(find.text('Reintentar').hitTestable());
+    await t.pumpAndSettle();
+    expect(
+        find.textContaining('No pudimos comprobar tu sesión'), findsOneWidget);
+    expect(port.scheduled, alarms);
+    expect(saved, user.id);
+
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.textContaining('No pudimos comprobar tu sesión'), findsNothing);
+    expect(port.scheduled, hasLength(1));
+    expect(pushEvents, contains('register'));
+    expect(saved, user.id);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('el control recupera el conteo real al cambiar de sección',
+      (t) async {
+    final port = FakeReminderPort();
+    final store = MemoryReminders();
+    final timestamp = DateTime.utc(2026, 11, 29, 8);
+    final service = ReminderService(
+      port: port,
+      store: store,
+      now: () => timestamp,
+      load: (_) async => [],
+      loadCareTimes: (_) async => [timestamp.add(const Duration(hours: 1))],
+    );
+    await service.bind('qa');
+    await service.enable('circle');
+    Future<void> mount(String section) async {
+      await t.pumpWidget(ProviderScope(
+        overrides: [reminderServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          home: Scaffold(body: ReminderSettings('circle', key: Key(section))),
+        ),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    await mount('agenda');
+    expect(find.text('Recordatorios programados: 1.'), findsOneWidget);
+    expect(find.text('Recordatorios activados'), findsOneWidget);
+    expect(find.textContaining('no recibe recordatorios de medicamentos'),
+        findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    port.scheduled.clear();
+    await mount('medicamentos');
+    expect(find.text('Recordatorios programados: 0.'), findsOneWidget);
+    expect(find.textContaining('este período'), findsOneWidget);
+    port.granted = false;
+    await service.reconcileAll();
+    await t.pumpAndSettle();
+    expect(
+        find.text('Recordatorios activados, pero no van a sonar sin permiso.'),
+        findsOneWidget);
+    expect(find.text('Recordatorios activados'), findsNothing);
+    expect(find.text('Abrir ajustes de notificaciones'), findsOneWidget);
   });
 
   testWidgets(

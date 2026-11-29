@@ -9,6 +9,7 @@ class HealthPanel extends StatefulWidget {
   final String patientId;
   final int initialSection;
   final bool showDoseList;
+  final bool medicationReminders;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const HealthPanel(
@@ -16,6 +17,7 @@ class HealthPanel extends StatefulWidget {
       required this.patientId,
       this.initialSection = 0,
       this.showDoseList = false,
+      this.medicationReminders = false,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -96,6 +98,7 @@ class _HealthState extends State<HealthPanel> {
                     ? MedicationsPanel(
                         patientId: widget.patientId,
                         openDoses: widget.showDoseList,
+                        medicationReminders: widget.medicationReminders,
                         onAccessLost: widget.onAccessLost,
                         onDraftChanged: (v) {
                           dirty = v;

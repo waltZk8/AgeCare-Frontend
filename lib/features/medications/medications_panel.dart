@@ -92,12 +92,14 @@ class ApiMedicationRepository implements MedicationRepository {
 class MedicationsPanel extends ConsumerStatefulWidget {
   final String patientId;
   final bool openDoses;
+  final bool medicationReminders;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const MedicationsPanel(
       {super.key,
       required this.patientId,
       this.openDoses = false,
+      this.medicationReminders = false,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -199,7 +201,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
       }
       _data = data;
       if (_doses) _date = data['date'] as String;
-      await _syncReminders();
+      unawaited(_syncReminders());
     } catch (e) {
       await _error(e);
     } finally {
@@ -207,19 +209,11 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
     }
   }
 
-  String _reminderStatus(ReminderResult r) => !r.permitted
-      ? 'No hay permiso para notificaciones. Los avisos no están activados.'
-      : '${r.scheduled} recordatorios programados de ${r.available} próximos.';
   Future<void> _syncReminders() async {
     try {
-      final r =
-          await ref.read(reminderServiceProvider).reconcile(widget.patientId);
-      if (mounted && r != null) _reminderMessage = _reminderStatus(r);
+      await ref.read(reminderServiceProvider).reconcile(widget.patientId);
     } catch (_) {
-      if (mounted) {
-        _reminderMessage =
-            'No se pudieron actualizar los avisos locales. Revisa los permisos y la conexión.';
-      }
+      // The reminder control reports the stored preference and last update.
     }
   }
 
@@ -412,7 +406,10 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
             onSelected: _busy ? null : (_) => _switch(true))
       ]),
       if (ref.watch(sessionProvider).valueOrNull?.profile != RoleType.doctor)
-        ReminderSettings(widget.patientId, keyPrefix: 'med'),
+        ReminderSettings(widget.patientId,
+            keyPrefix: 'med',
+            medicationReminders: (_data?['can_record_doses'] as bool?) ??
+                widget.medicationReminders),
       if (_reminderMessage != null) Text(_reminderMessage!),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null) Text(_message!, key: const Key('med-feedback')),

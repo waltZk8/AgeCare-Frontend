@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../providers/core_providers.dart';
+import '../storage/device_storage.dart';
 import '../utils/civil_date.dart';
 import 'local_notices.dart';
 
@@ -21,6 +21,7 @@ abstract interface class ReminderPort {
   Future<void> cancelAll();
   Future<void> probe();
   Future<int> activeCount();
+  Future<Set<int>> pendingIds();
 }
 
 abstract interface class ReminderStore {
@@ -33,8 +34,12 @@ abstract interface class ExactReminderPort {
   Future<bool?> requestExact();
 }
 
+abstract interface class ReminderPermissionSettings {
+  Future<void> openNotificationSettings();
+}
+
 class SecureReminderStore implements ReminderStore {
-  final _storage = const FlutterSecureStorage();
+  final _storage = deviceStorage;
   @override
   Future<String?> read() => _storage.read(key: 'agecare_review_reminders_v1');
   @override
@@ -42,7 +47,8 @@ class SecureReminderStore implements ReminderStore {
       _storage.write(key: 'agecare_review_reminders_v1', value: value);
 }
 
-class NativeReminderPort implements ReminderPort, ExactReminderPort {
+class NativeReminderPort
+    implements ReminderPort, ExactReminderPort, ReminderPermissionSettings {
   NativeReminderPort(this.local);
   final LocalNotices local;
   FlutterLocalNotificationsPlugin get plugin => local.plugin;
@@ -154,6 +160,24 @@ class NativeReminderPort implements ReminderPort, ExactReminderPort {
   }
 
   @override
+  Future<Set<int>> pendingIds() async {
+    await init();
+    if (!supported) return {};
+    return {
+      for (final request in await plugin.pendingNotificationRequests())
+        if (request.id >= 1000) request.id,
+    };
+  }
+
+  @override
+  Future<void> openNotificationSettings() async {
+    await init();
+    if (await plugin.openAppNotificationSettings() != true) {
+      throw StateError('No pudimos abrir los ajustes de avisos.');
+    }
+  }
+
+  @override
   Future<void> probe() async {
     await init();
     if (supported) {
@@ -181,6 +205,15 @@ class ReminderResult {
       {this.exact});
 }
 
+typedef ReminderStatus = ({
+  bool enabled,
+  bool? permitted,
+  int? scheduled,
+  bool? updated,
+  bool limited,
+  bool? exact,
+});
+
 typedef UpcomingDoses = Future<List<Map<String, dynamic>>> Function(
     String patient);
 
@@ -197,6 +230,9 @@ class ReminderService {
   final Future<List<DateTime>> Function(String patient)? loadCareTimes;
   final DateTime Function() now;
   Future<void> _tail = Future.value();
+  final _changes = StreamController<void>.broadcast();
+  Stream<void> get changes => _changes.stream;
+  void dispose() => unawaited(_changes.close());
   String? _owner;
   bool _bound = false;
   int _epoch = 0;
@@ -213,7 +249,12 @@ class ReminderService {
     return result;
   }
 
-  Future<Map<String, dynamic>> _read() async {
+  Future<void> _save(Map<String, dynamic> state) async {
+    await store.write(jsonEncode(state));
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  Future<Map<String, dynamic>> _read({bool repair = false}) async {
     final text = await store.read();
     if (text == null) {
       return {'owner': _owner, 'next': 1000, 'circles': <String, dynamic>{}};
@@ -239,6 +280,7 @@ class ReminderService {
       }
       return state;
     } catch (_) {
+      if (!repair) rethrow;
       // Corrupt local metadata must never leave untracked notices active.
       _datesByCircle.clear();
       await port.cancelAll();
@@ -247,7 +289,7 @@ class ReminderService {
         'next': 1000,
         'circles': <String, dynamic>{}
       };
-      await store.write(jsonEncode(fresh));
+      await _save(fresh);
       return fresh;
     }
   }
@@ -257,15 +299,32 @@ class ReminderService {
     _bound = true;
     _owner = owner;
     _datesByCircle.clear();
-    _epoch++;
+    final epoch = ++_epoch;
     return _serial(() async {
-      final state = await _read();
+      if (epoch != _epoch) return;
+      final state = await _read(repair: true);
+      if (epoch != _epoch) return;
       if (owner == null || state['owner'] != owner) {
         await port.cancelAll();
-        await store
-            .write(jsonEncode({'owner': owner, 'next': 1000, 'circles': {}}));
+        await _save({'owner': owner, 'next': 1000, 'circles': {}});
+      } else {
+        await _removeOrphans(state, epoch);
       }
+    }).onError((Object error, StackTrace stack) {
+      if (epoch == _epoch) _bound = false;
+      Error.throwWithStackTrace(error, stack);
     });
+  }
+
+  Future<void> _removeOrphans(Map<String, dynamic> state, int epoch) async {
+    final expected = <int>{
+      for (final row in (state['circles'] as Map).values)
+        ...(row['ids'] as List).cast<int>(),
+    };
+    for (final id in (await port.pendingIds()).difference(expected)) {
+      if (epoch != _epoch) return;
+      await port.cancel(id);
+    }
   }
 
   final _datesByCircle = <String, List<DateTime>>{};
@@ -319,6 +378,9 @@ class ReminderService {
         _datesByCircle.remove(patient);
         if ([403, 404].contains(_accessStatus(error))) {
           await _disable(state, patient);
+        } else {
+          (state['circles'] as Map)[patient]['updated'] = false;
+          await _save(state);
         }
       }
       rethrow;
@@ -367,15 +429,27 @@ class ReminderService {
     }
     state['next'] = counter;
     // Record reservations before touching the platform, keeping opt-in intact.
+    final due = <String, int>{};
+    for (final (_, patient, _) in order) {
+      due.update(patient, (count) => count + 1, ifAbsent: () => 1);
+    }
     for (final entry in assigned.entries) {
       circles[entry.key]['ids'] = entry.value;
+      circles[entry.key]['updated'] = false;
+      circles[entry.key]['limited'] =
+          entry.value.length < (due[entry.key] ?? 0);
     }
-    await store.write(jsonEncode(state));
+    await _save(state);
     try {
       for (final (id, time) in scheduled) {
         if (epoch != _epoch) return {};
         await port.schedule(id, time);
       }
+      if (epoch != _epoch) return {};
+      for (final patient in updating) {
+        circles[patient]['updated'] = true;
+      }
+      await _save(state);
       return assigned;
     } catch (_) {
       for (final (id, _) in scheduled) {
@@ -384,7 +458,7 @@ class ReminderService {
       for (final patient in updating) {
         circles[patient]['ids'] = <int>[];
       }
-      await store.write(jsonEncode(state));
+      await _save(state);
       rethrow;
     }
   }
@@ -408,16 +482,16 @@ class ReminderService {
       }
       final circles = (state['circles'] as Map).cast<String, dynamic>();
       if (!enable && !circles.containsKey(patient)) return null;
+      if (!circles.containsKey(patient)) {
+        circles[patient] = {'ids': <int>[], 'active': true, 'updated': false};
+        await _save(state);
+      }
       final permitted =
           askPermission ? await port.permission() : await port.allowed();
       if (epoch != _epoch) return const ReminderResult(0, 0, false);
       if (!permitted) {
-        await _disableAll(state);
+        await _clearSchedules(state);
         return const ReminderResult(0, 0, false);
-      }
-      if (!circles.containsKey(patient)) {
-        circles[patient] = {'ids': <int>[], 'active': true};
-        await store.write(jsonEncode(state));
       }
       await _refreshDates(state, patient, epoch);
       if (epoch != _epoch) return const ReminderResult(0, 0, false);
@@ -452,11 +526,44 @@ class ReminderService {
     return ask ? exact.requestExact() : exact.exactAllowed();
   }
 
-  Future<bool> enabled(String patient) => _serial(() async {
-        final state = await _read();
-        return state['owner'] == _owner &&
-            ((state['circles'] as Map)[patient] as Map?)?['active'] == true;
-      });
+  Future<Map?> _readCircle(String patient) async {
+    final state = await _read();
+    if (_owner == null || state['owner'] != _owner) return null;
+    return (state['circles'] as Map)[patient] as Map?;
+  }
+
+  Future<bool> enabled(String patient) async =>
+      (await _readCircle(patient))?['active'] == true;
+
+  Future<ReminderStatus> status(String patient) async {
+    final row = await _readCircle(patient);
+    final enabled = row?['active'] == true;
+    final (permission, pending, exact) = await (
+      _source(port.allowed),
+      _source(port.pendingIds),
+      _source(() => enabled ? exactAllowed() : Future<bool?>.value()),
+    ).wait;
+    final ids = row?['ids'] as List? ?? const [];
+    return (
+      enabled: enabled,
+      permitted: permission.$1,
+      scheduled:
+          pending.$1 == null ? null : ids.where(pending.$1!.contains).length,
+      updated: row?['updated'] as bool?,
+      limited: row?['limited'] == true,
+      exact: exact.$1,
+    );
+  }
+
+  Future<void> openNotificationSettings() async {
+    final scheduler = port;
+    if (scheduler is ReminderPermissionSettings) {
+      await (scheduler as ReminderPermissionSettings)
+          .openNotificationSettings();
+    } else {
+      await port.permission();
+    }
+  }
 
   Future<void> _disable(Map<String, dynamic> state, String patient) async {
     _datesByCircle.remove(patient);
@@ -464,14 +571,17 @@ class ReminderService {
     for (final id in (row?['ids'] as List? ?? [])) {
       await port.cancel(id as int);
     }
-    await store.write(jsonEncode(state));
+    await _save(state);
   }
 
-  Future<void> _disableAll(Map<String, dynamic> state) async {
+  Future<void> _clearSchedules(Map<String, dynamic> state) async {
     await port.cancelAll();
     _datesByCircle.clear();
-    state['circles'] = <String, dynamic>{};
-    await store.write(jsonEncode(state));
+    for (final row in (state['circles'] as Map).values) {
+      row['ids'] = <int>[];
+      row['updated'] = false;
+    }
+    await _save(state);
   }
 
   Future<void> disable(String patient) {
@@ -493,12 +603,14 @@ class ReminderService {
       if (_owner == null || epoch != _epoch) return;
       final state = await _read();
       if (state['owner'] != _owner || epoch != _epoch) return;
+      await _removeOrphans(state, epoch);
+      if (epoch != _epoch) return;
       final active = (state['circles'] as Map).keys.cast<String>().toList();
       if (active.isEmpty) return;
       final permitted = await port.allowed();
       if (epoch != _epoch) return;
       if (!permitted) {
-        await _disableAll(state);
+        await _clearSchedules(state);
         return;
       }
       for (final patient in active) {
@@ -546,10 +658,13 @@ Future<List<DateTime>> upcomingCareTimes(ApiClient api, String patient) async {
       .toList();
 }
 
-final reminderServiceProvider = Provider<ReminderService>((ref) =>
-    ReminderService(
-        port: NativeReminderPort(ref.read(localNoticesProvider)),
-        store: SecureReminderStore(),
-        load: (patient) => upcomingDoses(ref.read(apiClientProvider), patient),
-        loadCareTimes: (patient) =>
-            upcomingCareTimes(ref.read(apiClientProvider), patient)));
+final reminderServiceProvider = Provider<ReminderService>((ref) {
+  final service = ReminderService(
+      port: NativeReminderPort(ref.read(localNoticesProvider)),
+      store: SecureReminderStore(),
+      load: (patient) => upcomingDoses(ref.read(apiClientProvider), patient),
+      loadCareTimes: (patient) =>
+          upcomingCareTimes(ref.read(apiClientProvider), patient));
+  ref.onDispose(service.dispose);
+  return service;
+});

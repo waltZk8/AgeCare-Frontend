@@ -1,18 +1,15 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/storage/device_storage.dart';
 import '../../core/utils/photo_mime.dart';
 import '../auth/presentation/providers/session_provider.dart';
 
 typedef PhotoDestination = ({String user, String patient, String panel});
 
-const _store = FlutterSecureStorage(
-    aOptions: AndroidOptions(
-        encryptedSharedPreferences: true,
-        sharedPreferencesName: 'agecare_photo_picker'));
+const _store = deviceStorage;
 const _key = 'circle_photo_picker_v1';
 const _lifetime = Duration(minutes: 30);
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

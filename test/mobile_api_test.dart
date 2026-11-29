@@ -5,10 +5,17 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agecare_app/core/network/api_client.dart';
+import 'package:agecare_app/core/network/api_exception.dart';
 import 'package:agecare_app/core/storage/token_storage.dart';
 import 'package:agecare_app/features/patients/data/circle_repository.dart';
 import 'package:agecare_app/features/auth/data/auth_repository.dart';
 import 'package:agecare_app/core/domain/enums.dart';
+import 'package:agecare_app/core/providers/core_providers.dart';
+import 'package:agecare_app/core/reminders/reminder_service.dart';
+import 'package:agecare_app/main.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'support/reminder_fakes.dart';
 
 class _Adapter implements HttpClientAdapter {
   final Future<ResponseBody> Function(RequestOptions) reply;
@@ -26,9 +33,166 @@ ResponseBody jsonReply(int code, Map<String, dynamic> data) =>
       Headers.contentTypeHeader: [Headers.jsonContentType]
     });
 
+class _IntermittentStorage extends TokenStorage {
+  int reads = 0;
+
+  @override
+  Future<Map<String, String>?> readTokens() async {
+    if (++reads == 3) throw StateError('Almacenamiento ocupado');
+    return super.readTokens();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  testWidgets('401 tras renovar ofrece cerrar solo con confirmación',
+      (t) async {
+    final storage = TokenStorage();
+    await storage.saveTokens(accessToken: 'old', refreshToken: 'refresh');
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    final attempts = <Object?>[];
+    http.httpClientAdapter = _Adapter((options) async {
+      attempts.add(options.headers['Authorization']);
+      return jsonReply(401, {});
+    });
+    final refresh = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    final stalledLogout = Completer<ResponseBody>();
+    var logoutCalls = 0;
+    refresh.httpClientAdapter = _Adapter((options) async {
+      if (options.path == '/auth/logout') {
+        logoutCalls++;
+        return stalledLogout.future;
+      }
+      return jsonReply(200, {
+        'access_token': 'renewed',
+        'refresh_token': 'refreshed',
+      });
+    });
+    final client = ApiClient(
+        tokenStorage: storage, dioClient: http, refreshClient: refresh);
+    addTearDown(client.dispose);
+    final port = FakeReminderPort();
+    final reminders = ReminderService(
+      port: port,
+      store: MemoryReminders(),
+      load: (_) async => [],
+      loadCareTimes: (_) async => [DateTime.utc(2026, 11, 30, 9)],
+      now: () => DateTime.utc(2026, 11, 30, 8),
+    );
+    addTearDown(reminders.dispose);
+    await reminders.bind('qa');
+    await reminders.enable('circle');
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        tokenStorageProvider.overrideWithValue(storage),
+        apiClientProvider.overrideWithValue(client),
+        reminderServiceProvider.overrideWithValue(reminders),
+      ],
+      child: const AgeCareApp(),
+    ));
+    await t.pumpAndSettle();
+    expect(attempts, ['Bearer old', 'Bearer renewed']);
+    expect(await storage.refreshToken, 'refreshed');
+    expect(port.scheduled, hasLength(1));
+    expect(
+        find.textContaining('No pudimos comprobar tu sesión'), findsOneWidget);
+    final exit = find.text('Cerrar sesión en este teléfono');
+    expect(exit, findsOneWidget);
+    await t.tap(exit.hitTestable());
+    await t.pumpAndSettle();
+    expect(find.textContaining('QR'), findsOneWidget);
+    expect(find.textContaining('recordatorios'), findsOneWidget);
+    await t.tap(find.text('Volver').hitTestable());
+    await t.pumpAndSettle();
+    expect(await storage.refreshToken, 'refreshed');
+    expect(port.scheduled, hasLength(1));
+    expect(logoutCalls, 0);
+
+    await t.tap(exit.hitTestable());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cerrar sesión').hitTestable());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(logoutCalls, 1);
+    expect(await storage.refreshToken, isNull);
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    expect(find.textContaining('No pudimos comprobar tu sesión'), findsNothing);
+    expect(port.scheduled, isEmpty);
+    stalledLogout.complete(jsonReply(204, {}));
+    await t.pump();
+  });
+
+  for (final invalidReply in [false, true]) {
+    test('restaurar un 401 conserva la sesión si refresh falla: $invalidReply',
+        () async {
+      final storage = TokenStorage();
+      await storage.saveTokens(accessToken: 'old', refreshToken: 'refresh');
+      final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+      http.httpClientAdapter = _Adapter((_) async => jsonReply(401, {}));
+      final refresh = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+      refresh.httpClientAdapter = _Adapter(
+          (_) async => invalidReply ? jsonReply(200, {}) : jsonReply(503, {}));
+      final client = ApiClient(
+          tokenStorage: storage, dioClient: http, refreshClient: refresh);
+      addTearDown(client.dispose);
+      final auth = AuthRepository(apiClient: client, tokenStorage: storage);
+      await expectLater(auth.restore(), throwsA(isA<ApiException>()));
+      expect(await storage.refreshToken, 'refresh');
+    });
+  }
+
+  test('un fallo de almacenamiento al renovar no confirma expiración',
+      () async {
+    final storage = _IntermittentStorage();
+    await storage.saveTokens(accessToken: 'old', refreshToken: 'refresh');
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    http.httpClientAdapter = _Adapter((_) async => jsonReply(401, {}));
+    final refresh = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    refresh.httpClientAdapter = _Adapter((_) async {
+      fail('No se debe renovar sin haber leído las credenciales');
+    });
+    final client = ApiClient(
+        tokenStorage: storage, dioClient: http, refreshClient: refresh);
+    addTearDown(client.dispose);
+    final auth = AuthRepository(apiClient: client, tokenStorage: storage);
+    await expectLater(auth.restore(), throwsA(isA<ApiException>()));
+    expect(await storage.refreshToken, 'refresh');
+  });
+
+  test('una sesión antigua sin acceso todavía puede usar su refresh', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'agecare_refresh_token': 'refresh-previo',
+    });
+    final storage = TokenStorage();
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    http.httpClientAdapter = _Adapter(
+        (options) async => options.headers['Authorization'] == 'Bearer renewed'
+            ? jsonReply(200, {
+                'user_id': 'qa',
+                'email': 'qa@example.invalid',
+                'full_name': 'QA',
+                'profile_role': 'family',
+                'email_verified': true,
+              })
+            : jsonReply(401, {}));
+    final refresh = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    refresh.httpClientAdapter = _Adapter((options) async {
+      expect(options.data['refresh_token'], 'refresh-previo');
+      return jsonReply(200, {
+        'access_token': 'renewed',
+        'refresh_token': 'refreshed',
+      });
+    });
+    final client = ApiClient(
+        tokenStorage: storage, dioClient: http, refreshClient: refresh);
+    addTearDown(client.dispose);
+    final auth = AuthRepository(apiClient: client, tokenStorage: storage);
+    expect((await auth.restore())?.id, 'qa');
+    expect(await storage.refreshToken, 'refreshed');
+  });
 
   test('dos 401 simultáneos rotan el refresh una sola vez', () async {
     final storage = TokenStorage();

@@ -4,16 +4,18 @@ import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../providers/core_providers.dart';
+import '../storage/device_storage.dart';
 import 'local_notices.dart';
 
 abstract interface class MobilePushPort {
   bool get supported;
   Future<bool> initialize();
   Future<bool> permission({required bool ask});
+  Future<void> openNotificationSettings();
   Future<String?> token();
   Future<void> deleteToken();
   Stream<String> get refreshes;
@@ -43,11 +45,31 @@ class AndroidMobilePush implements MobilePushPort {
   }
 
   @override
-  Future<bool> permission({required bool ask}) async =>
-      await (ask
-          ? local.androidPlugin?.requestNotificationsPermission()
-          : local.androidPlugin?.areNotificationsEnabled()) ??
-      false;
+  Future<bool> permission({required bool ask}) async {
+    await local.init();
+    final plugin = local.androidPlugin!;
+    final allowed = await (ask
+        ? plugin.requestNotificationsPermission()
+        : plugin.areNotificationsEnabled());
+    if (allowed == null) {
+      throw StateError('No se pudo leer el permiso de avisos.');
+    }
+    if (!allowed) return false;
+    final channels = await plugin.getNotificationChannels();
+    if (channels == null) {
+      throw StateError('No se pudieron leer los canales de avisos.');
+    }
+    return !channels.any((channel) =>
+        (channel.id == helpChannel || channel.id == updatesChannel) &&
+        channel.importance == Importance.none);
+  }
+
+  @override
+  Future<void> openNotificationSettings() async {
+    if (await local.plugin.openAppNotificationSettings() != true) {
+      throw StateError('No se pudieron abrir los ajustes de avisos.');
+    }
+  }
 
   @override
   Future<String?> token() async {
@@ -105,17 +127,27 @@ class MobilePush extends ChangeNotifier {
   final _subscriptions = <StreamSubscription<dynamic>>[];
   // The existing storage key holds a user UUID or this device-level marker.
   static const _pendingTokenDeletion = '!pending-token-deletion';
+  static String _blockedOwner(String owner) => '!blocked:$owner';
   static const _pendingDeletionMessage =
       'El borrado del registro sigue pendiente. Se reintentará al volver a la app.';
   static const _tokenLimit = Duration(seconds: 2);
   static const _logoutBudget = Duration(seconds: 2);
   Future<void> _tail = Future.value();
+  Future<void> _noticeTail = Future.value();
   Future<void>? _deletingToken;
   Future<bool>? _initializing;
   String? _owner, _registeredToken;
   bool _bound = false, _disposed = false;
   int _revision = 0;
-  bool configured = false, active = false, busy = false, pendingTap = false;
+  bool? _available;
+  bool _allowed = false;
+  bool _blockedRemovalComplete = false;
+  bool preferred = false, permissionBlocked = false;
+  bool busy = false, pendingTap = false;
+  bool get configured => _available == true;
+  bool get unavailable => _available == false;
+  bool get active => configured && _canReceive && _registeredToken != null;
+  bool get _canReceive => preferred && _allowed && !unavailable;
   String? message;
   Stream<void> get taps => _taps.stream;
 
@@ -134,7 +166,7 @@ class MobilePush extends ChangeNotifier {
         await operation();
       } catch (_) {
         if (revision == _revision && !logoutCleanup) {
-          active = false;
+          _registeredToken = null;
           message =
               'No pudimos confirmar los avisos del teléfono. Revisa tu conexión.';
         }
@@ -146,6 +178,15 @@ class MobilePush extends ChangeNotifier {
     _tail = work;
     return work;
   }
+
+  Future<void> _localNotice(Future<void> Function() operation) {
+    final result = _noticeTail.then((_) => operation());
+    _noticeTail =
+        result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  Future<void> _clearInbox() => _localNotice(port.clear);
 
   void openInbox() {
     pendingTap = true;
@@ -167,10 +208,10 @@ class MobilePush extends ChangeNotifier {
             }));
           }, onError: (Object _) {}));
           _subscriptions.add(port.foreground.listen((category) {
-            if (!active || _owner == null) return;
+            if (!_canReceive || _owner == null) return;
             final revision = _revision;
-            unawaited(_run(() async {
-              if (!active || revision != _revision) return;
+            unawaited(_localNotice(() async {
+              if (_disposed || !_canReceive || revision != _revision) return;
               refreshInbox();
               await port.show(category).catchError((Object _) {});
             }));
@@ -199,43 +240,94 @@ class MobilePush extends ChangeNotifier {
     _owner = owner;
     final revision = changed ? ++_revision : _revision;
     if (changed) {
-      configured = false;
-      active = false;
+      _available = null;
+      preferred = permissionBlocked = _allowed = false;
+      _blockedRemovalComplete = false;
       _registeredToken = null;
       message = null;
     }
     return _run(() async {
       final saved = await readOwner();
       if (revision != _revision) return;
+      final suspended = owner != null && saved == _blockedOwner(owner);
+      preferred = owner != null && (saved == owner || suspended);
       if (saved == _pendingTokenDeletion) {
         await _deletePendingToken();
-      } else if (saved != null && saved != owner) {
+      } else if (saved != null && !preferred) {
         await saveOwner(_pendingTokenDeletion);
         try {
-          await port.clear();
+          await _clearInbox();
         } finally {
           await _deletePendingToken();
         }
       }
-      if (owner == null || revision != _revision || !await _init()) return;
+      if (owner == null || revision != _revision) return;
+      if (preferred) {
+        final allowed = await port.permission(ask: false);
+        if (revision != _revision) return;
+        _allowed = allowed && !suspended;
+        permissionBlocked = !allowed;
+        if (!allowed || suspended) {
+          await _suspendRegistration(owner, revision, saved: suspended);
+          if (!allowed || !_blockedRemovalComplete || revision != _revision) {
+            return;
+          }
+          _allowed = true;
+        }
+      }
+      if (!await _init()) {
+        if (preferred && revision == _revision) {
+          _registeredToken = null;
+          message = 'No pudimos comprobar los avisos del teléfono.';
+        }
+        return;
+      }
       if (revision != _revision) return;
       final available = await config();
       if (revision != _revision) return;
-      configured = available;
-      if (!configured) active = false;
-      if (configured && saved == owner) {
-        final allowed = await port.permission(ask: false);
-        if (revision != _revision) return;
-        if (allowed) {
-          await _register(await _localToken(revision), revision);
-        } else {
-          await _remove(remote: true, revision: revision);
-          if (revision == _revision) {
-            message = 'El teléfono tiene desactivado el permiso de avisos.';
-          }
+      _available = available;
+      message = null;
+      if (available && preferred) {
+        await _register(await _localToken(revision), revision);
+        if (suspended && revision == _revision) {
+          await saveOwner(owner);
+          _blockedRemovalComplete = false;
         }
+      } else if (!available) {
+        _registeredToken = null;
       }
     });
+  }
+
+  Future<void> _suspendRegistration(String owner, int revision,
+      {bool saved = false}) async {
+    _registeredToken = null;
+    _update();
+    try {
+      if (!saved) await saveOwner(_blockedOwner(owner));
+    } finally {
+      if (revision == _revision) await _withdrawBlockedRegistration(revision);
+    }
+  }
+
+  Future<void> _withdrawBlockedRegistration(int revision) async {
+    if (_blockedRemovalComplete) {
+      message = null;
+      return;
+    }
+    var removed = false;
+    try {
+      await unregister();
+      removed = true;
+    } catch (_) {
+      // Keep the suspended owner so the remote removal can be retried.
+    }
+    if (revision != _revision) return;
+    final deleted = await _deleteLocalToken();
+    if (revision != _revision) return;
+    _blockedRemovalComplete = removed && deleted;
+    message = _blockedRemovalComplete ? null : _pendingDeletionMessage;
+    await _clearInbox();
   }
 
   Future<String?> _localToken(int revision, {bool explicit = false}) async {
@@ -261,7 +353,7 @@ class MobilePush extends ChangeNotifier {
     return deletion;
   }
 
-  Future<bool> _deletePendingToken() async {
+  Future<bool> _deleteLocalToken() async {
     if (!await _init()) return false;
     // A Dart timeout does not cancel the SDK operation. Keep its future so
     // a retry can recognize late success and an activation can wait for it.
@@ -271,19 +363,15 @@ class MobilePush extends ChangeNotifier {
     } catch (_) {
       return false;
     }
-    await saveOwner(null);
     _deletingToken = null;
-    if (message == _pendingDeletionMessage) message = null;
     return true;
   }
 
-  Future<void> retryPendingDeletion() {
-    if (!port.supported) return Future.value();
-    return _run(() async {
-      if (await readOwner() == _pendingTokenDeletion) {
-        await _deletePendingToken();
-      }
-    });
+  Future<bool> _deletePendingToken() async {
+    if (!await _deleteLocalToken()) return false;
+    await saveOwner(null);
+    if (message == _pendingDeletionMessage) message = null;
+    return true;
   }
 
   Future<void> _register(String? token, int revision) async {
@@ -294,7 +382,6 @@ class MobilePush extends ChangeNotifier {
     if (_registeredToken != token) await register(token);
     if (revision != _revision) return;
     _registeredToken = token;
-    active = true;
     message = null;
   }
 
@@ -305,14 +392,15 @@ class MobilePush extends ChangeNotifier {
       if (owner == null || !await _init() || revision != _revision) return;
       final available = await config();
       if (revision != _revision) return;
-      configured = available;
+      _available = available;
       if (!configured) return;
       final allowed = await port.permission(ask: true);
       if (revision != _revision) return;
+      _allowed = allowed;
+      permissionBlocked = !allowed;
       if (!allowed) {
-        active = false;
-        message =
-            'Permite los avisos en los ajustes del teléfono para activarlos.';
+        preferred = true;
+        await _suspendRegistration(owner, revision);
         return;
       }
       final saved = await readOwner();
@@ -321,7 +409,11 @@ class MobilePush extends ChangeNotifier {
       if (saved != owner) await saveOwner(_pendingTokenDeletion);
       final token = await _localToken(revision, explicit: true);
       await _register(token, revision);
-      if (active && revision == _revision) await saveOwner(owner);
+      if (revision == _revision) {
+        await saveOwner(owner);
+        preferred = true;
+        _blockedRemovalComplete = false;
+      }
     });
   }
 
@@ -342,22 +434,23 @@ class MobilePush extends ChangeNotifier {
         message = _pendingDeletionMessage;
       }
     } finally {
-      await port.clear();
+      await _clearInbox();
     }
   }
 
   Future<void> disable() {
     if (!port.supported) return Future.value();
-    final hadRegistration = _registeredToken != null || active;
+    final hadRegistration = _registeredToken != null || preferred;
     final revision = ++_revision;
-    active = false;
+    preferred = permissionBlocked = _allowed = false;
+    _blockedRemovalComplete = false;
     _registeredToken = null;
     message = null;
     return _run(() async {
       final saved = await readOwner();
       if (revision != _revision) return;
       if (!hadRegistration && saved == null) {
-        await port.clear();
+        await _clearInbox();
         return;
       }
       await _remove(
@@ -368,11 +461,13 @@ class MobilePush extends ChangeNotifier {
 
   Future<void> prepareLogout() {
     if (!port.supported) return Future.value();
-    final hadRegistration = active || _registeredToken != null;
+    final hadRegistration = preferred || _registeredToken != null;
     _owner = null;
     _bound = true;
     ++_revision;
-    active = configured = false;
+    preferred = permissionBlocked = _allowed = false;
+    _available = null;
+    _blockedRemovalComplete = false;
     _registeredToken = null;
     pendingTap = false;
     message = null;
@@ -385,7 +480,7 @@ class MobilePush extends ChangeNotifier {
         await saveOwner(_pendingTokenDeletion);
       }
       try {
-        await port.clear();
+        await _clearInbox();
       } finally {
         if (removeLocal) await _deletePendingToken();
       }
@@ -405,9 +500,15 @@ class MobilePush extends ChangeNotifier {
   }
 }
 
+const _pushOwnerKey = 'agecare_mobile_push_owner_v1';
+
+Future<String?> readDevicePushOwner() => deviceStorage.read(key: _pushOwnerKey);
+
+Future<void> saveDevicePushOwner(String? owner) => owner == null
+    ? deviceStorage.delete(key: _pushOwnerKey)
+    : deviceStorage.write(key: _pushOwnerKey, value: owner);
+
 final mobilePushProvider = ChangeNotifierProvider<MobilePush>((ref) {
-  const storage = FlutterSecureStorage();
-  const ownerKey = 'agecare_mobile_push_owner_v1';
   const path = '/notifications/push';
   Future<Response<Map<String, dynamic>>> request(String method, String suffix,
       {Object? data}) async {
@@ -439,10 +540,8 @@ final mobilePushProvider = ChangeNotifierProvider<MobilePush>((ref) {
     unregister: () async {
       await request('DELETE', 'devices');
     },
-    readOwner: () => storage.read(key: ownerKey),
-    saveOwner: (owner) => owner == null
-        ? storage.delete(key: ownerKey)
-        : storage.write(key: ownerKey, value: owner),
+    readOwner: readDevicePushOwner,
+    saveOwner: saveDevicePushOwner,
     refreshInbox: () {},
   );
 });
