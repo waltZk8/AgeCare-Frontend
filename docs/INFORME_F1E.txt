@@ -1,0 +1,78 @@
+﻿INFORME FINAL F1-E · AGECARE FRONTEND FLUTTER
+25 de noviembre de 2026
+
+1. Evaluación de Arquitectura, UX y Valor de Negocio
+
+Se contrastaron el brief, los archivos del frontend y las tres capturas de referencia de agenda, chat e inicio de adulto mayor. Los cambios se aplicaron en las pantallas que usan los perfiles Familiar, Cuidadora, Médico y Adulto mayor.
+
+1. Contenido y asistente. El cuerpo del círculo usa el espacio hasta la navegación inferior. El asistente abre el mismo diálogo desde la barra superior, fuera de la agenda y del compositor. En agenda se puede llevar la última tarjeta completa al área visible, incluida la acción de estado. La edición se ofrece al volver la actividad a pendiente, según la regla existente.
+2. Superficies. La superficie Material y los fondos de la barra, los chips y los campos son opacos. Las tarjetas claras admiten transparencia suave. Las superficies oscuras se calculan con el esquema activo.
+3. Tema y contraste. Los tonos semánticos de conversación, agenda, salud, fotos, avisos, círculo y ánimo se adaptan a modo claro u oscuro, alto contraste y acentos AgeCare, Verde y Ciruela. El ánimo combina emoji, texto y color. El saludo usa un corazón rojo ajustado al tema.
+4. Chat. Los mensajes disponen de al menos la mitad del área útil medida. Adjuntar, grabar voz, redactar y enviar comparten una fila. El contador se muestra durante los últimos 200 caracteres disponibles. La miniatura se limita a 220 dp de alto y se amplía al tocarla. Se conservaron las claves de interacción y los flujos de borrador, reintento, voz y fotos. En Adulto mayor, los controles de la fila tienen al menos 56 × 56 dp. Con teclado, la navegación inferior y los selectores de comunicación dejan espacio temporalmente.
+5. Cobertura visual. Se aplicaron tonos coherentes en Salud y cuidados, Registrar, Más, Cuidadoras, Agenda, Mi círculo, Avisos, Mis círculos, inicio sin ficha, Asistente e inicio de sesión. La barra inferior muestra texto completo cuando puede alojarlo a la escala elegida. En espacio estrecho utiliza iconos con nombre accesible y ayuda por pulsación prolongada. Las rutas y destinos por rol se conservan.
+6. Matriz. Se comprobaron 48 combinaciones de perfil, resolución y escala. Los tamaños fueron 360 × 640, 360 × 800, 411 × 914 y 800 × 1280 dp, con escalas 100 %, 130 % y 200 %. También se verificaron el tema oscuro, el teclado simulado al 200 % y las pantallas independientes del círculo.
+
+2. Riesgos Éticos, de Seguridad y Deuda Técnica (Red Flags)
+
+Riesgo Crítico de usabilidad corregido. El asistente podía tapar la acción de envío y el margen reservado reducía el área disponible de agenda. Las pruebas comprobaron los límites reales de los widgets y que las acciones podían pulsarse.
+
+Las pruebas visuales usaron proveedores sustituidos, datos ficticios y un recurso de imagen ya incluido con el proyecto. Se mantuvieron las restricciones de acceso y envío de los controladores y repositorios existentes.
+
+La validación en Android o iOS físicos, teclado nativo, lectores de pantalla y permisos del dispositivo sigue pendiente. La evidencia corresponde al render de Flutter en pruebas de widgets con un teclado simulado por un inset de 300 dp. La revisión de contraste en código comprueba los colores de texto y superficie del tema dentro del alcance de F1-E.
+
+3. Refactorización y Plan de Acción Exigido
+
+Resultados de la versión entregada
+- flutter analyze --no-pub: 0 incidencias.
+- flutter test --no-pub: 345 aprobadas, 0 fallidas, 0 omitidas.
+- Corrida CAPTURE_QA=true: 70 aprobadas, 0 fallidas.
+- Contraste de texto ≥ 4.5:1 sobre todos los tonos comprobados en los tres acentos, en ambos modos y con alto contraste.
+- La suite normal dejó intactos los PNG con CAPTURE_QA apagado. La corrida visual generó 42 PNG, 39 a 360 × 800 y tres a 360 × 640. Se cargaron Nunito Sans, Material Icons y Segoe UI Emoji para las capturas locales.
+
+Rutas relativas a codigo/frontend
+- build/qa/visual/ — PNG de los cuatro perfiles en claro y oscuro, pantallas complementarias, última tarjeta y teclado simulado.
+- build/qa-f1e-analyze.log — salida del análisis.
+- build/qa-f1e-suite.log — salida de la suite completa.
+- build/qa-f1e-test.log — salida de la corrida visual con capturas.
+
+Comandos de reproducción
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test --no-pub test/f1e_visual_test.dart --dart-define=CAPTURE_QA=true
+
+Archivos Dart modificados o añadidos
+- lib/core/theme/app_colors.dart
+- lib/core/theme/app_theme.dart
+- lib/features/assistant/assistant_screen.dart
+- lib/features/auth/presentation/screens/login_screen.dart
+- lib/features/chat/presentation/chat_media_dialogs.dart
+- lib/features/chat/presentation/chat_panel.dart
+- lib/features/chat/presentation/members_panel.dart
+- lib/features/controls/presentation/health_panel.dart
+- lib/features/marketplace/market_screen.dart
+- lib/features/moderation/report_action.dart
+- lib/features/notifications/notifications_screen.dart
+- lib/features/patients/presentation/screens/circle_overview.dart
+- lib/features/patients/presentation/screens/circle_sections.dart
+- lib/features/patients/presentation/screens/elder_home.dart
+- lib/features/patients/presentation/screens/patient_workspace_screen.dart
+- lib/features/routine/presentation/routine_panel.dart
+- lib/features/settings/more_screen.dart
+- lib/features/shell/presentation/screens/dashboard_screen.dart
+- lib/features/wearable/wearable_card.dart
+- test/elder_menu_test.dart
+- test/photo_workspace_resume_test.dart
+- test/f1e_visual_test.dart — nuevo.
+
+Ajustes a pruebas previas
+- elder_menu_test.dart verifica la barra adaptativa, los destinos, sus tamaños táctiles, los nombres accesibles y la escala elegida. Cuando hay etiquetas visibles conserva la comprobación de que caben completas.
+- photo_workspace_resume_test.dart usa la clave del selector Fotos tras reemplazar el emoji del texto por un icono. Mantiene las comprobaciones de recuperación de selección y revalidación de acceso.
+
+Registro de ejecución
+- Se respaldaron lib y test en una carpeta temporal local antes de editar.
+- El inventario inicial intentó git status antes de leer la restricción del brief y devolvió que la carpeta carecía de repositorio.
+- El SDK instalado no podía escribir su caché dentro del entorno restringido. La verificación se completó con una copia temporal de ese SDK. El arranque de esa copia intentó resolver dependencias de la herramienta Flutter. Se detuvo y se reutilizó su configuración de paquetes existente. Los comandos finales usaron --no-pub. Los manifiestos y el lockfile del proyecto no registraron cambios.
+
+Autoevaluación de Responsabilidad y Calidad
+El cambio usa las dependencias existentes. La evidencia acredita el alcance de widgets ejecutado y aporta capturas reproducibles. La validación ética, de seguridad corporativa y de calidad integral queda limitada por las comprobaciones pendientes en dispositivos físicos.
+

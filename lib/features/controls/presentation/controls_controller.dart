@@ -16,6 +16,7 @@ class ControlsController extends ChangeNotifier {
       reviewRequired = false;
   ControlsPage? data;
   int page = 1;
+  String? kind;
   String? error, feedback;
   bool get busy => loading || saving;
   bool get canEdit => !stale && !accessLost && data?.canEdit == true;
@@ -69,7 +70,7 @@ class ControlsController extends ChangeNotifier {
     page = requestedPage;
     _emit();
     try {
-      final result = await repository.load(patientId, page, cancel);
+      final result = await repository.load(patientId, page, cancel, kind: kind);
       if (_disposed || accessLost) return;
       data = result;
       stale = false;
@@ -87,8 +88,10 @@ class ControlsController extends ChangeNotifier {
     }
   }
 
-  Future<bool> save(String date, String notes, {CareControl? original}) async {
+  Future<bool> save(String date, String notes,
+      {CareControl? original, String kind = 'control'}) async {
     if (_disposed || busy || !canEdit || reviewRequired) return false;
+    if (original?.canEdit == false) return false;
     final parsed = DateTime.tryParse(date);
     if (parsed == null ||
         parsed.toIso8601String().substring(0, 10) != date ||
@@ -104,7 +107,8 @@ class ControlsController extends ChangeNotifier {
     _emit();
     bool saved = false;
     try {
-      await repository.save(patientId, date, notes.trim(), original, cancel);
+      await repository.save(patientId, date, notes.trim(), original, cancel,
+          kind: kind, clinicalLog: data?.clinicalLog == true);
       if (_disposed || accessLost) return false;
       saved = true;
       feedback =
@@ -127,6 +131,30 @@ class ControlsController extends ChangeNotifier {
   void closeForm() {
     reviewRequired = false;
     feedback = null;
+  }
+
+  Future<void> filter(String? selected) async {
+    if (busy) return;
+    kind = selected;
+    await load();
+  }
+
+  Future<bool> delete(CareControl row) async {
+    if (_disposed || busy || row.canDelete != true) return false;
+    saving = true;
+    _emit();
+    var done = false;
+    try {
+      await repository.delete(patientId, row, cancel);
+      done = true;
+    } catch (e) {
+      await _failure(e);
+    } finally {
+      saving = false;
+      _emit();
+    }
+    if (done) await load();
+    return done;
   }
 
   @override

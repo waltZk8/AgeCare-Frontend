@@ -18,6 +18,9 @@ final _santiago = (() {
   return tz.getLocation('America/Santiago');
 })();
 
+DateTime santiagoCivilTime(DateTime instant) =>
+    tz.TZDateTime.from(instant, _santiago);
+
 enum CareUrgency {
   late('Atrasado', Icons.priority_high, Color(0xff851535), Color(0xffffdde5)),
   soon('Pronto', Icons.schedule, Color(0xff684100), Color(0xffffe5a8)),

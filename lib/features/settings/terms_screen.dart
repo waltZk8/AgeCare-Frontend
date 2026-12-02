@@ -14,6 +14,13 @@ final _termsProvider = FutureProvider.autoDispose
   return response.data!;
 });
 
+String _documentTitle(String kind) {
+  final name = kind.toLowerCase();
+  if (name.contains('priv')) return 'Política de privacidad';
+  if (name.contains('term')) return 'Términos de uso';
+  return kind;
+}
+
 class TermsScreen extends ConsumerStatefulWidget {
   const TermsScreen({super.key});
 
@@ -70,18 +77,29 @@ class _TermsScreenState extends ConsumerState<TermsScreen> {
             return const Center(child: Text('Aún no hay términos publicados.'));
           }
           final version = data['version'] as String;
-          final url = data['url'] as String;
+          final url = data['url'] as String? ?? '';
+          final documents = data['documents'] as List<dynamic>? ?? const [];
           final pending = data['requires_acceptance'] == true;
           final reviewKey = '$userId:$version';
           return ListView(padding: const EdgeInsets.all(20), children: [
-            Text('Versión $version'),
-            const Text(
-                'Copia el enlace para leer los términos en tu navegador.'),
-            SelectableText(url),
-            TextButton(
-              onPressed: () => Clipboard.setData(ClipboardData(text: url)),
-              child: const Text('Copiar enlace'),
-            ),
+            if (documents.isEmpty) Text('Versión $version'),
+            for (final document in documents) ...[
+              Text(
+                  '${_documentTitle('${document['document']}')} · versión ${document['version']}',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              SelectableText('${document['content'] ?? ''}'),
+              const SizedBox(height: 20),
+            ],
+            if (url.isNotEmpty) ...[
+              const Text(
+                  'Copia el enlace para leer los términos en tu navegador.'),
+              SelectableText(url),
+              TextButton(
+                onPressed: () => Clipboard.setData(ClipboardData(text: url)),
+                child: const Text('Copiar enlace'),
+              ),
+            ],
             if (pending) ...[
               CheckboxListTile(
                 title: const Text('He leído esta versión de los términos'),

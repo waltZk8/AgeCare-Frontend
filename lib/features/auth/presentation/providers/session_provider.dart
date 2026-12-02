@@ -7,6 +7,7 @@ import '../../../elder_pairing/pairing_repository.dart';
 import '../providers/auth_providers.dart';
 import '../../domain/session_user.dart';
 import '../../domain/auth_result_model.dart';
+import '../../../controls/data/clinical_file_cache.dart';
 
 final logoutNoticeProvider = StateProvider<String?>((ref) => null);
 const assistedSessionNotice =
@@ -19,6 +20,7 @@ class SessionController extends AsyncNotifier<SessionUser?> {
   Future<SessionUser?> build() async {
     final subscription = ref.read(apiClientProvider).sessionExpired.listen((_) {
       final wasAssisted = state.valueOrNull?.isAssisted == true;
+      unawaited(ref.read(clinicalFileCacheProvider).clear());
       state = const AsyncData(null);
       ref.read(logoutNoticeProvider.notifier).state = wasAssisted
           ? assistedSessionNotice
@@ -72,16 +74,22 @@ class SessionController extends AsyncNotifier<SessionUser?> {
     final wasAssisted = state.valueOrNull?.isAssisted == true;
     if (previous.hasError) state = const AsyncLoading();
     final bool remote;
+    var clean = true;
     try {
       await ref.read(mobilePushProvider).prepareLogout();
+      final cleanup = ref.read(clinicalFileCacheProvider).clear();
       remote = await ref.read(authRepositoryProvider).logout();
+      clean = await cleanup.timeout(const Duration(seconds: 3),
+          onTimeout: () => false);
     } catch (_) {
       if (previous.hasError) state = previous;
       rethrow;
     }
     state = const AsyncData(null);
-    ref.read(logoutNoticeProvider.notifier).state = remote
-        ? (wasAssisted ? assistedSessionNotice : null)
-        : 'Saliste de este dispositivo. No pudimos confirmar el cierre en el servidor; revisa tu conexión.';
+    ref.read(logoutNoticeProvider.notifier).state = !clean
+        ? 'Saliste de la cuenta. No pudimos completar la limpieza de archivos temporales; vuelve a abrir la app para reintentar.'
+        : remote
+            ? (wasAssisted ? assistedSessionNotice : null)
+            : 'Saliste de este dispositivo. No pudimos confirmar el cierre en el servidor; revisa tu conexión.';
   }
 }

@@ -11,12 +11,30 @@ la escala de texto del sistema.
 
 ## Chistes y narración
 
-Don Chispa presenta 80 chistes originales de ocho categorías. El Chiste
+Don Chispa presenta los 124 textos aprobados por el propietario el
+1 de diciembre de 2026, distribuidos en diez categorías. Sustituyen los
+120 del banco anterior con identificadores nuevos `e20261201_…`;
+las reacciones de textos retirados no se asignan a otros, y las estrellas
+y el progreso de juegos se conservan. El Chiste
 del día se determina por la fecha local. «Otro chiste» consume una bolsa
 mezclada y guardada por cuenta. Al agotarla se mezcla el banco de nuevo,
 procurando que el primero del nuevo ciclo no sea el último del anterior.
 El chiste diario visible se descuenta de la bolsa una vez al día. Las
 reacciones se guardan por chiste y se pueden cambiar.
+
+«Elegir categoría» abre una lista desplazable con letra grande y botones
+de al menos 64 dp. Incluye las diez categorías y la opción de ver todas.
+«Otro chiste» respeta la categoría seleccionada. Cada categoría tiene
+una bolsa sin repeticiones durante su ciclo, mantenida en memoria por
+la sesión de la cuenta; la bolsa global continúa guardándose por cuenta. Elegir categoría
+interrumpe la narración y cancelar conserva el texto actual.
+
+Los textos provienen literalmente de `CHISTES_APROBADOS.md`; no se
+incorporan sus notas ni recomendaciones. En diálogos de varios turnos,
+la preparación conserva todas las intervenciones previas y el remate
+es la última. La narración mantiene ese orden y su pausa anterior al
+remate. Esta sustitución no cambia las 30 adivinanzas con alternativas
+de la actividad independiente «Adivinanzas».
 
 «Cuéntame un chiste» narra primero la preparación. La terminación de la
 locución inicia una pausa de 800 ms, tras la cual aparece y se narra el
@@ -64,6 +82,10 @@ La bolsa, las reacciones y las estrellas se guardan por cuenta con
 de finalidad clínica, terapéutica o diagnóstica.
 
 ## Verificación
+
+Las cifras siguientes corresponden a la entrega histórica de juegos.
+La verificación de la sustitución E se registra en
+`codigo/INFORME_ENTREGA_E.md` y `codigo/evidencias/E/`.
 
 - `flutter analyze --no-pub` en `codigo/frontend`. **0 incidencias**.
 - `flutter test --no-pub --reporter expanded` en `codigo/frontend`.

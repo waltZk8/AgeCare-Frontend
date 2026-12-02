@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../notifications/phone_setup_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'accessibility_preferences.dart';
 import '../../core/domain/enums.dart';
 import '../auth/presentation/providers/session_provider.dart';
+import '../console/console_catalog.dart';
+import '../console/console_content.dart';
+import '../console/console_flags.dart';
+import '../marketplace/caregiver_plan_screen.dart';
 
 class MoreScreen extends ConsumerWidget {
   final bool embedded;
@@ -22,6 +27,10 @@ class MoreScreen extends ConsumerWidget {
     final prefs = ref.watch(accessibilityProvider);
     final user = ref.watch(sessionProvider).valueOrNull;
     final profile = user?.profile;
+    final accountHolder = user != null && !user.isAssisted;
+    final showsArticles = accountHolder &&
+        [RoleType.family, RoleType.caregiver].contains(profile);
+    final showsPlans = accountHolder && profile != RoleType.elder;
     final background = SectionTone.circle.background(context);
     final body = Material(
         color: background,
@@ -66,8 +75,8 @@ class MoreScreen extends ConsumerWidget {
                               leading:
                                   const Icon(Icons.mark_email_unread_outlined),
                               title: const Text('Aceptar invitación'),
-                              subtitle: const Text(
-                                  'Revisar un código de invitación'),
+                              subtitle:
+                                  const Text('Revisar un código de invitación'),
                               onTap: () => context.push('/invitation'),
                             ),
                         ])),
@@ -83,13 +92,41 @@ class MoreScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    if (const bool.fromEnvironment('ENABLE_CONSOLE_PILOT'))
+                    if (consoleScreensEnabled)
                       ListTile(
                         leading: const Icon(Icons.description_outlined),
                         title: const Text('Términos de uso'),
                         onTap: () => context.push('/terms'),
                       ),
-                    if (const bool.fromEnvironment('ENABLE_CONSOLE_PILOT'))
+                    // Aparecen solo cuando la consola publicó algo.
+                    if (showsPlans &&
+                        (ref
+                                .watch(consoleFeedProvider(consolePlansQuery))
+                                .valueOrNull
+                                ?.isNotEmpty ??
+                            false))
+                      ListTile(
+                        leading: const Icon(Icons.sell_outlined),
+                        title: const Text('Planes y precios'),
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const PlansScreen())),
+                      ),
+                    if (showsArticles &&
+                        (ref
+                                .watch(
+                                    consoleFeedProvider(consoleProductsQuery))
+                                .valueOrNull
+                                ?.isNotEmpty ??
+                            false))
+                      ListTile(
+                        leading: const Icon(Icons.shopping_bag_outlined),
+                        title: const Text('Artículos recomendados'),
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const ProductsScreen())),
+                      ),
+                    if (consoleScreensEnabled)
                       ListTile(
                         leading: const Icon(Icons.support_agent),
                         title: const Text('Soporte'),
@@ -101,6 +138,15 @@ class MoreScreen extends ConsumerWidget {
                         subtitle:
                             const Text('Bandeja de novedades de tus círculos'),
                         onTap: () => context.push('/notifications')),
+                    if ((receivesPhoneNotices(profile) ||
+                            profile == RoleType.doctor) &&
+                        user?.canUseCircle == true)
+                      ListTile(
+                        leading: const Icon(Icons.alarm_outlined),
+                        title: const Text('Estado de avisos'),
+                        subtitle: const Text('Preparar este teléfono'),
+                        onTap: () => context.push(phoneSetupLocation(null)),
+                      ),
                     if ([RoleType.family, RoleType.caregiver].contains(profile))
                       ListTile(
                           leading:
@@ -109,6 +155,16 @@ class MoreScreen extends ConsumerWidget {
                           subtitle:
                               const Text('Perfiles de servicios y consultas'),
                           onTap: () => context.push('/marketplace')),
+                    if (profile == RoleType.caregiver)
+                      ListTile(
+                          leading: const Icon(Icons.workspace_premium_outlined),
+                          title: const Text('Mi plan'),
+                          subtitle: const Text(
+                              'Gratis y premium, sin cobros en la app'),
+                          onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const CaregiverPlanScreen()))),
                   ] else ...[
                     const SizedBox(height: 16),
                     Text('🎨  Apariencia',

@@ -12,7 +12,12 @@ import 'package:agecare_app/features/auth/data/auth_repository.dart';
 import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/providers/core_providers.dart';
 import 'package:agecare_app/core/reminders/reminder_service.dart';
+import 'package:agecare_app/core/reminders/care_alarm.dart';
+import 'package:agecare_app/features/notifications/care_alarm_open_screen.dart';
+import 'package:agecare_app/features/auth/domain/session_user.dart';
+import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
 import 'package:agecare_app/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'support/reminder_fakes.dart';
@@ -43,9 +48,144 @@ class _IntermittentStorage extends TokenStorage {
   }
 }
 
+class _AlarmSession extends SessionController {
+  @override
+  Future<SessionUser?> build() async => const SessionUser(
+      id: 'qa',
+      fullName: 'Cuenta QA',
+      email: 'qa@example.invalid',
+      profile: RoleType.elder,
+      emailVerified: true);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test('un tipo de recordatorio nuevo no descarta los tipos conocidos',
+      () async {
+    final date = DateTime.utc(2026, 11, 29, 15);
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    http.httpClientAdapter = _Adapter((_) async => jsonReply(200, {
+          'can_receive_medication_reminders': true,
+          'entries': [
+            {'kind': 'type_from_future'},
+            CareAlarmEntry(CareAlarmKind.dose, 'dose', date).toJson(),
+            CareAlarmEntry(CareAlarmKind.activity, 'activity', date).toJson(),
+          ],
+        }));
+    final client = ApiClient(dioClient: http);
+    addTearDown(client.dispose);
+    final feed = await upcomingCareAlarms(client, 'qa', []);
+    expect(feed?.entries.map((entry) => entry.reference), ['dose', 'activity']);
+  });
+
+  testWidgets('Abrir muestra tomas coincidentes, agenda y estados distintos',
+      (tester) async {
+    final alarmTime = DateTime.utc(2026, 11, 29, 15);
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    http.httpClientAdapter = _Adapter((request) async {
+      if (request.path == '/patients/circle') {
+        return jsonReply(200, {
+          'patient_id': 'circle',
+          'full_name': 'Ficha QA',
+          'role': 'elder',
+        });
+      }
+      final id = request.path.split('/').last;
+      if (id == 'offline') {
+        throw DioException(
+            requestOptions: request, type: DioExceptionType.connectionError);
+      }
+      final status = switch (id) {
+        'first' => 'pending',
+        'second' => 'pending',
+        'recorded' => 'recorded',
+        _ => 'suspended'
+      };
+      return jsonReply(200, {
+        'name': 'Medicamento QA $id',
+        'time': '12:00',
+        'dose': 'Dosis QA $id',
+        'instructions': 'Indicaciones QA $id',
+        'reminder_status': status,
+      });
+    });
+    final client = ApiClient(dioClient: http);
+    addTearDown(client.dispose);
+    final items = ['first', 'second', 'recorded', 'suspended', 'offline'];
+    final store = MemoryReminders()
+      ..value = jsonEncode({
+        'owner': 'qa',
+        'next': 1006,
+        'circles': {},
+        'alarmTargets': {
+          for (final (index, id) in items.indexed)
+            (1000 + index).toString(): {
+              ...CareAlarmEntry(CareAlarmKind.dose, id, alarmTime).toJson(),
+              'patient': 'circle',
+            },
+          '1005': {
+            ...CareAlarmEntry(CareAlarmKind.activity, 'activity', alarmTime)
+                .toJson(),
+            'patient': 'circle',
+          },
+        },
+      });
+    final service = ReminderService(
+        port: FakeReminderPort(), store: store, load: (_) async => []);
+    addTearDown(service.dispose);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_AlarmSession.new),
+        reminderServiceProvider.overrideWithValue(service),
+        apiClientProvider.overrideWithValue(client),
+      ],
+      child: const MaterialApp(
+          home: CareAlarmOpenScreen('1000,1001,1002,1003,1004,1005')),
+    ));
+    await tester.pumpAndSettle();
+    for (final id in ['first', 'second']) {
+      expect(find.text('Medicamento QA $id'), findsOneWidget);
+      expect(find.text('Dosis QA $id'), findsOneWidget);
+      expect(find.text('Indicaciones QA $id'), findsOneWidget);
+    }
+    expect(find.text('Hora programada 12:00'), findsWidgets);
+    expect(find.text('Esta toma ya fue registrada.'), findsOneWidget);
+    expect(find.text('El medicamento fue suspendido.'), findsOneWidget);
+    expect(find.textContaining('Sin conexión'), findsOneWidget);
+    expect(find.text('Dosis QA suspended'), findsNothing);
+    expect(find.text('Abrir agenda'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Reintentar'), 250);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  test('contrato anterior conserva horas simples y no inventa permiso de tomas',
+      () async {
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    final calls = <String>[];
+    http.httpClientAdapter = _Adapter((options) async {
+      calls.add(options.path);
+      if (options.path.endsWith('/reminders')) {
+        return jsonReply(200, {
+          'times': ['2026-11-29T15:00:00Z']
+        });
+      }
+      return jsonReply(200, {
+        'date': '2026-11-29',
+        'can_record_doses': false,
+        'items': <Object>[],
+        'has_more': false
+      });
+    });
+    final client = ApiClient(dioClient: http);
+    addTearDown(client.dispose);
+    final feed = await upcomingCareAlarms(client, 'qa', []);
+    expect(feed?.medications, isNull);
+    expect(feed?.entries.single.kind, CareAlarmKind.legacy);
+    expect(feed?.entries.single.at, DateTime.utc(2026, 11, 29, 15));
+    expect(calls, ['/patients/qa/reminders', '/patients/qa/doses']);
+  });
 
   testWidgets('401 tras renovar ofrece cerrar solo con confirmación',
       (t) async {

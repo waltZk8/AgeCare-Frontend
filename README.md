@@ -5,7 +5,7 @@ App Flutter para organizar el cuidado de una persona mayor. Familiares, cuidador
 ## Disponible en main
 
 - Acceso y registro, confirmación y recuperación por código, invitaciones y gestión de fichas y miembros según el rol.
-- Inicio del círculo, chat de texto y adjuntos, fotos, agenda de actividades, controles y medicamentos con consulta o registro de tomas según el permiso.
+- Inicio del círculo, chat de texto y adjuntos, fotos, agenda de actividades, bitácora clínica y medicamentos con consulta o registro de tomas según el permiso. La bitácora permite filtrar controles, exámenes, indicaciones y notas, con autoría y adjuntos privados; se habilita cuando el servidor anuncia `clinical_log: true`.
 - Avisos del teléfono en Android (FCM) con activación explícita, pedido «Necesito ayuda» con alarma local y aviso al círculo, y recordatorios de actividades y controles, además de tomas para el perfil que puede registrarlas. El pedido de ayuda no es un servicio de emergencias.
 - Bandeja de avisos dentro de la app, noticias, juegos y chistes para el adulto mayor, consultas entre familias y cuidadores y asistente sujeto a la configuración del servidor.
 - Vista de lecturas y simulación identificada como tal. La integración con una pulsera real requiere validación con el proveedor y el teléfono.

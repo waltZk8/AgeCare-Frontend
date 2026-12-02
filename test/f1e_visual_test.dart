@@ -14,6 +14,8 @@ import 'package:agecare_app/features/chat/data/chat_media_repository.dart';
 import 'package:agecare_app/features/chat/data/chat_repository.dart';
 import 'package:agecare_app/features/chat/presentation/chat_panel.dart';
 import 'package:agecare_app/features/controls/presentation/controls_panel.dart';
+import 'package:agecare_app/features/photos/photos_panel.dart';
+import 'photos_test.dart' show PhotosFake;
 import 'package:agecare_app/features/marketplace/market_controller.dart';
 import 'package:agecare_app/features/marketplace/market_screen.dart';
 import 'package:agecare_app/features/notifications/notifications_screen.dart';
@@ -232,6 +234,7 @@ Future<void> _show(
             }),
         wearableRepositoryProvider.overrideWith((ref, id) => FakeRepo()),
         routineRepositoryProvider.overrideWithValue(routine),
+        photoRepositoryProvider.overrideWithValue(PhotosFake()),
         controlsRepositoryProvider.overrideWithValue(
             FakeControls()..canEdit = role != RoleType.elder),
         chatRepositoryProvider
@@ -440,17 +443,24 @@ void main() {
             await _capture(t, 'familia_salud_claro');
           }
 
-          await _open(t, 'circle-tab-record');
-          await _open(t, 'circle-tab-agenda');
-          if (capture && role == RoleType.family) {
-            await _capture(t, 'familia_agenda_claro');
-          }
-          await _agendaGeometry(t, canChange: role != RoleType.elder);
-          if (capture && role == RoleType.family) {
-            await _capture(t, 'familia_agenda_ultima_tarjeta_claro');
-          }
-          if (size == _shortPhone && scale == 2 && role == RoleType.family) {
-            await _capture(t, 'familia_agenda_360x640_200_claro');
+          if (role == RoleType.doctor) {
+            // D1 removes the inaccessible agenda; health photos are clinical.
+            expect(find.byKey(const Key('circle-tab-agenda')), findsNothing);
+            await _open(t, 'health-photos');
+            expect(find.text('Fotografías clínicas'), findsWidgets);
+          } else {
+            await _open(t, 'circle-tab-record');
+            await _open(t, 'circle-tab-agenda');
+            if (capture && role == RoleType.family) {
+              await _capture(t, 'familia_agenda_claro');
+            }
+            await _agendaGeometry(t, canChange: role != RoleType.elder);
+            if (capture && role == RoleType.family) {
+              await _capture(t, 'familia_agenda_ultima_tarjeta_claro');
+            }
+            if (size == _shortPhone && scale == 2 && role == RoleType.family) {
+              await _capture(t, 'familia_agenda_360x640_200_claro');
+            }
           }
 
           await _open(t, 'circle-tab-more');

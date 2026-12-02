@@ -14,6 +14,8 @@ import '../data/chat_media_repository.dart';
 import '../data/chat_repository.dart';
 import 'chat_controller.dart';
 import 'chat_media_dialogs.dart';
+import 'message_reader.dart';
+import 'dictation_control.dart';
 
 final chatRepositoryProvider = Provider<ChatRepository>(
     (ref) => ApiChatRepository(ref.watch(apiClientProvider)));
@@ -46,8 +48,11 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   final _draft = TextEditingController();
   late String? _template = widget.initialTemplate;
   late final ChatController _chat;
+  late final MessageReader _reader;
   Timer? _poll;
   bool _voiceDraft = false;
+  bool _dictating = false;
+  bool _dictationPending = false;
   String? _activeVoice;
   final _photoRequest = CancelToken();
   MemoryImage? _photo;
@@ -58,6 +63,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _reader = MessageReader(ref.read(messageSpeakerFactoryProvider)());
+    _reader.addListener(_readerChanged);
     final initial = widget.initialDraft;
     if (initial != null) {
       _draft.text = initial;
@@ -77,10 +84,16 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
 
   void _draftChanged() => widget.onDraftChanged(
         _voiceDraft ||
+            _dictating ||
+            _dictationPending ||
             _photo != null ||
             _photoBusy ||
             _draft.text.trim().isNotEmpty,
       );
+  void _readerChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _changed() {
     if (_chat.denied || _chat.error != null) _activeVoice = null;
     if (_photo != null &&
@@ -92,6 +105,9 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
       _draftChanged();
     }
     if (_chat.denied) {
+      _dictating = false;
+      _dictationPending = false;
+      unawaited(_reader.stop());
       _voiceDraft = false;
       _photoRequest.cancel();
       _clearPhoto();
@@ -114,6 +130,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
       unawaited(_chat.load());
       _startPolling();
     } else {
+      unawaited(_reader.stop());
       _poll?.cancel();
     }
   }
@@ -122,6 +139,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _reader.removeListener(_readerChanged);
+    _reader.dispose();
     _chat.removeListener(_changed);
     _chat.dispose();
     _draft.removeListener(_draftChanged);
@@ -132,6 +151,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   }
 
   Future<void> _send() async {
+    if (_dictating) return;
     FocusScope.of(context).unfocus();
     final message = _draft.text.trim();
     final sent = await _chat.send(
@@ -144,6 +164,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   }
 
   void _voiceNote() {
+    if (_dictating) return;
     if (!_chat.canSend ||
         _chat.loading ||
         _chat.sending ||
@@ -172,6 +193,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
   }
 
   Future<void> _pickPhoto() async {
+    if (_dictating) return;
     if (_photoBusy || !_chat.canSend || _chat.loading || _chat.hasPendingSend) {
       return;
     }
@@ -482,6 +504,13 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                                   ? const TextStyle(
                                                       fontSize: 20)
                                                   : null),
+                                        if (widget.elder &&
+                                            !m.isMine &&
+                                            m.text.isNotEmpty)
+                                          MessageReadControls(
+                                              reader: _reader,
+                                              id: m.id,
+                                              text: m.text),
                                         if (m.attachmentKind != null)
                                           if (!m.canViewAttachment ||
                                               kIsWeb ||
@@ -724,16 +753,59 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                   : _chat.hasPendingSend
                                       ? 'Reintentar mismo envío'
                                       : 'Enviar mensaje',
-                              onPressed:
-                                  _photoBusy || _chat.sending || _chat.loading
-                                      ? null
-                                      : _send,
+                              onPressed: _dictating ||
+                                      _photoBusy ||
+                                      _chat.sending ||
+                                      _chat.loading
+                                  ? null
+                                  : _send,
                               icon: Icon(_chat.hasPendingSend
                                   ? Icons.refresh_rounded
                                   : Icons.send_rounded),
                             ),
                           ]),
+                      if (widget.elder)
+                        // Con el teclado abierto el botón se oculta sin destruir
+                        // su estado, para no quitar espacio a los mensajes.
+                        Visibility(
+                          // El Scaffold consume el inset en su MediaQuery; se lee
+                          // el de la vista para saber si el teclado está abierto.
+                          visible: MediaQueryData.fromView(View.of(context))
+                                      .viewInsets
+                                      .bottom ==
+                                  0 ||
+                              _dictating ||
+                              _dictationPending,
+                          maintainState: true,
+                          child: DictationControl(
+                            key: ValueKey('dictation-${widget.patientId}'),
+                            draft: _draft,
+                            limit: limit,
+                            enabled: _chat.canSend &&
+                                !_chat.loading &&
+                                !_chat.sending &&
+                                !_chat.hasPendingSend &&
+                                !_photoBusy,
+                            onActive: (v) {
+                              if (mounted) {
+                                if (v) {
+                                  _activeVoice = null;
+                                  unawaited(_reader.stop());
+                                }
+                                setState(() => _dictating = v);
+                                _draftChanged();
+                              }
+                            },
+                            onPending: (v) {
+                              if (mounted) {
+                                _dictationPending = v;
+                                _draftChanged();
+                              }
+                            },
+                          ),
+                        ),
                       ValueListenableBuilder<TextEditingValue>(
+                        key: const Key('chat-counter'),
                         valueListenable: _draft,
                         builder: (context, value, _) {
                           final count = value.text.characters.length;

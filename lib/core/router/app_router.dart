@@ -1,9 +1,16 @@
 import '../../features/assistant/assistant_screen.dart';
 import '../../features/settings/more_screen.dart';
+import '../../features/console/console_flags.dart';
 import '../../features/settings/terms_screen.dart';
 import '../../features/support/support_screen.dart';
+import '../../features/medications/dose_alerts_screen.dart';
+import '../../features/care_notes/care_notes_screen.dart';
 import '../../features/marketplace/market_screen.dart';
+import '../../features/marketplace/caregiver_reviews_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
+import '../../features/notifications/care_alarm_open_screen.dart';
+import '../../features/notifications/phone_setup_screen.dart';
+import '../../features/notifications/help_response_screen.dart';
 import '../../features/auth/presentation/screens/password_recovery_screen.dart';
 import '../../features/elder_pairing/family_connect.dart';
 import '../../features/elder_pairing/pairing_owner_screen.dart';
@@ -58,21 +65,39 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (path == '/patients/create' && user.profile != RoleType.family) {
         return '/shell';
       }
-      if (path == '/marketplace' &&
+      if (path.startsWith('/marketplace') &&
           ![RoleType.family, RoleType.caregiver].contains(user.profile)) {
         return '/shell';
       }
       return null;
     },
     routes: [
-      if (const bool.fromEnvironment('ENABLE_CONSOLE_PILOT'))
+      if (consoleScreensEnabled)
         GoRoute(path: '/terms', builder: (_, __) => const TermsScreen()),
-      if (const bool.fromEnvironment('ENABLE_CONSOLE_PILOT'))
+      if (consoleScreensEnabled)
         GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
       GoRoute(path: '/marketplace', builder: (_, __) => const MarketScreen()),
       GoRoute(
+          path: '/marketplace/caregivers/:id/reviews',
+          builder: (_, state) => CaregiverReviewsScreen(
+              key: ValueKey('reviews-${state.pathParameters['id']}'),
+              caregiverId: state.pathParameters['id']!)),
+      GoRoute(
           path: '/notifications',
           builder: (_, __) => const NotificationsScreen()),
+      GoRoute(
+          path: '/phone-notices',
+          builder: (_, route) => PhoneSetupScreen(
+              initialPatient: route.uri.queryParameters['circle'])),
+      GoRoute(
+          path: '/help/respond/:id',
+          builder: (_, route) => HelpResponseScreen(
+              alert: route.pathParameters['id']!,
+              patient: route.uri.queryParameters['circle'])),
+      GoRoute(
+          path: '/reminder/open/:id',
+          builder: (_, route) =>
+              CareAlarmOpenScreen(route.pathParameters['id']!)),
       if (AppConfig.hasMobileApiExtensions)
         GoRoute(
             path: '/recover',
@@ -81,6 +106,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/patients/:id/assistant',
           builder: (_, state) => AssistantScreen(
               key: ValueKey('assistant-${state.pathParameters['id']}'),
+              patientId: state.pathParameters['id']!)),
+      GoRoute(
+          path: '/patients/:id/care-notes',
+          builder: (_, state) => CareNotesScreen(
+              key: ValueKey('care-notes-${state.pathParameters['id']}'),
+              patientId: state.pathParameters['id']!)),
+      GoRoute(
+          path: '/patients/:id/dose-alerts',
+          builder: (_, state) => DoseAlertsScreen(
+              key: ValueKey('dose-alerts-${state.pathParameters['id']}'),
               patientId: state.pathParameters['id']!)),
       GoRoute(
           path: familyConnectPath,

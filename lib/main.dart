@@ -1,3 +1,4 @@
+import 'features/controls/data/clinical_file_cache.dart';
 import 'dart:math' as math;
 import 'core/diagnostics/app_diagnostics.dart';
 import 'features/settings/accessibility_preferences.dart';
@@ -11,6 +12,9 @@ import 'package:go_router/go_router.dart';
 
 import 'core/router/app_router.dart';
 import 'core/reminders/reminder_service.dart';
+import 'core/reminders/reminder_work.dart';
+import 'core/reminders/care_alarm.dart';
+import 'core/reminders/incoming_help.dart';
 import 'core/reminders/local_notices.dart';
 import 'core/reminders/mobile_push.dart';
 import 'core/providers/core_providers.dart';
@@ -21,6 +25,7 @@ import 'core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(initializeReminderWork().catchError((Object _) {}));
   FlutterError.onError = (details) {
     AppDiagnostics.record(DiagnosticKind.frameworkError);
     if (kDebugMode) {
@@ -78,6 +83,10 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
   late final GoRouter _router;
   late final StreamSubscription<void> _pushTaps, _localTaps;
   StreamSubscription<String>? _careChanges;
+  StreamSubscription<String>? _fileAccessDenied;
+  StreamSubscription<void>? _careTaps;
+  StreamSubscription<void>? _helpTaps;
+  bool _takingCareTap = false;
 
   @override
   void initState() {
@@ -92,6 +101,9 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
     };
     _pushTaps = _push.taps.listen((_) => _openInbox());
     _localTaps = local.taps.listen((_) => _push.openInbox());
+    AndroidCareAlarms.listen();
+    _careTaps = AndroidCareAlarms.taps.listen((_) => _openCareAlarm());
+    _helpTaps = AndroidCareAlarms.helpTaps.listen((_) => _openCareAlarm());
     unawaited(local.init().then((_) {
       if (mounted && local.openedFromInbox) _push.openInbox();
     }).catchError((Object _) {}));
@@ -102,7 +114,12 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
         ref.read(recoveredPhotoProvider.notifier).state = null;
       }
       final user = next.valueOrNull;
+      unawaited(ref.read(clinicalFileCacheProvider).bindOwner(user?.id));
       if (user != null && _careChanges == null) {
+        _fileAccessDenied =
+            ref.read(apiClientProvider).circleDenied.listen((patient) {
+          unawaited(ref.read(clinicalFileCacheProvider).leaveCircle(patient));
+        });
         _careChanges =
             ref.read(apiClientProvider).careChanges.listen((patient) {
           if (!mounted) return;
@@ -121,7 +138,52 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
       _syncReminders(user?.id);
       unawaited(_push.bind(user?.id));
       _openInbox();
+      _openCareAlarm();
     }, fireImmediately: true);
+  }
+
+  void _openCareAlarm() {
+    if (!AndroidCareAlarms.supported || _takingCareTap) return;
+    final session = ref.read(sessionProvider);
+    if (session.isLoading ||
+        session.hasError ||
+        session.valueOrNull?.canUseCircle != true) {
+      return;
+    }
+    final owner = session.valueOrNull!.id;
+    _takingCareTap = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted) return;
+        final current = ref.read(sessionProvider);
+        if (current.isLoading ||
+            current.hasError ||
+            current.valueOrNull?.id != owner) {
+          return;
+        }
+        final help =
+            await AndroidIncomingHelp.takeTap().catchError((Object _) => null);
+        if (!mounted || ref.read(sessionProvider).valueOrNull?.id != owner) {
+          return;
+        }
+        if (help != null && RegExp(r'^[0-9a-f-]{36}$').hasMatch(help)) {
+          unawaited(_router.push<void>('/help/respond/$help'));
+          return;
+        }
+        final ids = await AndroidCareAlarms.takeTap();
+        if (!mounted ||
+            ids == null ||
+            ref.read(sessionProvider).valueOrNull?.id != owner) {
+          return;
+        }
+        unawaited(_router.push<void>('/reminder/open/${ids.join(',')}'));
+      } catch (_) {
+        // A native bridge failure must not block sign-in or normal navigation.
+      } finally {
+        _takingCareTap = false;
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _syncReminders(String? owner) {
@@ -177,6 +239,7 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
     final owner = session.valueOrNull?.id;
     _syncReminders(owner);
     unawaited(_push.bind(owner, refresh: true));
+    _openCareAlarm();
   }
 
   @override
@@ -186,6 +249,9 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
     unawaited(_pushTaps.cancel());
     unawaited(_localTaps.cancel());
     unawaited(_careChanges?.cancel());
+    unawaited(_fileAccessDenied?.cancel());
+    unawaited(_careTaps?.cancel());
+    unawaited(_helpTaps?.cancel());
     super.dispose();
   }
 

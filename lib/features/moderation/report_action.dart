@@ -129,7 +129,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
             TextField(
                 controller: reason,
                 enabled: !sending,
-                maxLength: 500,
+                maxLength: 300,
                 maxLines: 3,
                 decoration: const InputDecoration(labelText: 'Motivo')),
             if (error != null) Semantics(liveRegion: true, child: Text(error!)),

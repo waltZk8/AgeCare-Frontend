@@ -27,14 +27,17 @@ class ApiMarketRepository implements MarketRepository {
   @override
   Future<Map<String, dynamic>> write(String method, String path,
           Map<String, dynamic> data, CancelToken cancel) =>
-      guardApiCall(() async => (await ref
-              .read(apiClientProvider)
-              .dio
-              .request<Map<String, dynamic>>('/marketplace$path',
-                  data: data,
-                  cancelToken: cancel,
-                  options: Options(method: method)))
-          .data!);
+      guardApiCall(() async {
+        final response = await ref
+            .read(apiClientProvider)
+            .dio
+            .request<Map<String, dynamic>>('/marketplace$path',
+                data: data,
+                cancelToken: cancel,
+                options: Options(method: method));
+        if (method == 'DELETE') return response.data ?? <String, dynamic>{};
+        return response.data!;
+      });
 }
 
 final marketRepositoryProvider =
@@ -101,6 +104,10 @@ class MarketController extends ChangeNotifier {
       return;
     }
     if (pending != null && next != view) return;
+    final keepData = [MarketView.catalog, MarketView.profile].contains(next) &&
+        next == view &&
+        (requestedPage ?? 1) == page &&
+        (search ?? query) == query;
     view = next;
     page = requestedPage ?? 1;
     query = search ?? query;
@@ -108,7 +115,9 @@ class MarketController extends ChangeNotifier {
     _readCancel?.cancel();
     final cancel = _readCancel = CancelToken();
     loading = true;
-    data = null;
+    if (!keepData) {
+      data = null;
+    }
     error = null;
     feedback = null;
     denied = false;

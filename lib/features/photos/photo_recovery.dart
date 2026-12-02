@@ -80,6 +80,31 @@ typedef PhotoPickerAction = Future<Uint8List?> Function(
     {PhotoDestination? destination});
 
 bool _pickerActive = false;
+
+/// An OCR capture must never inherit a chat/gallery recovery destination.
+/// Only transient routing metadata is removed; no image or user record is deleted.
+Future<T> privatePhotoCapture<T>(Future<T> Function() capture) async {
+  if (_pickerActive) {
+    throw const FormatException('Ya hay una selección de foto en curso.');
+  }
+  _pickerActive = true;
+  try {
+    if (_android) {
+      await _store.delete(key: _key).timeout(const Duration(seconds: 2));
+    }
+    return await capture();
+  } finally {
+    if (_android) {
+      try {
+        await _store.delete(key: _key).timeout(const Duration(seconds: 2));
+      } catch (_) {
+        /* No recoverable circle destination for a private capture. */
+      }
+    }
+    _pickerActive = false;
+  }
+}
+
 Future<Uint8List?> pickNativePhoto({PhotoDestination? destination}) async {
   if (_pickerActive) {
     throw const FormatException('Ya hay una selección de foto en curso.');

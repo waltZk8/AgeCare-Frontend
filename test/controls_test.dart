@@ -26,7 +26,8 @@ class FakeControls implements ControlsRepository {
   String? date, notes;
   CancelToken? cancel;
   @override
-  Future<ControlsPage> load(String p, int page, CancelToken cancel) async {
+  Future<ControlsPage> load(String p, int page, CancelToken cancel,
+      {String? kind}) async {
     this.cancel = cancel;
     lastPage = page;
     if (loadError != null) throw loadError!;
@@ -37,13 +38,17 @@ class FakeControls implements ControlsRepository {
 
   @override
   Future<void> save(String p, String date, String notes, CareControl? original,
-      CancelToken cancel) async {
+      CancelToken cancel,
+      {String kind = 'control', bool clinicalLog = false}) async {
     writes++;
     this.date = date;
     this.notes = notes;
     version = original?.version;
     if (saveError != null) throw saveError!;
   }
+
+  @override
+  Future<void> delete(String p, CareControl row, CancelToken cancel) async {}
 
   @override
   Future<void> verifyMembership(String p, CancelToken cancel) async {

@@ -10,6 +10,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/core_providers.dart';
 import '../storage/device_storage.dart';
 import 'local_notices.dart';
+import 'incoming_help.dart';
+import 'reminder_work.dart';
+
+const _agendaChanged = 'agenda_changed';
+
+@pragma('vm:entry-point')
+Future<void> backgroundAgendaHint(RemoteMessage message) async {
+  if (message.data['category'] == _agendaChanged) {
+    await enqueueReminderHint();
+  } else if (message.data['category'] == 'help_ring') {
+    await receiveHelpRing(message.data, readDevicePushOwner);
+  }
+}
 
 abstract interface class MobilePushPort {
   bool get supported;
@@ -38,6 +51,7 @@ class AndroidMobilePush implements MobilePushPort {
     await local.init();
     try {
       await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(backgroundAgendaHint);
       return true;
     } catch (_) {
       return false;
@@ -90,8 +104,12 @@ class AndroidMobilePush implements MobilePushPort {
   // ignore: deprecated_member_use
   Stream<String> get refreshes => FirebaseMessaging.instance.onTokenRefresh;
   @override
-  Stream<String> get foreground => FirebaseMessaging.onMessage
-      .map((message) => message.data['category'] as String? ?? 'update');
+  Stream<String> get foreground => FirebaseMessaging.onMessage.where((message) {
+        final category = message.data['category'];
+        if (category != _agendaChanged && category != 'help_ring') return true;
+        unawaited(backgroundAgendaHint(message));
+        return false;
+      }).map((message) => message.data['category'] as String? ?? 'update');
   @override
   Stream<void> get taps => FirebaseMessaging.onMessageOpenedApp.map((_) {});
   @override
@@ -100,7 +118,13 @@ class AndroidMobilePush implements MobilePushPort {
   @override
   Future<void> show(String category) => local.showInbox(category);
   @override
-  Future<void> clear() => local.clearInbox();
+  Future<void> clear() async {
+    try {
+      await AndroidIncomingHelp.clear();
+    } finally {
+      await local.clearInbox();
+    }
+  }
 }
 
 typedef PushConfig = Future<bool> Function();
@@ -510,8 +534,10 @@ Future<void> saveDevicePushOwner(String? owner) => owner == null
 
 final mobilePushProvider = ChangeNotifierProvider<MobilePush>((ref) {
   const path = '/notifications/push';
+  var supportsAgenda = false;
+  var supportsHelpRing = false;
   Future<Response<Map<String, dynamic>>> request(String method, String suffix,
-      {Object? data}) async {
+      {Object? data, Map<String, dynamic>? query}) async {
     final cancel = CancelToken();
     final timeout = Timer(const Duration(seconds: 5), cancel.cancel);
     try {
@@ -521,6 +547,7 @@ final mobilePushProvider = ChangeNotifierProvider<MobilePush>((ref) {
           .request<Map<String, dynamic>>(
             '$path/$suffix',
             data: data,
+            queryParameters: query,
             cancelToken: cancel,
             options: Options(method: method),
           );
@@ -531,11 +558,21 @@ final mobilePushProvider = ChangeNotifierProvider<MobilePush>((ref) {
 
   return MobilePush(
     port: AndroidMobilePush(ref.read(localNoticesProvider)),
-    config: () async =>
-        (await request('GET', 'config')).data?['mobile_enabled'] == true,
+    config: () async {
+      final data = (await request('GET', 'config',
+              query: {'agenda_sync': true, 'help_alerts': true}))
+          .data;
+      supportsAgenda = data?['agenda_sync'] == true;
+      supportsHelpRing = data?['help_ring'] == true;
+      return data?['mobile_enabled'] == true;
+    },
     register: (token) async {
-      await request('POST', 'devices',
-          data: {'token': token, 'platform': 'android'});
+      await request('POST', 'devices', data: {
+        'token': token,
+        'platform': 'android',
+        if (supportsAgenda) 'agenda_sync': true,
+        if (supportsHelpRing) 'help_ring': true,
+      });
     },
     unregister: () async {
       await request('DELETE', 'devices');

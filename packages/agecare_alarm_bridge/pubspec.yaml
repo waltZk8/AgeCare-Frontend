@@ -1,0 +1,15 @@
+name: agecare_alarm_bridge
+description: Android alarm scheduling in AgeCare Flutter engines.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.9.0
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: cl.agecare.app
+        pluginClass: CareAlarmPlugin

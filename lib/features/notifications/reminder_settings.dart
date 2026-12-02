@@ -9,7 +9,7 @@ class ReminderSettings extends ConsumerStatefulWidget {
   const ReminderSettings(this.patientId,
       {super.key, this.keyPrefix = 'local', this.medicationReminders = false});
   final String patientId, keyPrefix;
-  final bool medicationReminders;
+  final bool? medicationReminders;
 
   @override
   ConsumerState<ReminderSettings> createState() => _ReminderSettingsState();
@@ -71,9 +71,13 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings>
 
   Future<void> _change(bool enabled) async {
     if (!enabled) {
-      final activity = widget.medicationReminders
+      final receivesMedication =
+          _status?.medications ?? widget.medicationReminders;
+      final activity = receivesMedication == true
           ? 'tomas, actividades y controles'
-          : 'actividades y controles';
+          : receivesMedication == false
+              ? 'actividades y controles'
+              : 'los recordatorios disponibles para tu círculo';
       final proceed = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
@@ -201,7 +205,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings>
         if (status.scheduled != null)
           Text('Recordatorios programados: ${status.scheduled}.',
               key: Key('${widget.keyPrefix}-local-reminders-status')),
-        if (!widget.medicationReminders)
+        if ((status.medications ?? widget.medicationReminders) == false)
           const Text('Este perfil no recibe recordatorios de medicamentos.'),
         if (message != null)
           Semantics(

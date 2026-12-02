@@ -1,3 +1,5 @@
+import '../../core/router/section_back_scope.dart';
+import 'prescription_scan.dart';
 import '../../core/diagnostics/usage_events.dart';
 import 'dart:async';
 import '../../core/utils/care_urgency.dart';
@@ -92,13 +94,15 @@ class ApiMedicationRepository implements MedicationRepository {
 class MedicationsPanel extends ConsumerStatefulWidget {
   final String patientId;
   final bool openDoses;
-  final bool medicationReminders;
+  final ValueChanged<bool>? onDosesChanged;
+  final bool? medicationReminders;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const MedicationsPanel(
       {super.key,
       required this.patientId,
       this.openDoses = false,
+      this.onDosesChanged,
       this.medicationReminders = false,
       required this.onAccessLost,
       required this.onDraftChanged});
@@ -111,6 +115,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
   final _cancel = CancelToken();
   late final MedicationRepository _repo;
   Map<String, dynamic>? _data, _original, _pending;
+  PrescriptionDraft? _prescription;
   String? _reminderMessage;
   String? _message, _date;
   int _page = 1;
@@ -242,6 +247,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
     setState(() {
       _form = false;
       _original = null;
+      _prescription = null;
       _pending = null;
       _review = false;
       _message = null;
@@ -252,6 +258,10 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
   Future<void> _switch(bool doses) async {
     if (_busy || !await _canLeave() || !mounted) return;
     _draft(false);
+    if (widget.onDosesChanged != null) {
+      widget.onDosesChanged!(doses);
+      return;
+    }
     setState(() {
       _form = false;
       _pending = null;
@@ -265,7 +275,27 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
     await _load();
   }
 
+  Future<void> _scanPrescription() async {
+    if (_busy || _data?['can_edit'] != true) return;
+    final patient = widget.patientId;
+    final draft = await Navigator.of(context).push<PrescriptionDraft>(
+        MaterialPageRoute(builder: (_) => const PrescriptionScanScreen()));
+    if (!mounted || draft == null || widget.patientId != patient) return;
+    await _load();
+    if (!mounted || _data?['can_edit'] != true) return;
+    setState(() {
+      _prescription = draft;
+      _original = null;
+      _pending = null;
+      _review = false;
+      _form = true;
+      _message = null;
+    });
+    _draft(true);
+  }
+
   Future<void> _save(Map<String, dynamic> values) async {
+    // OCR uses the same confirmed, idempotent save path as manual entry.
     if (_busy || _review || _data?['can_edit'] != true) return;
     final payload = _pending ??
         {
@@ -286,6 +316,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
       saved = true;
       _pending = null;
       _form = false;
+      _prescription = null;
       _original = null;
       _draft(false);
       _message = 'Plan de medicamento guardado.';
@@ -358,21 +389,26 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
   @override
   Widget build(BuildContext context) {
     if (_form) {
-      return MedicationForm(
-          date: _data?['date'] as String? ?? '',
-          key: ValueKey(_original?['medication_id'] ?? 'new'),
-          original: _original,
-          locked: _busy ||
-              _pending != null ||
-              _review ||
-              _data?['can_edit'] != true,
-          busy: _busy,
-          canSave: !_busy && !_review && _data?['can_edit'] == true,
-          message: _message,
-          onSave: _save,
-          onClose: _close,
-          onDirty: () => _draft(true),
-          retry: _pending != null);
+      return SectionBackHandler(
+          enabled: true,
+          onBack: _close,
+          child: MedicationForm(
+              date: _data?['date'] as String? ?? '',
+              key: ValueKey(_original?['medication_id'] ?? 'new'),
+              original: _original,
+              suggestion: _prescription?.fields,
+              reviewText: _prescription?.raw,
+              locked: _busy ||
+                  _pending != null ||
+                  _review ||
+                  _data?['can_edit'] != true,
+              busy: _busy,
+              canSave: !_busy && !_review && _data?['can_edit'] == true,
+              message: _message,
+              onSave: _save,
+              onClose: _close,
+              onDirty: () => _draft(true),
+              retry: _pending != null));
     }
     final items = (_data?['items'] as List?) ?? [];
     return ListView(padding: const EdgeInsets.all(20), children: [
@@ -408,8 +444,10 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
       if (ref.watch(sessionProvider).valueOrNull?.profile != RoleType.doctor)
         ReminderSettings(widget.patientId,
             keyPrefix: 'med',
-            medicationReminders: (_data?['can_record_doses'] as bool?) ??
-                widget.medicationReminders),
+            medicationReminders:
+                (_data?['can_receive_medication_reminders'] as bool?) ??
+                    (_data?['can_record_doses'] as bool?) ??
+                    widget.medicationReminders),
       if (_reminderMessage != null) Text(_reminderMessage!),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null) Text(_message!, key: const Key('med-feedback')),
@@ -423,6 +461,7 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
                 : () {
                     setState(() {
                       _original = null;
+                      _prescription = null;
                       _pending = null;
                       _review = false;
                       _form = true;
@@ -431,6 +470,12 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
                   },
             icon: const Icon(Icons.add),
             label: const Text('Registrar medicamento')),
+      if (!_doses && _data?['can_edit'] == true)
+        OutlinedButton.icon(
+            key: const Key('med-scan'),
+            onPressed: _busy ? null : _scanPrescription,
+            icon: const Icon(Icons.document_scanner),
+            label: const Text('Digitalizar receta con cámara')),
       if (_doses && _date != null)
         Row(children: [
           IconButton(
@@ -569,6 +614,8 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
 }
 
 class MedicationForm extends StatefulWidget {
+  final Map<String, dynamic>? suggestion;
+  final String? reviewText;
   final Map<String, dynamic>? original;
   final String date;
   final bool locked, busy, canSave, retry;
@@ -578,6 +625,8 @@ class MedicationForm extends StatefulWidget {
   const MedicationForm(
       {super.key,
       this.original,
+      this.suggestion,
+      this.reviewText,
       required this.date,
       required this.locked,
       required this.busy,
@@ -597,7 +646,7 @@ class _MedicationFormState extends State<MedicationForm> {
   @override
   void initState() {
     super.initState();
-    final p = widget.original;
+    final p = widget.original ?? widget.suggestion;
     name = TextEditingController(text: p?['name'] as String?);
     dose = TextEditingController(text: p?['dose'] as String?);
     notes = TextEditingController(text: p?['instructions'] as String?);
@@ -693,6 +742,13 @@ class _MedicationFormState extends State<MedicationForm> {
               style: Theme.of(context).textTheme.headlineSmall),
           const Text(
               'Copia la indicación recibida. Este formulario no valida si un tratamiento es clínicamente adecuado.'),
+          if (widget.reviewText != null) ...[
+            const Text('Sugerencia automática, revisar con el médico'),
+            const Text('Lectura orientativa, sin validación clínica.'),
+            const Text(
+                'Revisa nombre, dosis y horarios. Selecciona días y fechas; no se deducen del texto. Solo Guardar plan creará el medicamento.'),
+            SelectableText(widget.reviewText!),
+          ],
           field('med-name', 'Nombre del medicamento', name, 120),
           field('med-dose', 'Dosis indicada en la receta', dose, 120),
           field('med-notes', 'Indicaciones adicionales', notes, 1200, lines: 3),

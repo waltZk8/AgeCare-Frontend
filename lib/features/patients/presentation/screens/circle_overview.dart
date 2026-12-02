@@ -59,7 +59,12 @@ class CircleVitalsPreview extends ConsumerWidget {
                         style: theme.textTheme.titleMedium)),
                 const Icon(Icons.chevron_right),
               ]),
-              const Text('SIMULACIÓN · Sin interpretación clínica'),
+              Text(((result.valueOrNull?['items'] as List?) ?? []).any((row) =>
+                      row is Map &&
+                      (row['source'] == 'manual' ||
+                          row['source'] == 'wearable'))
+                  ? 'Entrada sin verificar · Sin interpretación clínica'
+                  : 'SIMULACIÓN · Sin interpretación clínica'),
               const SizedBox(height: 8),
               result.when(
                 skipLoadingOnRefresh: false,

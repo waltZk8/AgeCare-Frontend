@@ -23,6 +23,25 @@ class VitalsFake implements VitalsRepository {
   }
 }
 
+class ManualVitalsFake extends VitalsFake {
+  @override
+  Future<Map<String, dynamic>> load(
+          String p, bool history, int page, CancelToken c) async =>
+      {
+        'items': [
+          {
+            'type': 'heart_rate',
+            'value': 80,
+            'unit': 'bpm',
+            'source': 'manual',
+            'measured_at': '2026-12-02T12:00:00Z'
+          }
+        ],
+        'can_simulate': false,
+        'has_more': false
+      };
+}
+
 void main() {
   Future<void> mount(WidgetTester t, VitalsFake repo) async {
     await t.pumpWidget(ProviderScope(
@@ -42,6 +61,17 @@ void main() {
     expect(find.textContaining('No hay un wearable real'), findsOneWidget);
     expect(find.byKey(const Key('vitals-simulate')), findsNothing);
     expect(repo.batches, isEmpty);
+  });
+  testWidgets(
+      'entrada manual no se presenta como simulador ni lectura validada',
+      (t) async {
+    await mount(t, ManualVitalsFake());
+    expect(find.text('Origen: entrada manual. Sin verificación clínica.'),
+        findsOneWidget);
+    expect(find.text('Origen: simulador. Sin verificación clínica.'),
+        findsNothing);
+    expect(find.textContaining('Entradas manuales o de dispositivo'),
+        findsOneWidget);
   });
   testWidgets('reintento conserva UUID y muestras exactas sin duplicar lote',
       (t) async {

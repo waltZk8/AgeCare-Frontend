@@ -2,6 +2,7 @@ import '../../../../core/diagnostics/usage_events.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import '../../../notifications/help_alarm_screen.dart';
+import '../../../notifications/phone_setup_screen.dart';
 
 class ElderHome extends StatelessWidget {
   const ElderHome({
@@ -167,6 +168,8 @@ class ElderHome extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         welcome,
+        if (patientId != null)
+          PhoneNoticeSummary(patient: patientId, circleName: name),
         if (phonePush != null) phonePush!,
         if (reminders != null) reminders!,
         if (onDraft != null) ...[

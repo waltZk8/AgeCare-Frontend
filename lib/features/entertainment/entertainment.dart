@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../console/console_content.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import 'entertainment_progress.dart';
 import 'game_models.dart';

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../console/console_flags.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,12 +47,27 @@ final noticesFeedProvider =
 
 /// Only known internal destinations are allowed; server never supplies a URL.
 String? noticeDestination(Map<String, dynamic> item) {
+  final key = item['key'];
+  if (item['help_response'] == true &&
+      key is String &&
+      RegExp(r'^help:[0-9a-f-]{36}$').hasMatch(key)) {
+    final context = item['patient_context'];
+    final patient = context is Map ? context['patient_id'] : null;
+    return Uri(
+            path: '/help/respond/${key.substring(5)}',
+            queryParameters: patient is String &&
+                    RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(patient)
+                ? {'circle': patient}
+                : null)
+        .toString();
+  }
   final context = item['patient_context'];
   if (context is Map) {
     final id = context['patient_id'];
     if (id is! String || !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) {
       return null;
     }
+    if (item['view'] == 'dose_alerts') return '/patients/$id/dose-alerts';
     final section = switch (item['view']) {
       'chat' => 'chat',
       'calendar' => 'health',
@@ -62,8 +78,7 @@ String? noticeDestination(Map<String, dynamic> item) {
   }
   return switch (item['view']) {
     'marketplace' => '/marketplace',
-    'support' =>
-      const bool.fromEnvironment('ENABLE_CONSOLE_PILOT') ? '/support' : null,
+    'support' => consoleScreensEnabled ? '/support' : null,
     'account' => '/invitation',
     _ => null
   };

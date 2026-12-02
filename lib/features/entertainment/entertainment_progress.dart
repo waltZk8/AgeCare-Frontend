@@ -49,8 +49,9 @@ final entertainmentProgressProvider =
 });
 
 class JokeBag {
-  JokeBag(this._ids, this._random, {List<String>? remaining, this.last})
-      : _remaining = remaining == null
+  JokeBag(this._ids, this._random, {List<String>? remaining, String? last})
+      : last = _ids.contains(last) ? last : null,
+        _remaining = remaining == null
             ? (List.of(_ids)..shuffle(_random))
             : remaining.where(_ids.contains).toSet().toList();
 
@@ -94,6 +95,7 @@ class EntertainmentProgress extends ChangeNotifier {
   final String? _account;
   final Random _random;
   late JokeBag _bag;
+  final _categoryBags = <String, JokeBag>{};
   late final Future<void> ready;
   final _reactions = <String, JokeReaction>{};
   final _wins = <String, int>{};
@@ -123,7 +125,10 @@ class EntertainmentProgress extends ChangeNotifier {
               remaining is List ? remaining.whereType<String>().toList() : null,
           last: last is String ? last : null);
       final date = data['daily'];
-      _dailyDate = date is String ? date : null;
+      _dailyDate =
+          data['jokes_catalog'] == jokesCatalogVersion && date is String
+              ? date
+              : null;
       final wins = data['wins'];
       if (wins is Map) {
         for (final entry in wins.entries) {
@@ -160,10 +165,27 @@ class EntertainmentProgress extends ChangeNotifier {
     _changed();
   }
 
-  Future<Joke?> anotherJoke() async {
+  Future<Joke?> anotherJoke({String? category}) async {
     await ready;
     if (_disposed) return null;
-    final joke = _jokesById[_bag.draw()]!;
+    final Joke joke;
+    if (category == null) {
+      joke = _jokesById[_bag.draw()]!;
+    } else {
+      final ids = jokes
+          .where((joke) => joke.category == category)
+          .map((joke) => joke.id)
+          .toList(growable: false);
+      if (ids.isEmpty) return null;
+      final bag = _categoryBags.putIfAbsent(category, () {
+        final next = JokeBag(ids, _random);
+        final last = _bag.last;
+        if (last != null && ids.contains(last)) next.markSeen(last);
+        return next;
+      });
+      joke = _jokesById[bag.draw()]!;
+      _bag.markSeen(joke.id);
+    }
     _changed();
     return joke;
   }
@@ -188,6 +210,7 @@ class EntertainmentProgress extends ChangeNotifier {
     final account = _account;
     if (account == null) return;
     final snapshot = jsonEncode({
+      'jokes_catalog': jokesCatalogVersion,
       'remaining': _bag.remaining,
       'last': _bag.last,
       'daily': _dailyDate,
