@@ -80,6 +80,8 @@ abstract interface class SpeechProsodyOwner {
 
 class DeviceNewsSpeaker
     implements NewsSpeaker, NewsSpeechCompletion, SpeechProsodyOwner {
+  DeviceNewsSpeaker({this.localOnly = false});
+  final bool localOnly;
   final FlutterTts _tts = FlutterTts();
   Completer<NewsSpeechResult>? _speech;
   bool _started = false;
@@ -106,6 +108,9 @@ class DeviceNewsSpeaker
     _tts.setErrorHandler((_) => _finish(NewsSpeechResult.failed));
     try {
       for (final voice in rankedSpanishVoices(await _tts.getVoices)) {
+        if (localOnly && !['0', 'false'].contains(voice['network_required'])) {
+          continue;
+        }
         try {
           if (await _tts.setVoice({
                 'name': voice['name']!,
@@ -123,6 +128,7 @@ class DeviceNewsSpeaker
     } catch (_) {
       // Un motor sin catálogo de voces todavía puede fijar el idioma.
     }
+    if (localOnly) return false;
     for (final language in ['es', ..._spanishLocales]) {
       try {
         final available = await _tts.isLanguageAvailable(language);

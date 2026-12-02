@@ -9,6 +9,8 @@ import '../../../auth/domain/session_user.dart';
 import '../../../auth/presentation/providers/session_provider.dart';
 import '../../../patients/presentation/providers/patients_providers.dart';
 import '../../../patients/presentation/screens/patient_workspace_screen.dart';
+import '../../../notifications/phone_setup_screen.dart';
+import '../../../patients/presentation/screens/wellbeing_today.dart';
 
 class DashboardScreen extends ConsumerWidget {
   final bool showCircleList;
@@ -19,6 +21,9 @@ class DashboardScreen extends ConsumerWidget {
     final patients = ref.watch(myPatientsProvider);
     final page = ref.watch(patientPageProvider);
     final memberships = patients.asData?.value;
+    final noticeCircle = memberships
+        ?.where((circle) => receivesPhoneNotices(circle.role))
+        .firstOrNull;
     if (user?.profile == RoleType.elder &&
         !showCircleList &&
         page == 1 &&
@@ -75,6 +80,8 @@ class DashboardScreen extends ConsumerWidget {
             Text('Perfil ${user.profile.label}'),
             const SizedBox(height: 20),
           ],
+          PhoneNoticeSummary(
+              patient: noticeCircle?.id, circleName: noticeCircle?.fullName),
           Card(
               color: SectionTone.circle.tint(context),
               child: Padding(
@@ -108,6 +115,22 @@ class DashboardScreen extends ConsumerWidget {
             data: (items) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (!showCircleList &&
+                      user?.profile == RoleType.family &&
+                      items.any((p) => [
+                            RoleType.family,
+                            RoleType.caregiver,
+                            RoleType.doctor
+                          ].contains(p.role)))
+                    WellbeingToday(
+                        key: ValueKey(user?.id),
+                        patients: items
+                            .where((p) => [
+                                  RoleType.family,
+                                  RoleType.caregiver,
+                                  RoleType.doctor
+                                ].contains(p.role))
+                            .toList()),
                   if (items.isEmpty)
                     Text(page == 1
                         ? user?.profile == RoleType.family

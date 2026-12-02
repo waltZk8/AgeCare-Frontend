@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../auth/presentation/providers/session_provider.dart';
+import '../console/console_content.dart';
 import 'news_feed.dart';
 import 'news_speaker.dart';
 
@@ -344,6 +345,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
             return FocusTraversalGroup(
               child: Column(
                 children: [
+                  const ConsoleContentButton(kind: 'news'),
                   // The viewport ends above the player at its actual laid-out height.
                   Expanded(
                     child: feed.when(

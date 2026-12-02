@@ -11,8 +11,12 @@ import 'circle_overview.dart';
 class PatientDetailScreen extends ConsumerStatefulWidget {
   final String patientId;
   final bool embedded;
+  final ValueChanged<bool>? onDraftChanged;
   const PatientDetailScreen(
-      {super.key, required this.patientId, this.embedded = false});
+      {super.key,
+      required this.patientId,
+      this.embedded = false,
+      this.onDraftChanged});
   @override
   ConsumerState<PatientDetailScreen> createState() =>
       _PatientDetailScreenState();
@@ -44,6 +48,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           .read(circleRepositoryProvider)
           .invite(widget.patientId, _email.text, _role);
       if (mounted) {
+        _email.clear();
+        widget.onDraftChanged?.call(false);
         setState(() => _message = result['delivery_status'] == 'sent'
             ? 'Se aceptó el envío de la invitación. La recepción debe comprobarla su destinatario.'
             : 'Se creó la invitación, pero el envío por correo no está confirmado. Revisa antes de volver a enviarla.');
@@ -107,6 +113,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           const SizedBox(height: 12),
           TextField(
               controller: _email,
+              onChanged: (value) => widget.onDraftChanged
+                  ?.call(value.isNotEmpty || _role != RoleType.caregiver),
               enabled: !_busy,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
@@ -122,7 +130,10 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
               onChanged: _busy
                   ? null
                   : (r) {
-                      if (r != null) setState(() => _role = r);
+                      if (r != null) {
+                        setState(() => _role = r);
+                        widget.onDraftChanged?.call(true);
+                      }
                     }),
           const SizedBox(height: 12),
           ElevatedButton(

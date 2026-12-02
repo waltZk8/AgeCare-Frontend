@@ -18,9 +18,24 @@ class MainActivity : FlutterFragmentActivity() {
     private var alarm: MediaPlayer? = null
     private var previousAlarmVolume: Int? = null
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    private var careAlarms: CareAlarmPlugin? = null
+    private var localDictation: LocalDictationBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        localDictation?.close()
+        localDictation = LocalDictationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        careAlarms = flutterEngine.plugins.get(CareAlarmPlugin::class.java) as? CareAlarmPlugin
+        careAlarms?.captureTap(this, intent)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cl.agecare.app/navigation_qa")
+            .setMethodCallHandler { call, result ->
+                if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) {
+                    result.notImplemented()
+                } else if (call.method == "back") {
+                    result.success(null)
+                    handler.post { onBackPressedDispatcher.onBackPressed() }
+                } else result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cl.agecare.app/help_alarm")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -33,6 +48,17 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        careAlarms?.captureTap(this, intent, notify = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        careAlarms?.rearm(this)
     }
 
     private fun startAlarm(): Boolean {
@@ -89,7 +115,13 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onStop() {
+        localDictation?.stop()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        localDictation?.close()
         stopAlarm()
         super.onDestroy()
     }

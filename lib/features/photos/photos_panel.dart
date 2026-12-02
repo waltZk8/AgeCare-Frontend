@@ -1,6 +1,12 @@
+import '../moderation/report_action.dart';
+import '../../core/router/section_back_scope.dart';
 import '../../core/diagnostics/usage_events.dart';
 import 'dart:async';
 import 'photo_recovery.dart';
+import 'photo_slideshow.dart';
+import 'photo_heart.dart';
+import '../auth/presentation/providers/session_provider.dart';
+import '../../core/domain/enums.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
@@ -9,13 +15,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
+import '../controls/presentation/controls_panel.dart';
 
 abstract interface class PhotoRepository {
-  Future<Map<String, dynamic>> list(String patient, CancelToken cancel);
-  Future<Uint8List> image(String patient, String id, CancelToken cancel);
+  Future<Map<String, dynamic>> list(String patient, CancelToken cancel,
+      {String category = 'general'});
+  Future<Uint8List> image(String patient, String id, CancelToken cancel,
+      {String category = 'general'});
+  Future<void> delete(String patient, String id, CancelToken cancel);
   Future<void> upload(
       String patient, String caption, Uint8List bytes, CancelToken cancel,
-      {ProgressCallback? progress});
+      {ProgressCallback? progress,
+      String category = 'general',
+      String? controlId});
   Future<void> membership(String patient, CancelToken cancel);
 }
 
@@ -23,18 +35,27 @@ class ApiPhotoRepository implements PhotoRepository {
   final ApiClient api;
   ApiPhotoRepository(this.api);
   @override
-  Future<Map<String, dynamic>> list(String p, CancelToken c) =>
-      guardApiCall(() async => (await api.dio
-              .get<Map<String, dynamic>>('/patients/$p/photos', cancelToken: c))
+  Future<Map<String, dynamic>> list(String p, CancelToken c,
+          {String category = 'general'}) =>
+      guardApiCall(() async => (await api.dio.get<Map<String, dynamic>>(
+              '/patients/$p/photos',
+              queryParameters:
+                  category == 'general' ? null : {'category': category},
+              cancelToken: c))
           .data!);
   @override
-  Future<Uint8List> image(String p, String id, CancelToken c) =>
+  Future<Uint8List> image(String p, String id, CancelToken c,
+          {String category = 'general'}) =>
       guardApiCall(() async {
         final j = (await api.dio.get<Map<String, dynamic>>(
                 '/patients/$p/photos/$id',
                 cancelToken: c))
             .data!;
-        if (j['media_type'] != 'image/jpeg' ||
+        if ((category == 'clinical' && j['category'] != 'clinical') ||
+            (category == 'general' &&
+                j['category'] != null &&
+                j['category'] != 'general') ||
+            j['media_type'] != 'image/jpeg' ||
             (j['image_base64'] as String).length > 710000) {
           throw const FormatException('Foto no válida');
         }
@@ -42,16 +63,25 @@ class ApiPhotoRepository implements PhotoRepository {
       });
   @override
   Future<void> upload(String p, String caption, Uint8List bytes, CancelToken c,
-          {ProgressCallback? progress}) =>
+          {ProgressCallback? progress,
+          String category = 'general',
+          String? controlId}) =>
       guardApiCall(() async {
         await api.dio.post('/patients/$p/photos',
             data: {
               'caption': caption.trim(),
-              'image_base64': base64Encode(bytes)
+              'image_base64': base64Encode(bytes),
+              if (category != 'general') 'category': category,
+              if (controlId != null) 'control_id': controlId,
             },
             options: Options(sendTimeout: const Duration(minutes: 2)),
             onSendProgress: progress,
             cancelToken: c);
+      });
+  @override
+  Future<void> delete(String p, String id, CancelToken c) =>
+      guardApiCall(() async {
+        await api.dio.delete('/patients/$p/photos/$id', cancelToken: c);
       });
   @override
   Future<void> membership(String p, CancelToken c) => guardApiCall(() async {
@@ -65,11 +95,13 @@ final photoRepositoryProvider = Provider<PhotoRepository>(
 final photoPickerProvider = Provider<PhotoPickerAction>((_) => pickNativePhoto);
 
 class PhotosPanel extends ConsumerStatefulWidget {
+  final String category;
   final String patientId;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const PhotosPanel(
       {super.key,
+      this.category = 'general',
       required this.patientId,
       required this.onAccessLost,
       required this.onDraftChanged});
@@ -94,6 +126,10 @@ class _PhotosState extends ConsumerState<PhotosPanel>
   double? _progress;
   bool _listed = false;
   late final PhotoRepository _repo;
+  String? _controlId;
+  bool get _clinical => widget.category == 'clinical';
+  String get _pickerPanel => _clinical ? 'gallery:clinical' : 'gallery';
+  String get _title => _clinical ? 'Fotografías clínicas' : 'Recuerdos';
   @override
   void initState() {
     super.initState();
@@ -114,6 +150,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     _evict(_selected);
     _preview = null;
     _selected = null;
+    _controlId = null;
     _caption.clear();
     _items = [];
     widget.onDraftChanged(false);
@@ -184,21 +221,36 @@ class _PhotosState extends ConsumerState<PhotosPanel>
       _items = [];
     });
     try {
-      final j = await _repo.list(widget.patientId, _cancel);
+      final j = await _repo.list(widget.patientId, _cancel,
+          category: widget.category);
       if (!mounted || ticket != _epoch) return;
-      _items = (j['items'] as List).cast<Map<String, dynamic>>();
+      if (_clinical &&
+          (j['photo_categories'] != true || j['category'] != 'clinical')) {
+        _message =
+            'Este servidor aún no ofrece fotografías clínicas. Los recuerdos siguen disponibles en Comunicación.';
+        _listed = true;
+        return;
+      }
+      _items = (j['items'] as List)
+          .cast<Map<String, dynamic>>()
+          .where((row) =>
+              row['category'] == widget.category ||
+              (!_clinical && row['category'] == null))
+          .toList();
       _listed = true;
       _canUpload = j['can_upload'] == true;
       if (!_canUpload && _selected != null) {
         _evict(_selected);
         _selected = null;
+        _controlId = null;
         _caption.clear();
         widget.onDraftChanged(false);
       }
       _index = _index.clamp(0, _items.isEmpty ? 0 : _items.length - 1);
       if (_items.isNotEmpty) {
         final bytes = await _repo.image(
-            widget.patientId, _items[_index]['photo_id'] as String, _cancel);
+            widget.patientId, _items[_index]['photo_id'] as String, _cancel,
+            category: widget.category);
         if (!mounted || ticket != _epoch) return;
         _preview = bytes;
       }
@@ -217,11 +269,12 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     setState(() => _busy = true);
     try {
       final bytes = await chooseCirclePhoto(
-          ref, widget.patientId, 'gallery', ref.read(photoPickerProvider));
+          ref, widget.patientId, _pickerPanel, ref.read(photoPickerProvider));
       if (!mounted || ticket != _epoch) return;
       if (bytes != null) {
         _evict(_selected);
         _selected = bytes;
+        _controlId = null;
         _uncertain = false;
         _message = null;
         widget.onDraftChanged(true);
@@ -283,12 +336,14 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     });
     try {
       await _repo.upload(widget.patientId, caption, _selected!, _cancel,
-          progress: (sent, total) {
+          category: widget.category,
+          controlId: _clinical ? _controlId : null, progress: (sent, total) {
         if (mounted && total > 0) setState(() => _progress = sent / total);
       });
       if (!mounted) return;
       _evict(_selected);
       _selected = null;
+      _controlId = null;
       _caption.clear();
       _message = 'Foto compartida.';
       widget.onDraftChanged(false);
@@ -305,13 +360,59 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     if (mounted && !_denied) await _load();
   }
 
+  Future<void> _chooseControl() async {
+    final id = await showDialog<String>(
+        context: context,
+        builder: (_) => _PhotoControlPicker(patient: widget.patientId));
+    if (mounted && id != null) setState(() => _controlId = id);
+  }
+
+  Future<void> _deletePhoto() async {
+    final id = _items[_index]['photo_id'] as String;
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('Eliminar foto'),
+              content: const Text(
+                  'Se eliminará esta foto del círculo. El control vinculado se conserva.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Cancelar')),
+                TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Eliminar'))
+              ],
+            ));
+    if (!mounted || confirmed != true) return;
+    setState(() => _busy = true);
+    try {
+      await _repo.delete(widget.patientId, id, _cancel);
+      if (mounted) _message = 'Foto eliminada.';
+    } catch (e) {
+      if (mounted) {
+        await _error(e);
+        if (e is! ApiException || e.statusCode >= 500) {
+          _message =
+              'No pudimos confirmar la eliminación. Actualiza la galería antes de reintentar.';
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted && !_denied) await _load();
+  }
+
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => SectionBackHandler(
+      enabled: _expandedPhoto,
+      onBack: () async => setState(() => _expandedPhoto = false),
+      child: Column(children: [
         Expanded(
             child: ListView(padding: const EdgeInsets.all(20), children: [
           Row(children: [
             Expanded(
-                child: Text('Fotos del círculo',
+                child: Text(_title,
                     style: Theme.of(context).textTheme.headlineSmall)),
             IconButton(
                 key: const Key('photos-refresh'),
@@ -319,16 +420,32 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                 onPressed: _busy || _upload ? null : _load,
                 icon: const Icon(Icons.refresh))
           ]),
-          const Text('Momentos compartidos por tu círculo.'),
+          Text(_clinical
+              ? 'Imágenes de cuidado compartidas con el círculo autorizado.'
+              : 'Momentos compartidos por tu círculo.'),
           const SizedBox(height: 12),
+          if (!_clinical &&
+              ref.watch(sessionProvider).valueOrNull?.profile == RoleType.elder)
+            FilledButton.icon(
+                onPressed: _busy || _denied
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        fullscreenDialog: true,
+                        builder: (_) => PhotoSlideshow(
+                            patient: widget.patientId,
+                            items: List.of(_items),
+                            repository: _repo))),
+                icon: const Icon(Icons.slideshow),
+                label: const Text('Presentación de recuerdos')),
           if (_busy || _upload)
             LinearProgressIndicator(
                 value: _upload && _progress != 1 ? _progress : null),
           if (_upload)
             Text(_progress == 1 ? 'Esperando confirmación…' : 'Enviando foto…'),
           if (_listed && !_canUpload && !_busy && !_denied)
-            const Text(
-                'Puedes ver las fotos. Solo familiares y cuidadores pueden compartirlas aquí.'),
+            Text(_clinical
+                ? 'Puedes ver las fotografías clínicas. Familiares, cuidadores y médicos pueden subirlas.'
+                : 'Puedes ver los recuerdos. Solo familiares y cuidadores pueden compartirlos aquí.'),
           if (_uncertain && !_upload && !_busy && _canUpload)
             TextButton(
                 onPressed: () => setState(() => _uncertain = false),
@@ -341,9 +458,10 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                 key: const Key('photos-pick'),
                 onPressed: _busy || _upload ? null : _pick,
                 icon: const Icon(Icons.photo_library_outlined),
-                label: Text(hasCircleRecovery(ref, widget.patientId, 'gallery')
-                    ? 'Recuperar foto seleccionada'
-                    : 'Seleccionar foto')),
+                label: Text(
+                    hasCircleRecovery(ref, widget.patientId, _pickerPanel)
+                        ? 'Recuperar foto seleccionada'
+                        : 'Seleccionar foto')),
             if (_selected != null) ...[
               Image.memory(_selected!,
                   height: 180,
@@ -358,6 +476,20 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                   decoration: const InputDecoration(
                       labelText: 'Descripción de la foto (obligatoria)'),
                   onChanged: (_) => widget.onDraftChanged(true)),
+              if (_clinical)
+                OutlinedButton(
+                  onPressed:
+                      _busy || _upload || _uncertain ? null : _chooseControl,
+                  child: Text(_controlId == null
+                      ? 'Vincular a un control (opcional)'
+                      : 'Cambiar control vinculado'),
+                ),
+              if (_controlId != null)
+                TextButton(
+                    onPressed: _upload
+                        ? null
+                        : () => setState(() => _controlId = null),
+                    child: const Text('Quitar vínculo al control')),
               TextButton(
                   onPressed: _busy || _upload
                       ? null
@@ -365,6 +497,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                           setState(() {
                             _evict(_selected);
                             _selected = null;
+                            _controlId = null;
                             _caption.clear();
                             _uncertain = false;
                           });
@@ -374,7 +507,11 @@ class _PhotosState extends ConsumerState<PhotosPanel>
             ]
           ],
           if (!_busy && _items.isEmpty)
-            const Text('No hay fotos disponibles.', key: Key('photos-empty')),
+            Text(
+                _clinical
+                    ? 'No hay fotografías clínicas disponibles.'
+                    : 'No hay recuerdos disponibles.',
+                key: const Key('photos-empty')),
           if (_preview != null) ...[
             Card(
               clipBehavior: Clip.antiAlias,
@@ -398,17 +535,40 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                   ),
                   ListTile(
                     title: Text(_items[_index]['caption'] as String),
-                    trailing: IconButton(
-                      key: const Key('gallery-zoom'),
-                      tooltip: _expandedPhoto ? 'Reducir foto' : 'Ampliar foto',
-                      icon: Icon(_expandedPhoto
-                          ? Icons.close_fullscreen
-                          : Icons.open_in_full),
-                      onPressed: () => setState(
-                        () => _expandedPhoto = !_expandedPhoto,
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      ReportAction(
+                          key: ValueKey('report-${_items[_index]['photo_id']}'),
+                          contentType: 'photo',
+                          contentRef: _items[_index]['photo_id'] as String,
+                          compact: true),
+                      IconButton(
+                        key: const Key('gallery-zoom'),
+                        tooltip:
+                            _expandedPhoto ? 'Reducir foto' : 'Ampliar foto',
+                        icon: Icon(_expandedPhoto
+                            ? Icons.close_fullscreen
+                            : Icons.open_in_full),
+                        onPressed: () => setState(
+                          () => _expandedPhoto = !_expandedPhoto,
+                        ),
                       ),
-                    ),
+                    ]),
                   ),
+                  if (!_clinical)
+                    PhotoHeart(
+                        key: ValueKey('heart-${_items[_index]['photo_id']}'),
+                        patient: widget.patientId,
+                        photo: _items[_index],
+                        refresh: _load),
+                  if (_items[_index]['control_id'] != null)
+                    const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('Vinculada a un control de este círculo')),
+                  if (_items[_index]['can_delete'] == true)
+                    TextButton(
+                      onPressed: _busy || _upload ? null : _deletePhoto,
+                      child: const Text('Eliminar foto'),
+                    ),
                 ],
               ),
             ),
@@ -445,7 +605,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                           onPressed:
                               _busy || _upload || _uncertain ? null : _share,
                           child: const Text('Enviar foto')))))
-      ]);
+      ]));
 
   Widget _galleryImage() => Image.memory(
         _preview!,
@@ -454,5 +614,103 @@ class _PhotosState extends ConsumerState<PhotosPanel>
         semanticLabel: _items[_index]['caption'] as String,
         errorBuilder: (_, __, ___) =>
             const Center(child: Text('Foto no disponible')),
+      );
+}
+
+class _PhotoControlPicker extends ConsumerStatefulWidget {
+  const _PhotoControlPicker({required this.patient});
+  final String patient;
+  @override
+  ConsumerState<_PhotoControlPicker> createState() =>
+      _PhotoControlPickerState();
+}
+
+class _PhotoControlPickerState extends ConsumerState<_PhotoControlPicker> {
+  CancelToken? _request;
+  List<({String id, String label})> _items = [];
+  int _page = 1;
+  bool _busy = false, _more = false;
+  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    _load(1);
+  }
+
+  @override
+  void dispose() {
+    _request?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load(int page) async {
+    if (_busy) return;
+    final token = _request = CancelToken();
+    final timer = Timer(const Duration(seconds: 8), token.cancel);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(controlsRepositoryProvider)
+          .load(widget.patient, page, token);
+      if (!mounted) return;
+      setState(() {
+        _items = [
+          for (final row in result.items)
+            (id: row.id, label: '${row.date} · ${row.notes}')
+        ];
+        _page = page;
+        _more = result.hasMore;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'No pudimos consultar los controles. Reintenta o continúa sin vínculo.');
+      }
+    } finally {
+      timer.cancel();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Vincular a un control'),
+        content: SizedBox(
+            width: 480,
+            height: 300,
+            child: _busy
+                ? const Center(child: CircularProgressIndicator())
+                : ListView(children: [
+                    if (_error != null) Text(_error!),
+                    if (_error != null)
+                      TextButton(
+                          onPressed: () => _load(_page),
+                          child: const Text('Reintentar')),
+                    if (_items.isEmpty && _error == null)
+                      const Text('No hay controles disponibles.'),
+                    for (final item in _items)
+                      ListTile(
+                          title: Text(item.label,
+                              maxLines: 3, overflow: TextOverflow.ellipsis),
+                          onTap: () => Navigator.pop(context, item.id)),
+                    Wrap(children: [
+                      if (_page > 1)
+                        TextButton(
+                            onPressed: () => _load(_page - 1),
+                            child: const Text('Anteriores')),
+                      if (_more)
+                        TextButton(
+                            onPressed: () => _load(_page + 1),
+                            child: const Text('Siguientes'))
+                    ]),
+                  ])),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Volver a la foto'))
+        ],
       );
 }

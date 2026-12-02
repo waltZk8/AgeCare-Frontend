@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'approved_jokes_test.dart' show expectedCategories;
 
 import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/theme/app_theme.dart';
@@ -40,6 +41,14 @@ class _LocalGames implements EntertainmentStorage {
   }
 }
 
+class _DialogueProgress extends EntertainmentProgress {
+  _DialogueProgress() : super(_LocalGames(), null);
+  @override
+  Joke dailyJoke(DateTime date) =>
+      jokes.firstWhere((joke) => joke.id == 'e20261201_061',
+          orElse: () => jokes.first);
+}
+
 class _PageVoice implements JokeVoice {
   _PageVoice({this.available = false, this.fail = false, this.pending = false});
 
@@ -74,12 +83,15 @@ Future<void> _showGames(
   double scale = 1,
   _PageVoice? voice,
   _GamesSession? session,
+  EntertainmentProgress? progress,
 }) async {
   await t.pumpWidget(ProviderScope(
     overrides: [
       sessionProvider.overrideWith(() => session ?? _GamesSession()),
       entertainmentStorageProvider.overrideWithValue(_LocalGames()),
       jokeVoiceProvider.overrideWithValue(voice ?? _PageVoice()),
+      if (progress != null)
+        entertainmentProgressProvider.overrideWith((_) => progress),
     ],
     child: MaterialApp(
       theme: AppTheme.light(),
@@ -116,11 +128,77 @@ Future<void> _tap(WidgetTester t, String label) async {
 }
 
 void main() {
+  WidgetController.hitTestWarningShouldBeFatal = true;
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     final font = FontLoader('NunitoSans')
       ..addFont(rootBundle.load('assets/fonts/NunitoSans.ttf'));
     await font.load();
+  });
+
+  testWidgets('E todas las categorías se eligen en teléfono al 200 %',
+      (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await _showGames(t, scale: 2);
+    await _tap(t, 'Chistes');
+    for (final category in expectedCategories.keys) {
+      await _tap(t, 'Elegir categoría');
+      final option = find.byKey(Key('joke-category-$category'));
+      final scroll = find.descendant(
+          of: find.byKey(const Key('joke-category-options')),
+          matching: find.byType(Scrollable));
+      await t.scrollUntilVisible(option, 160, scrollable: scroll.first);
+      await t.ensureVisible(option);
+      await t.pumpAndSettle();
+      expect(t.getSize(option).height, greaterThanOrEqualTo(64));
+      final label = find.descendant(of: option, matching: find.text(category));
+      expect(
+          t.widget<Text>(label).style?.fontSize ??
+              DefaultTextStyle.of(t.element(label)).style.fontSize,
+          greaterThanOrEqualTo(20));
+      await t.tap(option.hitTestable());
+      await t.pumpAndSettle();
+      final selection = find.byKey(const Key('joke-selected-category'));
+      await _visible(t, selection, delta: -180);
+      expect(t.widget<Text>(selection).data, category);
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+      'E diálogo muestra turnos previos y revela solo la última intervención',
+      (t) async {
+    await _showGames(t, progress: _DialogueProgress());
+    await _tap(t, 'Chistes');
+    const setup =
+        '— Jaimito, muestra América en el mapa. — Aquí está. — Muy bien. Pedrito, ¿quién descubrió América?';
+    const punchline = '¡Jaimito, señorita!';
+    expect(find.text(setup), findsOneWidget);
+    expect(find.text(punchline), findsNothing);
+    await _tap(t, 'Ver el remate');
+    expect(find.text(setup), findsOneWidget);
+    expect(find.text(punchline), findsOneWidget);
+  });
+
+  testWidgets(
+      'E elegir categoría interrumpe la voz y cancelar conserva el chiste',
+      (t) async {
+    final voice = _PageVoice(available: true, pending: true);
+    await _showGames(t, voice: voice);
+    await _tap(t, 'Chistes');
+    final daily = jokes[dailyIndex(DateTime.now(), jokes.length)];
+    await _tap(t, 'Cuéntame un chiste 🎤');
+    final before = voice.interrupted;
+    await _tap(t, 'Elegir categoría');
+    expect(voice.interrupted, greaterThan(before));
+    await t.tap(find.text('Cerrar categorías').hitTestable());
+    await t.pumpAndSettle();
+    expect(voice.spoken, [daily.setup]);
+    expect(find.text(daily.setup), findsOneWidget);
+    expect(find.text(daily.punchline), findsNothing);
   });
 
   testWidgets('los juegos abren pantallas dedicadas y tienen acciones',

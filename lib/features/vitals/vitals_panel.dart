@@ -1,3 +1,4 @@
+import '../../core/router/section_back_scope.dart';
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -190,6 +191,22 @@ class _VitalsState extends ConsumerState<VitalsPanel>
     if (mounted && !_lost) await _load();
   }
 
+  final _views = <bool>[];
+  Future<void> _selectHistory(bool value) async {
+    if (_busy || value == _history) return;
+    _views.remove(value);
+    _views.add(_history);
+    _history = value;
+    _page = 1;
+    await _load();
+  }
+
+  Future<void> _backHistory() async {
+    _history = _views.removeLast();
+    _page = 1;
+    await _load();
+  }
+
   String label(String kind) => switch (kind) {
         'heart_rate' => 'Ritmo cardíaco',
         'spo2' => 'Saturación de oxígeno',
@@ -215,103 +232,110 @@ class _VitalsState extends ConsumerState<VitalsPanel>
       }
     }
     final local = MaterialLocalizations.of(context);
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Row(children: [
-        Expanded(
-            child: Text('Monitoreo de prueba',
-                style: Theme.of(context).textTheme.headlineSmall)),
-        IconButton(
-            key: const Key('vitals-refresh'),
-            tooltip: 'Actualizar monitoreo',
-            onPressed: _busy ? null : _load,
-            icon: const Icon(Icons.refresh))
-      ]),
-      const Text(
-          'SIMULACIÓN — No hay un wearable real conectado a Spike. Estos datos no describen la salud de una persona ni generan un semáforo clínico.',
-          key: Key('vitals-provenance')),
-      Wrap(spacing: 12, children: [
-        TextButton(
-            key: const Key('vitals-latest'),
-            onPressed: _busy
-                ? null
-                : () {
-                    _history = false;
-                    _page = 1;
-                    _load();
-                  },
-            child: const Text('Últimas muestras')),
-        TextButton(
-            key: const Key('vitals-history'),
-            onPressed: _busy
-                ? null
-                : () {
-                    _history = true;
-                    _page = 1;
-                    _load();
-                  },
-            child: const Text('Historial de prueba'))
-      ]),
-      if (_busy) const LinearProgressIndicator(),
-      if (_message != null) Text(_message!, key: const Key('vitals-feedback')),
-      if (_data == null && !_busy)
-        TextButton(onPressed: _load, child: const Text('Reintentar')),
-      if (_canSimulate)
-        ElevatedButton(
-            key: const Key('vitals-simulate'),
-            onPressed: _busy ? null : _send,
-            child: Text(_pending == null
-                ? 'Generar muestras de prueba'
-                : 'Reintentar el mismo lote')),
-      if (_data != null && items.isEmpty && !_busy)
-        const Text('Todavía no hay muestras.', key: Key('vitals-empty')),
-      for (final MapEntry(key: (kind, unit), value: newestFirst)
-          in samplesByType.entries)
-        if (newestFirst.length >= 2)
-          _SampleBars(
-            title: label(kind),
-            unit: unit,
-            values: newestFirst.reversed.toList(),
-          ),
-      for (final raw in items)
-        if (raw is Map<String, dynamic>)
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(label(raw['type'] as String),
-                            style: Theme.of(context).textTheme.titleLarge),
-                        Text('${raw['value']} ${raw['unit']}',
-                            style: Theme.of(context).textTheme.headlineSmall),
-                        const Text(
-                            'Origen: simulador. Sin verificación clínica.'),
-                        Text(
-                            'Hora del teléfono: ${local.formatFullDate(DateTime.parse(raw['measured_at'] as String).toLocal())} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(raw['measured_at'] as String).toLocal()), alwaysUse24HourFormat: true)}')
-                      ]))),
-      if (_history &&
-          _data != null &&
-          (_page > 1 || _data!['has_more'] == true))
-        Wrap(spacing: 12, children: [
-          TextButton(
-              onPressed: _busy || _page == 1
-                  ? null
-                  : () {
-                      _page--;
-                      _load();
-                    },
-              child: const Text('Anterior')),
-          Text('Página $_page'),
-          TextButton(
-              onPressed: _busy || _data!['has_more'] != true
-                  ? null
-                  : () {
-                      _page++;
-                      _load();
-                    },
-              child: const Text('Siguiente'))
-        ])
-    ]);
+    return SectionBackHandler(
+        enabled: _views.isNotEmpty,
+        onBack: _backHistory,
+        child: ListView(padding: const EdgeInsets.all(20), children: [
+          Row(children: [
+            Expanded(
+                child: Text('Monitoreo de prueba',
+                    style: Theme.of(context).textTheme.headlineSmall)),
+            IconButton(
+                key: const Key('vitals-refresh'),
+                tooltip: 'Actualizar monitoreo',
+                onPressed: _busy ? null : _load,
+                icon: const Icon(Icons.refresh))
+          ]),
+          Text(
+              items.any((row) =>
+                      row['source'] != null && row['source'] != 'simulator')
+                  ? 'Entradas manuales o de dispositivo sin validación clínica. Los avisos son orientativos; no hay un dispositivo real validado.'
+                  : 'SIMULACIÓN — No hay un wearable real conectado a Spike. Estos datos no describen la salud de una persona ni generan un semáforo clínico.',
+              key: const Key('vitals-provenance')),
+          Wrap(spacing: 12, children: [
+            TextButton(
+                key: const Key('vitals-latest'),
+                onPressed: _busy
+                    ? null
+                    : () {
+                        _selectHistory(false);
+                      },
+                child: const Text('Últimas muestras')),
+            TextButton(
+                key: const Key('vitals-history'),
+                onPressed: _busy
+                    ? null
+                    : () {
+                        _selectHistory(true);
+                      },
+                child: const Text('Historial de prueba'))
+          ]),
+          if (_busy) const LinearProgressIndicator(),
+          if (_message != null)
+            Text(_message!, key: const Key('vitals-feedback')),
+          if (_data == null && !_busy)
+            TextButton(onPressed: _load, child: const Text('Reintentar')),
+          if (_canSimulate)
+            ElevatedButton(
+                key: const Key('vitals-simulate'),
+                onPressed: _busy ? null : _send,
+                child: Text(_pending == null
+                    ? 'Generar muestras de prueba'
+                    : 'Reintentar el mismo lote')),
+          if (_data != null && items.isEmpty && !_busy)
+            const Text('Todavía no hay muestras.', key: Key('vitals-empty')),
+          for (final MapEntry(key: (kind, unit), value: newestFirst)
+              in samplesByType.entries)
+            if (newestFirst.length >= 2)
+              _SampleBars(
+                title: label(kind),
+                unit: unit,
+                values: newestFirst.reversed.toList(),
+              ),
+          for (final raw in items)
+            if (raw is Map<String, dynamic>)
+              Card(
+                  child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(label(raw['type'] as String),
+                                style: Theme.of(context).textTheme.titleLarge),
+                            Text('${raw['value']} ${raw['unit']}',
+                                style:
+                                    Theme.of(context).textTheme.headlineSmall),
+                            Text(raw['source'] == 'manual'
+                                ? 'Origen: entrada manual. Sin verificación clínica.'
+                                : raw['source'] == 'wearable'
+                                    ? 'Origen: dispositivo. Sin verificación clínica.'
+                                    : 'Origen: simulador. Sin verificación clínica.'),
+                            Text(
+                                'Hora del teléfono: ${local.formatFullDate(DateTime.parse(raw['measured_at'] as String).toLocal())} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(raw['measured_at'] as String).toLocal()), alwaysUse24HourFormat: true)}')
+                          ]))),
+          if (_history &&
+              _data != null &&
+              (_page > 1 || _data!['has_more'] == true))
+            Wrap(spacing: 12, children: [
+              TextButton(
+                  onPressed: _busy || _page == 1
+                      ? null
+                      : () {
+                          _page--;
+                          _load();
+                        },
+                  child: const Text('Anterior')),
+              Text('Página $_page'),
+              TextButton(
+                  onPressed: _busy || _data!['has_more'] != true
+                      ? null
+                      : () {
+                          _page++;
+                          _load();
+                        },
+                  child: const Text('Siguiente'))
+            ])
+        ]));
   }
 }
 

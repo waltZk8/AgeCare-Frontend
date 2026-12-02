@@ -1,3 +1,6 @@
+import '../../../controls/data/clinical_file_cache.dart';
+import 'dart:async';
+import '../../../../core/router/section_back_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +23,8 @@ import '../../../assistant/assistant_screen.dart';
 import '../../../settings/more_screen.dart';
 import '../../../notifications/notifications_screen.dart';
 import '../../../notifications/phone_push_settings.dart';
+import '../../../notifications/phone_setup_screen.dart';
+import '../../../notifications/help_receiver_settings.dart';
 import '../../../notifications/reminder_settings.dart';
 import '../../domain/patient_model.dart';
 import '../providers/patients_providers.dart';
@@ -42,7 +47,50 @@ class PatientWorkspaceScreen extends ConsumerStatefulWidget {
 
 class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     with WidgetsBindingObserver {
+  late final ClinicalFileCache _files;
   int _index = 0;
+  final _back = SectionBackController();
+  final _history = <(int, int, bool)>[];
+  bool _leaving = false;
+  (int, int, bool) get _location => (
+        _index == 3 &&
+                ref
+                        .read(patientDetailProvider(widget.patientId))
+                        .valueOrNull
+                        ?.role ==
+                    RoleType.doctor
+            ? 4
+            : _index,
+        _healthSection,
+        _showDoseList,
+      );
+
+  Future<void> _goBack() async {
+    if (_leaving) return;
+    _leaving = true;
+    try {
+      if (await _back.handle() || !mounted) return;
+      if (!await _canLeave() || !mounted) return;
+      if (_history.isNotEmpty) {
+        final previous = _history.removeLast();
+        setState(() {
+          _index = previous.$1;
+          _healthSection = previous.$2;
+          _showDoseList = previous.$3;
+          _hasDraft = false;
+          _chatDraft = null;
+          _chatTemplate = null;
+        });
+      } else if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/shell?circles=1');
+      }
+    } finally {
+      _leaving = false;
+    }
+  }
+
   bool _denied = false, _hasDraft = false;
   String? _chatDraft;
   String? _chatTemplate;
@@ -52,6 +100,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
   @override
   void initState() {
     super.initState();
+    _files = ref.read(clinicalFileCacheProvider);
     _index = switch (widget.initialSection) {
       'chat' => 1,
       'agenda' => 3,
@@ -63,8 +112,35 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
 
   @override
   void dispose() {
+    unawaited(_files.leaveCircle(widget.patientId));
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(PatientWorkspaceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final destination = switch (widget.initialSection) {
+      'chat' => 1,
+      'agenda' => 3,
+      'health' => 4,
+      _ => 0,
+    };
+    if (oldWidget.patientId != widget.patientId) {
+      unawaited(_files.leaveCircle(oldWidget.patientId));
+      _history.clear();
+      _index = destination;
+      _healthSection = 0;
+      _showDoseList = false;
+      _hasDraft = false;
+      _chatDraft = null;
+      _chatTemplate = null;
+      _denied = false;
+    } else if (oldWidget.initialSection != widget.initialSection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _select(destination);
+      });
+    }
   }
 
   @override
@@ -80,6 +156,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
   }
 
   void _lostAccess() {
+    unawaited(_files.leaveCircle(widget.patientId));
     if (!mounted) return;
     setState(() {
       _denied = true;
@@ -132,13 +209,23 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     int healthSection = 0,
     bool showDoseList = false,
   }) async {
-    if (next == _index) return;
+    final target = (next, healthSection, showDoseList);
+    if (target == _location || _leaving) return;
+    if (ref.read(patientDetailProvider(widget.patientId)).valueOrNull?.role ==
+            RoleType.doctor &&
+        (next == 3 || next == 5)) {
+      return;
+    }
     if (next == 8) {
       await context.push('/marketplace');
       return;
     }
     if (!await _canLeave() || !mounted) return;
     setState(() {
+      _history.remove(target);
+      _history.remove(_location);
+      _history.add(_location);
+      if (_history.length > 32) _history.removeAt(0);
       _index = next;
       _healthSection = healthSection;
       _showDoseList = showDoseList;
@@ -239,7 +326,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
             ChoiceChip(
               key: const Key('communication-photos'),
               avatar: const Icon(Icons.photo_outlined, size: 18),
-              label: const Text('Fotos'),
+              label: const Text('Recuerdos'),
               selected: active == 5,
               showCheckmark: false,
               onSelected: (_) => _select(5),
@@ -266,6 +353,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             setState(() {
+              _history.clear();
               _index = 0;
               _hasDraft = false;
               _chatDraft = null;
@@ -274,16 +362,20 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         });
       }
     });
-    final displayIndex = !elder && (_index == 10 || _index == 11) ? 0 : _index;
+    final displayIndex = memberRole == RoleType.doctor && _index == 3
+        ? 4
+        : !elder && (_index == 10 || _index == 11)
+            ? 0
+            : _index;
     final profile = ref.watch(sessionProvider).valueOrNull?.profile;
-    final family = !elder && profile == RoleType.family;
-    final caregiver = !elder && profile == RoleType.caregiver;
+    final family = memberRole == RoleType.family;
+    final caregiver = memberRole == RoleType.caregiver;
     final wireframeTabs = family || caregiver;
     final navigationTabs = wireframeTabs
         ? [0, caregiver ? 9 : 4, 1, 8, 6]
         : elder
             ? const [0, 1, 5, 10, 11, 6]
-            : const [0, 2, 1, 3, 6];
+            : const [0, 2, 1, 4, 6];
     final tab = navigationTabs.indexOf(
       caregiver && displayIndex == 4
           ? 9
@@ -329,15 +421,17 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         available && !_hasDraft && displayIndex != 6 && !keyboardOpen;
     const assistantTooltip = 'Consultar el asistente de este círculo';
     return PopScope(
-      canPop: !_hasDraft,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop || !await _canLeave() || !mounted) return;
-        setState(() => _hasDraft = false);
-        if (context.mounted) context.pop();
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _goBack();
       },
       child: Scaffold(
         backgroundColor: background,
         appBar: AppBar(
+          leading: IconButton(
+              tooltip: 'Volver',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: _goBack),
           backgroundColor: background,
           title: available && wireframeTabs
               ? InkWell(
@@ -496,9 +590,9 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                     )
                   else
                     const NavigationDestination(
-                      key: Key('circle-tab-agenda'),
-                      icon: _NavEmoji('📅'),
-                      label: 'Agenda',
+                      key: Key('circle-tab-health'),
+                      icon: _NavEmoji('💙'),
+                      label: 'Salud',
                     ),
                   if (elder)
                     const NavigationDestination(
@@ -525,186 +619,216 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                       ? e.message
                       : 'No pudimos comprobar el acceso a esta ficha.',
                 ),
-                data: (_) => KeyedSubtree(
-                  key: ValueKey(
-                    '$userId:${widget.patientId}:${patient.valueOrNull?.role}:$displayIndex',
-                  ),
-                  child: switch (displayIndex) {
-                    1 => ChatPanel(
-                        patientId: widget.patientId,
-                        elder: elder,
-                        sectionSwitch: wireframeTabs && !keyboardOpen
-                            ? _communicationTabs(1)
-                            : null,
-                        allowPhoto: [
-                          RoleType.family,
-                          RoleType.caregiver,
-                          RoleType.elder,
-                        ].contains(membership?.role),
-                        initialDraft: _chatDraft,
-                        initialTemplate: _chatTemplate,
-                        onAccessLost: _lostAccess,
-                        onDraftChanged: (value) {
-                          _chatDraft = null;
-                          if (mounted && _hasDraft != value) {
-                            setState(() => _hasDraft = value);
-                          }
-                        },
+                data: (_) => SectionBackScope(
+                    controller: _back,
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        '$userId:${widget.patientId}:${patient.valueOrNull?.role}:$displayIndex:${displayIndex == 4 ? '$_healthSection:$_showDoseList' : ''}',
                       ),
-                    2 => MembersPanel(
-                        key: ValueKey(_pairingReturnCount),
-                        patientId: widget.patientId,
-                        onAccessLost: _lostAccess,
-                        actions: [
-                          if (sessionUser?.profile == RoleType.family &&
-                              membership?.role == RoleType.family &&
-                              membership?.isOwner == true)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.tonalIcon(
-                                  onPressed: _openPairing,
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(64, 64),
-                                    backgroundColor:
-                                        SectionTone.health.tint(context),
-                                    foregroundColor:
-                                        Theme.of(context).colorScheme.onSurface,
-                                    textStyle: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                      child: switch (displayIndex) {
+                        1 => ChatPanel(
+                            patientId: widget.patientId,
+                            elder: elder,
+                            sectionSwitch: wireframeTabs && !keyboardOpen
+                                ? _communicationTabs(1)
+                                : null,
+                            allowPhoto: [
+                              RoleType.family,
+                              RoleType.caregiver,
+                              RoleType.elder,
+                            ].contains(membership?.role),
+                            initialDraft: _chatDraft,
+                            initialTemplate: _chatTemplate,
+                            onAccessLost: _lostAccess,
+                            onDraftChanged: (value) {
+                              _chatDraft = null;
+                              if (mounted && _hasDraft != value) {
+                                setState(() => _hasDraft = value);
+                              }
+                            },
+                          ),
+                        2 => MembersPanel(
+                            key: ValueKey(_pairingReturnCount),
+                            patientId: widget.patientId,
+                            onAccessLost: _lostAccess,
+                            actions: [
+                              if (membership?.role == RoleType.family &&
+                                  membership?.isOwner == true)
+                                OutlinedButton(
+                                  onPressed: () => showDialog<void>(
+                                      context: context,
+                                      builder: (_) => HelpReceiverSettings(
+                                          patient: widget.patientId)),
+                                  child:
+                                      const Text('Pedidos de ayuda al médico'),
+                                ),
+                              if (sessionUser?.profile == RoleType.family &&
+                                  membership?.role == RoleType.family &&
+                                  membership?.isOwner == true)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton.tonalIcon(
+                                      onPressed: _openPairing,
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(64, 64),
+                                        backgroundColor:
+                                            SectionTone.health.tint(context),
+                                        foregroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                        textStyle: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      icon: const Icon(Icons.qr_code_scanner),
+                                      label: const Text(
+                                          'Conectar al adulto mayor con un QR'),
+                                    ),
                                   ),
-                                  icon: const Icon(Icons.qr_code_scanner),
-                                  label: const Text(
-                                      'Conectar al adulto mayor con un QR'),
+                                ),
+                              if (elder)
+                                Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: () => _select(1),
+                                    icon: const Icon(Icons.chat_bubble_outline),
+                                    label: const Text('Escribir a mi familia'),
+                                  ),
+                                ),
+                              if (membership?.isOwner == true)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                                  child: Card(
+                                      color: SectionTone.circle.tint(context),
+                                      child: ListTile(
+                                        leading:
+                                            const Icon(Icons.badge_outlined),
+                                        title: const Text(
+                                          'Datos de la persona e invitaciones',
+                                        ),
+                                        subtitle: const Text(
+                                          'El círculo reúne al equipo. La ficha identifica a la persona cuidada.',
+                                        ),
+                                        trailing:
+                                            const Icon(Icons.chevron_right),
+                                        onTap: () => _select(7),
+                                      )),
+                                ),
+                            ],
+                          ),
+                        3 => RoutinePanel(
+                            patientId: widget.patientId,
+                            medicationReminders: memberRole == RoleType.elder
+                                ? null
+                                : memberRole == RoleType.caregiver,
+                            onAccessLost: _lostAccess,
+                            onDraftChanged: (value) {
+                              if (mounted && _hasDraft != value) {
+                                setState(() => _hasDraft = value);
+                              }
+                            },
+                          ),
+                        5 => Column(
+                            children: [
+                              if (wireframeTabs) _communicationTabs(5),
+                              Expanded(
+                                child: PhotosPanel(
+                                  patientId: widget.patientId,
+                                  onAccessLost: _lostAccess,
+                                  onDraftChanged: (v) {
+                                    if (mounted && _hasDraft != v) {
+                                      setState(() => _hasDraft = v);
+                                    }
+                                  },
                                 ),
                               ),
-                            ),
-                          if (elder)
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: FilledButton.tonalIcon(
-                                onPressed: () => _select(1),
-                                icon: const Icon(Icons.chat_bubble_outline),
-                                label: const Text('Escribir a mi familia'),
-                              ),
-                            ),
-                          if (membership?.isOwner == true)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                              child: Card(
-                                  color: SectionTone.circle.tint(context),
-                                  child: ListTile(
-                                    leading: const Icon(Icons.badge_outlined),
-                                    title: const Text(
-                                      'Datos de la persona e invitaciones',
-                                    ),
-                                    subtitle: const Text(
-                                      'El círculo reúne al equipo. La ficha identifica a la persona cuidada.',
-                                    ),
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: () => _select(7),
-                                  )),
-                            ),
-                        ],
-                      ),
-                    3 => RoutinePanel(
-                        patientId: widget.patientId,
-                        medicationReminders: memberRole == RoleType.caregiver,
-                        onAccessLost: _lostAccess,
-                        onDraftChanged: (value) {
-                          if (mounted && _hasDraft != value) {
-                            setState(() => _hasDraft = value);
-                          }
-                        },
-                      ),
-                    5 => Column(
-                        children: [
-                          if (wireframeTabs) _communicationTabs(5),
-                          Expanded(
-                            child: PhotosPanel(
-                              patientId: widget.patientId,
-                              onAccessLost: _lostAccess,
-                              onDraftChanged: (v) {
-                                if (mounted && _hasDraft != v) {
-                                  setState(() => _hasDraft = v);
-                                }
-                              },
+                            ],
+                          ),
+                        4 => HealthPanel(
+                            patientId: widget.patientId,
+                            role: memberRole,
+                            medicationReminders: memberRole == RoleType.elder
+                                ? null
+                                : memberRole == RoleType.caregiver,
+                            initialSection: _healthSection,
+                            onNavigate: (section, doses) => _select(4,
+                                healthSection: section, showDoseList: doses),
+                            showDoseList: _showDoseList,
+                            onAccessLost: _lostAccess,
+                            onDraftChanged: (value) {
+                              if (mounted && _hasDraft != value) {
+                                setState(() => _hasDraft = value);
+                              }
+                            },
+                          ),
+                        6 => MoreScreen(
+                            embedded: true,
+                            onCircle: () => _select(2),
+                            onAgenda: memberRole == RoleType.doctor
+                                ? null
+                                : () => _select(3),
+                          ),
+                        7 => PatientDetailScreen(
+                            patientId: widget.patientId,
+                            embedded: true,
+                            onDraftChanged: (value) {
+                              if (mounted) setState(() => _hasDraft = value);
+                            },
+                          ),
+                        9 => UsageScreen(
+                            // provisional: confirmar con la consola si checkin = abrir o completar.
+                            feature: UsageFeature.checkin,
+                            child: CaregiverRegister(
+                              onMedication: () => _select(4,
+                                  healthSection: 2, showDoseList: true),
+                              onControls: () => _select(4),
+                              onPhoto: () => _select(5),
+                              onMessage: (value) => _select(1, template: value),
                             ),
                           ),
-                        ],
-                      ),
-                    4 => HealthPanel(
-                        patientId: widget.patientId,
-                        medicationReminders: memberRole == RoleType.caregiver,
-                        initialSection: _healthSection,
-                        showDoseList: _showDoseList,
-                        onAccessLost: _lostAccess,
-                        onDraftChanged: (value) {
-                          if (mounted && _hasDraft != value) {
-                            setState(() => _hasDraft = value);
-                          }
-                        },
-                      ),
-                    6 => MoreScreen(
-                        embedded: true,
-                        onCircle: () => _select(2),
-                        onAgenda: () => _select(3),
-                      ),
-                    7 => PatientDetailScreen(
-                        patientId: widget.patientId,
-                        embedded: true,
-                      ),
-                    9 => UsageScreen(
-                        // provisional: confirmar con la consola si checkin = abrir o completar.
-                        feature: UsageFeature.checkin,
-                        child: CaregiverRegister(
-                          onMedication: () =>
-                              _select(4, healthSection: 2, showDoseList: true),
-                          onControls: () => _select(4),
-                          onPhoto: () => _select(5),
-                          onMessage: (value) => _select(1, template: value),
-                        ),
-                      ),
-                    10 => const UsageScreen(
-                        feature: UsageFeature.entertainment,
-                        child: ElderGames()),
-                    11 => const NewsScreen(),
-                    _ => UsageScreen(
-                        feature: UsageFeature.homeTrafficLight,
-                        child: CircleHome(
-                          patientId: widget.patientId,
-                          name: elder
-                              ? ref
-                                      .watch(sessionProvider)
-                                      .valueOrNull
-                                      ?.fullName ??
-                                  patient.requireValue.fullName
-                              : patient.requireValue.fullName,
-                          elder: elder,
-                          family: family,
-                          manageWearable: membership?.role == RoleType.family &&
-                              membership?.isOwner == true,
-                          caregiver: caregiver,
-                          compact: compactLandscape,
-                          showCaregivers: profile == RoleType.family ||
-                              profile == RoleType.caregiver,
-                          onSelect: _select,
-                          onAssistant: _openAssistant,
-                          onVitals: () => _select(4, healthSection: 3),
-                          onMedication: () =>
-                              _select(4, healthSection: 2, showDoseList: true),
-                          unread: unread is int ? unread : 0,
-                          onMood: (value) => _select(1, draft: value),
-                        ),
-                      ),
-                  },
-                ),
+                        10 => const UsageScreen(
+                            feature: UsageFeature.entertainment,
+                            child: ElderGames()),
+                        11 => const NewsScreen(),
+                        _ => UsageScreen(
+                            feature: UsageFeature.homeTrafficLight,
+                            child: CircleHome(
+                              patientId: widget.patientId,
+                              name: elder
+                                  ? ref
+                                          .watch(sessionProvider)
+                                          .valueOrNull
+                                          ?.fullName ??
+                                      patient.requireValue.fullName
+                                  : patient.requireValue.fullName,
+                              elder: elder,
+                              family: family,
+                              manageWearable:
+                                  membership?.role == RoleType.family &&
+                                      membership?.isOwner == true,
+                              caregiver: caregiver,
+                              compact: compactLandscape,
+                              showCaregivers: profile == RoleType.family ||
+                                  profile == RoleType.caregiver,
+                              onSelect: _select,
+                              onAssistant: _openAssistant,
+                              onVitals: () => _select(4, healthSection: 3),
+                              onMedication: () => _select(4,
+                                  healthSection: 2, showDoseList: true),
+                              unread: unread is int ? unread : 0,
+                              onMood: (value) => _select(1, draft: value),
+                            ),
+                          ),
+                      },
+                    )),
               ),
       ),
     );
@@ -865,7 +989,7 @@ class CircleHome extends StatelessWidget {
       return ElderHome(
         name: name,
         patientId: patientId,
-        reminders: ReminderSettings(patientId),
+        reminders: ReminderSettings(patientId, medicationReminders: null),
         phonePush: const PhonePushSettings(onlyPrompt: true),
         onSelect: onSelect,
         onDraft: onMood,
@@ -884,19 +1008,20 @@ class CircleHome extends StatelessWidget {
         'home-chat',
         () => onSelect(1),
       ),
-      (
-        '📅',
-        'Agenda de cuidado',
-        'Horarios y actividades',
-        suiteRole ? 'circle-tab-agenda' : 'home-agenda',
-        () => onSelect(3),
-      ),
+      if (suiteRole)
+        (
+          '📅',
+          'Agenda de cuidado',
+          'Horarios y actividades',
+          suiteRole ? 'circle-tab-agenda' : 'home-agenda',
+          () => onSelect(3),
+        ),
       if (!family)
         (
           '💙',
           'Salud y cuidados',
           'Medicamentos y controles',
-          'circle-tab-health',
+          suiteRole ? 'circle-tab-health' : 'home-health',
           () => onSelect(4),
         ),
       if (showCaregivers)
@@ -936,7 +1061,10 @@ class CircleHome extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 12),
-              if (suiteRole) const PhonePushSettings(onlyPrompt: true),
+              if (suiteRole) ...[
+                PhoneNoticeSummary(patient: patientId, circleName: name),
+                const PhonePushSettings(onlyPrompt: true),
+              ],
               if (family) ...[
                 Card(
                   color: unread > 0
@@ -1019,7 +1147,8 @@ class CircleHome extends StatelessWidget {
                                   // Cada acceso con su matiz, siempre junto al
                                   // emoji y al texto que lo nombran.
                                   color: switch (id) {
-                                    'circle-tab-health' =>
+                                    'circle-tab-health' ||
+                                    'home-health' =>
                                       SectionTone.health.tint(context),
                                     'circle-tab-agenda' ||
                                     'home-agenda' =>

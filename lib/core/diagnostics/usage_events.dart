@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,8 +9,19 @@ import '../../features/auth/presentation/providers/session_provider.dart';
 import '../providers/core_providers.dart';
 import '../utils/request_id.dart';
 
-final usageEnabledProvider =
-    Provider<bool>((_) => const bool.fromEnvironment('ENABLE_USAGE_EVENTS'));
+/// Activos salvo que se compile con `--dart-define=ENABLE_USAGE_EVENTS=false`.
+final usageEnabledProvider = Provider<bool>((_) =>
+    const bool.fromEnvironment('ENABLE_USAGE_EVENTS', defaultValue: true));
+
+/// Debe coincidir con `version` de pubspec.yaml; una prueba lo comprueba.
+const _appVersion =
+    String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');
+
+String? get _platform => switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
 
 enum UsageFeature {
   homeTrafficLight('home_traffic_light'),
@@ -48,6 +60,8 @@ class UsageQueue {
       'event_id': newRequestId(),
       'feature': feature.wireName,
       'action': 'opened',
+      if (_platform case final platform?) 'platform': platform,
+      'app_version': _appVersion,
     });
     if (_sending) return;
     if (_pending.length >= batchSize && _failures == 0) {
@@ -116,10 +130,15 @@ final usageQueueProvider = Provider<UsageQueue>((ref) {
   return queue;
 });
 
+/// La medición nunca puede impedir que una pantalla se abra.
 void recordUsageOpen(WidgetRef ref, UsageFeature feature) {
-  if (ref.read(usageEnabledProvider) &&
-      ref.read(sessionProvider).valueOrNull != null) {
-    ref.read(usageQueueProvider).opened(feature);
+  try {
+    if (ref.read(usageEnabledProvider) &&
+        ref.read(sessionProvider).valueOrNull != null) {
+      ref.read(usageQueueProvider).opened(feature);
+    }
+  } catch (_) {
+    // Sin cliente disponible el evento se descarta.
   }
 }
 

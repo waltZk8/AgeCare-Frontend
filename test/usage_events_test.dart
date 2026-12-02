@@ -65,7 +65,8 @@ void main() {
     expect(sent.single.path, '/usage/events');
     final rows = sent.single.data['events'] as List;
     expect(rows.single, containsPair('feature', 'marketplace'));
-    expect(rows.single.keys.toSet(), {'event_id', 'feature', 'action'});
+    expect(rows.single.keys.toSet(),
+        {'event_id', 'feature', 'action', 'platform', 'app_version'});
   });
 
   testWidgets('one opening per mount, timed flush and stable IDs on retry',

@@ -13,6 +13,7 @@ class ApiClient {
   final TokenStorage _tokenStorage;
   final _expired = StreamController<void>.broadcast();
   final _careChanges = StreamController<String>.broadcast();
+  final _circleDenied = StreamController<String>.broadcast();
   static final _careMutation =
       RegExp(r'^/patients/([^/]+)/(activities|controls|medications)(?:/|$)');
   Future<bool>? _refreshing;
@@ -93,6 +94,13 @@ class ApiClient {
       },
       onError: (error, handler) async {
         final request = error.requestOptions;
+        if ([403, 404].contains(error.response?.statusCode)) {
+          final match = RegExp(r'^/patients/([^/]+)(?:/|$)')
+              .firstMatch(Uri.parse(request.path).path);
+          if (match != null && !_circleDenied.isClosed) {
+            _circleDenied.add(match.group(1)!);
+          }
+        }
         final generation = request.extra['session_generation'];
         if (error.response?.statusCode == 401 &&
             !_isPublic(request.path) &&
@@ -131,6 +139,7 @@ class ApiClient {
   bool _isPublic(String path) => _public.contains(Uri.parse(path).path);
   Stream<void> get sessionExpired => _expired.stream;
   Stream<String> get careChanges => _careChanges.stream;
+  Stream<String> get circleDenied => _circleDenied.stream;
 
   Future<void> clearLocalSession() async {
     AppDiagnostics.clear();
@@ -219,5 +228,6 @@ class ApiClient {
     _refreshDio.close();
     _expired.close();
     _careChanges.close();
+    _circleDenied.close();
   }
 }

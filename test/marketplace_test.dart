@@ -77,6 +77,8 @@ void main() {
     ));
     await t.pumpAndSettle();
     await t.tap(find.text('Añadir foto de perfil'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Elegir de galería'));
     await t.pump();
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -86,6 +88,10 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(repo.reads.where((call) => call.$1 == '/profile'), hasLength(1));
     expect(repo.writes, isEmpty);
+    await t.ensureVisible(find.byType(CheckboxListTile));
+    await t.tap(find.byType(CheckboxListTile));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Guardar foto'));
     await t.tap(find.widgetWithText(FilledButton, 'Guardar foto'));
     await t.pumpAndSettle();
     expect(repo.writes.single.$1, 'PUT');

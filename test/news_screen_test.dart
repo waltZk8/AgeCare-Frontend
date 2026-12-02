@@ -6,6 +6,7 @@ import 'package:agecare_app/core/network/api_exception.dart';
 import 'package:agecare_app/core/theme/app_theme.dart';
 import 'package:agecare_app/features/auth/domain/session_user.dart';
 import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
+import 'package:agecare_app/features/console/console_content.dart';
 import 'package:agecare_app/features/news/news_screen.dart';
 import 'package:agecare_app/features/patients/presentation/screens/elder_home.dart';
 import 'package:dio/dio.dart';
@@ -116,6 +117,8 @@ Future<void> showNews(
           (_) => feed?.call() ?? Future.value(items),
         ),
         newsSpeakerProvider.overrideWithValue(speaker ?? FakeSpeaker()),
+        // Sin publicaciones de la consola: la pantalla no hace peticiones reales.
+        consoleFeedProvider.overrideWith((_, __) async => const []),
         newsUrlOpenerProvider.overrideWithValue(opener ?? FakeOpener()),
         if (imageSource != null)
           newsImageSourceProvider.overrideWithValue(imageSource),
@@ -637,6 +640,7 @@ void main() {
         sessionProvider.overrideWith(() => session),
         newsRepositoryProvider.overrideWithValue(repo),
         newsSpeakerProvider.overrideWithValue(speaker),
+        consoleFeedProvider.overrideWith((_, __) async => const []),
       ],
     );
     addTearDown(container.dispose);

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'package:agecare_app/core/diagnostics/usage_events.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:agecare_app/features/photos/photo_recovery.dart';
@@ -19,19 +20,41 @@ final png = base64Decode(
 
 class PhotosFake implements PhotoRepository {
   bool writer = true;
+  bool supportsCategories = true;
+  String? listedCategory, uploadedCategory, linkedControl;
+  final deleted = <String>[];
   Object? error, memberError, uploadError;
   int writes = 0;
   final items = <Map<String, dynamic>>[];
   CancelToken? cancel;
   @override
-  Future<Map<String, dynamic>> list(String p, CancelToken c) async {
+  Future<Map<String, dynamic>> list(String p, CancelToken c,
+      {String category = 'general'}) async {
+    listedCategory = category;
     cancel = c;
     if (error != null) throw error!;
-    return {'items': items, 'can_upload': writer};
+    return {
+      'items': supportsCategories
+          ? items
+              .where((row) => (row['category'] ?? 'general') == category)
+              .toList()
+          : items,
+      'can_upload': writer,
+      if (supportsCategories) 'photo_categories': true,
+      if (supportsCategories) 'category': category
+    };
   }
 
   @override
-  Future<Uint8List> image(String p, String id, CancelToken c) async => png;
+  Future<Uint8List> image(String p, String id, CancelToken c,
+          {String category = 'general'}) async =>
+      png;
+  @override
+  Future<void> delete(String p, String id, CancelToken c) async {
+    deleted.add(id);
+    items.removeWhere((row) => row['photo_id'] == id);
+  }
+
   @override
   Future<void> membership(String p, CancelToken c) async {
     if (memberError != null) throw memberError!;
@@ -39,7 +62,11 @@ class PhotosFake implements PhotoRepository {
 
   @override
   Future<void> upload(String p, String caption, Uint8List bytes, CancelToken c,
-      {ProgressCallback? progress}) async {
+      {ProgressCallback? progress,
+      String category = 'general',
+      String? controlId}) async {
+    uploadedCategory = category;
+    linkedControl = controlId;
     writes++;
     if (uploadError != null) throw uploadError!;
   }
@@ -108,6 +135,8 @@ void main() {
       photoRepositoryProvider.overrideWithValue(repo),
       photoPickerProvider.overrideWithValue(({destination}) async =>
           throw StateError('No debe abrir el selector')),
+      // La medición de uso tiene su propia prueba; aquí dejaría un temporizador.
+      usageEnabledProvider.overrideWithValue(false),
       recoveredPhotoProvider.overrideWith((_) => RecoveredPhoto(
           (user: 'qa-family', patient: 'p', panel: 'gallery'),
           DateTime.now().add(const Duration(minutes: 1)),

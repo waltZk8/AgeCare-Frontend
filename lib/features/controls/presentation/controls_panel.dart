@@ -1,3 +1,5 @@
+import 'clinical_files_panel.dart';
+import '../../../core/router/section_back_scope.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,25 +103,53 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
       _open = false;
       _original = null;
     });
-    await c.load();
+    unawaited(c.load());
+  }
+
+  Future<void> _files(CareControl item) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            ClinicalFilesPanel(patient: widget.patientId, record: item.id)));
+    if (mounted) unawaited(c.load(requestedPage: c.page));
+  }
+
+  Future<void> _delete(CareControl item) async {
+    final yes = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('Eliminar registro'),
+                content: const Text(
+                    'Se eliminarán el registro y todos sus adjuntos.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Cancelar')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Eliminar'))
+                ]));
+    if (mounted && yes == true) await c.delete(item);
   }
 
   @override
   Widget build(BuildContext context) {
     if (_open) {
-      return ControlForm(
-          key: ValueKey(_original?.id ?? 'new-control'),
-          controller: c,
-          original: _original,
-          onDirty: _draft,
-          onClose: _close,
-          onSaved: () {
-            _draft(false);
-            setState(() {
-              _open = false;
-              _original = null;
-            });
-          });
+      return SectionBackHandler(
+          enabled: true,
+          onBack: _close,
+          child: ControlForm(
+              key: ValueKey(_original?.id ?? 'new-control'),
+              controller: c,
+              original: _original,
+              onDirty: _draft,
+              onClose: _close,
+              onSaved: () {
+                _draft(false);
+                setState(() {
+                  _open = false;
+                  _original = null;
+                });
+              }));
     }
     final data = c.data;
     final local = MaterialLocalizations.of(context);
@@ -132,7 +162,10 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
             children: [
               Row(children: [
                 Expanded(
-                    child: Text('Salud y controles',
+                    child: Text(
+                        data?.clinicalLog == true
+                            ? 'Bitácora clínica'
+                            : 'Salud y controles',
                         style: Theme.of(context).textTheme.headlineSmall)),
                 IconButton(
                     key: const Key('controls-refresh'),
@@ -143,8 +176,25 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
               ]),
               const SizedBox(height: 8),
               const Text(
-                  'Notas compartidas del círculo. No sustituyen una evaluación médica ni un servicio de urgencias. Se muestran por fecha, de la más antigua a la más reciente.'),
+                  'Registros compartidos del círculo, de más recientes a más antiguos. No sustituyen una evaluación médica ni un servicio de urgencias.'),
               const SizedBox(height: 16),
+              if (data?.clinicalLog == true)
+                DropdownButtonFormField<String>(
+                  key: const Key('controls-kind-filter'),
+                  initialValue: c.kind ?? 'all',
+                  decoration:
+                      const InputDecoration(labelText: 'Filtrar por tipo'),
+                  items: [
+                    const DropdownMenuItem(
+                        value: 'all', child: Text('Todos los tipos')),
+                    for (final entry in controlKinds.entries)
+                      DropdownMenuItem(
+                          value: entry.key, child: Text(entry.value))
+                  ],
+                  onChanged: c.busy
+                      ? null
+                      : (value) => c.filter(value == 'all' ? null : value),
+                ),
               if (c.loading) const LinearProgressIndicator(),
               if (c.error != null) ...[
                 Text(c.error!, key: const Key('controls-error')),
@@ -160,7 +210,9 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
                       key: const Key('control-create'),
                       onPressed: c.busy ? null : () => _edit(null),
                       icon: const Icon(Icons.add),
-                      label: const Text('Registrar control'))
+                      label: Text(data.clinicalLog
+                          ? 'Añadir registro'
+                          : 'Registrar control'))
                 else
                   const Text(
                       'Puedes consultar los controles. Tu permiso en este círculo es de solo lectura.'),
@@ -183,8 +235,27 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
                                         .textTheme
                                         .titleMedium),
                                 const SizedBox(height: 12),
+                                if (data.clinicalLog) ...[
+                                  Text(controlKinds[item.kind] ?? 'Control'),
+                                  Text(
+                                      'Autor: ${item.authorName ?? "Sin autor"}'),
+                                  if (item.editedAt != null)
+                                    Text(
+                                        'Editado por ${item.editedBy ?? "Sin autor"} · ${DateTime.tryParse(item.editedAt!)?.toLocal() ?? item.editedAt}'),
+                                ],
                                 Text(item.notes),
-                                if (c.canEdit)
+                                if (data.clinicalLog)
+                                  TextButton.icon(
+                                      onPressed: () => _files(item),
+                                      icon: const Icon(Icons.attach_file),
+                                      label: const Text('Adjuntos')),
+                                if (item.canDelete == true)
+                                  TextButton(
+                                      key: Key('control-delete-${item.id}'),
+                                      onPressed:
+                                          c.busy ? null : () => _delete(item),
+                                      child: const Text('Eliminar registro')),
+                                if (c.canEdit && item.canEdit != false)
                                   Align(
                                       alignment: Alignment.centerLeft,
                                       child: TextButton.icon(
@@ -238,10 +309,12 @@ class _ControlFormState extends State<ControlForm> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _notes;
   late DateTime _date;
+  late String _kind;
   @override
   void initState() {
     super.initState();
     _notes = TextEditingController(text: widget.original?.notes ?? '');
+    _kind = widget.original?.kind ?? 'control';
     _date = DateTime.parse(widget.original?.date ??
         DateTime.now().toIso8601String().substring(0, 10));
   }
@@ -273,7 +346,7 @@ class _ControlFormState extends State<ControlForm> {
     final date =
         '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
     if (await widget.controller
-            .save(date, _notes.text, original: widget.original) &&
+            .save(date, _notes.text, original: widget.original, kind: _kind) &&
         mounted) {
       widget.onSaved();
     }
@@ -282,7 +355,10 @@ class _ControlFormState extends State<ControlForm> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final locked = c.busy || c.reviewRequired || !c.canEdit;
+    final locked = c.busy ||
+        c.reviewRequired ||
+        !c.canEdit ||
+        widget.original?.canEdit == false;
     return LayoutBuilder(
         builder: (context, limits) => Form(
             key: _form,
@@ -302,6 +378,27 @@ class _ControlFormState extends State<ControlForm> {
                 const SizedBox(height: 12),
                 const Text(
                     'Registra únicamente información necesaria para el cuidado. La fecha corresponde al día del control, sin conversión de zona horaria.'),
+                const SizedBox(height: 16),
+                if (c.data?.clinicalLog == true)
+                  DropdownButtonFormField<String>(
+                    key: const Key('control-kind'),
+                    initialValue: _kind,
+                    decoration:
+                        const InputDecoration(labelText: 'Tipo de registro'),
+                    items: [
+                      for (final entry in controlKinds.entries)
+                        DropdownMenuItem(
+                            value: entry.key, child: Text(entry.value))
+                    ],
+                    onChanged: locked
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _kind = value);
+                              widget.onDirty(true);
+                            }
+                          },
+                  ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                     key: const Key('control-date'),

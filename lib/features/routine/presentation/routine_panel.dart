@@ -1,3 +1,4 @@
+import '../../../core/router/section_back_scope.dart';
 import 'dart:async';
 import '../../../core/utils/care_urgency.dart';
 import '../../../core/utils/civil_date.dart';
@@ -17,7 +18,7 @@ final routineRepositoryProvider = Provider<RoutineRepository>(
 
 class RoutinePanel extends ConsumerStatefulWidget {
   final String patientId;
-  final bool medicationReminders;
+  final bool? medicationReminders;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const RoutinePanel(
@@ -141,20 +142,23 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
     final day = c.day;
     final local = MaterialLocalizations.of(context);
     if (_formOpen) {
-      return ActivityForm(
-          key: ValueKey(_editing?.id ?? 'new-activity'),
-          controller: c,
-          date: day?.date ?? _date(DateTime.now()),
-          original: _editing,
-          onClose: _close,
-          onDirty: _setDirty,
-          onSaved: () {
-            _setDirty(false);
-            setState(() {
-              _editing = null;
-              _formOpen = false;
-            });
-          });
+      return SectionBackHandler(
+          enabled: true,
+          onBack: _close,
+          child: ActivityForm(
+              key: ValueKey(_editing?.id ?? 'new-activity'),
+              controller: c,
+              date: day?.date ?? _date(DateTime.now()),
+              original: _editing,
+              onClose: _close,
+              onDirty: _setDirty,
+              onSaved: () {
+                _setDirty(false);
+                setState(() {
+                  _editing = null;
+                  _formOpen = false;
+                });
+              }));
     }
     return RefreshIndicator(
         onRefresh: () => c.load(requestedPage: c.page),

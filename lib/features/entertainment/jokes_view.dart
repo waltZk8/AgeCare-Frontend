@@ -76,6 +76,7 @@ class _JokesPageState extends ConsumerState<_JokesPage>
     with WidgetsBindingObserver, _NarratedScreen<_JokesPage> {
   final _today = DateTime.now();
   Joke? _other;
+  String? _category;
   bool _revealed = false;
   bool _celebrate = false;
   bool _changing = false;
@@ -106,6 +107,7 @@ class _JokesPageState extends ConsumerState<_JokesPage>
     super.onSessionChanged();
     setState(() {
       _other = null;
+      _category = null;
       _revealed = false;
       _celebrate = false;
     });
@@ -118,7 +120,7 @@ class _JokesPageState extends ConsumerState<_JokesPage>
     setState(() => _changing = true);
     await narrator.stop();
     if (!mounted || story != _story) return;
-    final next = await progress.anotherJoke();
+    final next = await progress.anotherJoke(category: _category);
     if (!mounted || story != _story) return;
     setState(() {
       _changing = false;
@@ -127,6 +129,65 @@ class _JokesPageState extends ConsumerState<_JokesPage>
         _revealed = false;
         _celebrate = false;
       }
+    });
+  }
+
+  Future<void> _chooseCategory() async {
+    final progress = ref.read(entertainmentProgressProvider);
+    final story = ++_story;
+    setState(() => _changing = true);
+    await narrator.stop();
+    if (!mounted || story != _story) return;
+    final selected = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (context) => FractionallySizedBox(
+            heightFactor: .85,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Elige una categoría',
+                          style: _leisureText(context,
+                              size: 24, weight: FontWeight.w800))),
+                  Expanded(
+                      child: ListView(
+                          key: const Key('joke-category-options'),
+                          padding: const EdgeInsets.all(12),
+                          children: [
+                        for (final category in [
+                          'Todas las categorías',
+                          ...jokeCategories
+                        ])
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _LeisureButton(category,
+                                  () => Navigator.pop(context, category),
+                                  key: Key('joke-category-$category'),
+                                  selected: category ==
+                                      (_category ?? 'Todas las categorías'))),
+                      ])),
+                  SafeArea(
+                      top: false,
+                      child: _LeisureButton(
+                          'Cerrar categorías', () => Navigator.pop(context))),
+                ])));
+    if (!mounted || story != _story) return;
+    if (selected == null) {
+      setState(() => _changing = false);
+      return;
+    }
+    final category = selected == 'Todas las categorías' ? null : selected;
+    final next = await progress.anotherJoke(category: category);
+    if (!mounted || story != _story) return;
+    setState(() {
+      _category = category;
+      _other = next;
+      _revealed = false;
+      _celebrate = false;
+      _changing = false;
     });
   }
 
@@ -175,6 +236,17 @@ class _JokesPageState extends ConsumerState<_JokesPage>
       return [
         const _LeisureHeading('Chistes'),
         const SizedBox(height: 12),
+        const ConsoleContentButton(kind: 'joke'),
+        _controls([
+          _LeisureButton(
+              'Elegir categoría',
+              _changing || progress.loading
+                  ? null
+                  : () => unawaited(_chooseCategory())),
+        ]),
+        Text(_category ?? 'Todas las categorías',
+            key: const Key('joke-selected-category'),
+            style: _leisureText(context, size: 24)),
         if (width >= 700)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,7 +383,13 @@ class _JokeBubble extends StatelessWidget {
             Text(joke.setup),
             if (revealed) ...[
               const SizedBox(height: 16),
-              _LiveText(joke.punchline),
+              if (joke.setup.startsWith('— '))
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('— '),
+                  Expanded(child: _LiveText(joke.punchline)),
+                ])
+              else
+                _LiveText(joke.punchline),
             ],
           ],
         ),

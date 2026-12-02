@@ -1,4 +1,6 @@
+import 'package:agecare_app/features/notifications/call_actions.dart';
 import 'dart:async';
+import 'package:agecare_app/core/reminders/incoming_help.dart';
 
 import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/network/api_exception.dart';
@@ -149,7 +151,10 @@ void main() {
     final service = create();
     await service.bind('qa');
     await t.pumpWidget(ProviderScope(
-      overrides: [mobilePushProvider.overrideWith((_) => service)],
+      overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
+        mobilePushProvider.overrideWith((_) => service)
+      ],
       child: const MaterialApp(
           home: Scaffold(body: PhonePushSettings(onlyPrompt: true))),
     ));
@@ -235,7 +240,9 @@ void main() {
     final first = Completer<int>();
     await t.pumpWidget(ProviderScope(
       overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
         helpAlarmPortProvider.overrideWithValue(_Alarm(events)),
+        checkHelpProvider.overrideWithValue((_, __) async => null),
         sendHelpProvider.overrideWithValue((_, clientId) {
           ids.add(clientId);
           events.add('request');
@@ -289,8 +296,10 @@ void main() {
     final events = <String>[];
     await t.pumpWidget(ProviderScope(
       overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
         helpAlarmPortProvider.overrideWithValue(_Alarm(events)),
         sendHelpProvider.overrideWithValue((_, __) async => 0),
+        checkHelpProvider.overrideWithValue((_, __) async => null),
       ],
       child: const MaterialApp(home: HelpAlarmScreen(patientId: 'synthetic')),
     ));
@@ -312,7 +321,9 @@ void main() {
     final first = Completer<int>();
     await t.pumpWidget(ProviderScope(
       overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
         helpAlarmPortProvider.overrideWithValue(_Alarm([])),
+        checkHelpProvider.overrideWithValue((_, __) async => null),
         sendHelpProvider.overrideWithValue((_, id) {
           ids.add(id);
           return ids.length == 1 ? first.future : Future.value(2);
@@ -335,6 +346,122 @@ void main() {
     first.complete(99);
     await t.pump();
     expect(find.textContaining('99 equipos'), findsNothing);
+  });
+
+  testWidgets(
+      'un pedido sin equipos permite reintentar incluso si el estado anterior venció',
+      (t) async {
+    var sends = 0;
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
+        helpAlarmPortProvider.overrideWithValue(_Alarm([])),
+        sendHelpProvider
+            .overrideWithValue((_, __) async => ++sends == 1 ? 0 : 1),
+        checkHelpProvider.overrideWithValue(
+            (_, __) async => const HelpState('expired', null, 0, false)),
+      ],
+      child: const MaterialApp(home: HelpAlarmScreen(patientId: 'qa')),
+    ));
+    await t.pumpAndSettle();
+    final retry = find.text('Reintentar aviso');
+    expect(retry, findsOneWidget);
+    await t.tap(retry.hitTestable());
+    await t.pumpAndSettle();
+    expect(sends, 2);
+    expect(find.textContaining('Aviso aceptado para 1 equipo'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'un plazo vencido sin envío no corta la consulta tras aceptar el reintento',
+      (t) async {
+    var sends = 0;
+    final response = Completer<HelpState>();
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
+        helpAlarmPortProvider.overrideWithValue(_Alarm([])),
+        sendHelpProvider
+            .overrideWithValue((_, __) async => ++sends == 1 ? 0 : 1),
+        checkHelpProvider.overrideWithValue((_, __) async {
+          if (sends == 1) {
+            return HelpState('expired', null, 0, false,
+                responseUntil:
+                    DateTime.now().subtract(const Duration(minutes: 1)));
+          }
+          return response.future;
+        }),
+      ],
+      child: const MaterialApp(home: HelpAlarmScreen(patientId: 'qa')),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Reintentar aviso').hitTestable());
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1));
+    response.complete(const HelpState('attended', 'Cuenta QA', 1, false));
+    await t.pumpAndSettle();
+    expect(find.text('Cuenta QA va a atender.'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'la consulta de ayuda continúa después de dos minutos y termina a los quince',
+      (t) async {
+    var checks = 0;
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
+        helpAlarmPortProvider.overrideWithValue(_Alarm([])),
+        sendHelpProvider.overrideWithValue((_, __) async => 1),
+        checkHelpProvider.overrideWithValue((_, __) async {
+          checks++;
+          return const HelpState('pending', null, 1, false);
+        }),
+      ],
+      child: const MaterialApp(home: HelpAlarmScreen(patientId: 'qa')),
+    ));
+    await t.pump();
+    await t.pump(const Duration(seconds: 119));
+    await t.pump();
+    await t.pump(const Duration(seconds: 45));
+    await t.pump();
+    final before = checks;
+    await t.pump(const Duration(seconds: 45));
+    await t.pump();
+    expect(checks, greaterThan(before));
+    await t.pump(const Duration(minutes: 15));
+    await t.pump();
+    final finished = checks;
+    await t.pump(const Duration(minutes: 1));
+    expect(checks, finished);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'aceptado, fallo de red y respuesta confirmada son estados distintos',
+      (t) async {
+    var checks = 0;
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          caregiverContactsProvider.overrideWithValue((_, __) async => []),
+          helpAlarmPortProvider.overrideWithValue(_Alarm([])),
+          sendHelpProvider.overrideWithValue((_, __) async => 1),
+          checkHelpProvider.overrideWithValue((_, __) async {
+            checks++;
+            if (checks == 1) throw ApiException.network();
+            return const HelpState('attended', 'Patricia', 1, false);
+          }),
+        ],
+        child:
+            const MaterialApp(home: HelpAlarmScreen(patientId: 'synthetic'))));
+    await t.pump();
+    expect(find.textContaining('Aviso aceptado para 1 equipo'), findsOneWidget);
+    expect(find.text('Patricia va a atender.'), findsNothing);
+    await t.pump(const Duration(seconds: 4));
+    await t.pump();
+    expect(find.text('Patricia va a atender.'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('el cierre no espera la cola ni registra un token tardío',
@@ -467,6 +594,7 @@ void main() {
     addTearDown(router.dispose);
     await t.pumpWidget(ProviderScope(
       overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
         sessionProvider.overrideWith(() => session),
         routerProvider.overrideWithValue(router),
         mobilePushProvider.overrideWith((_) => service()),
@@ -498,7 +626,10 @@ void main() {
     );
     await reminders.bind('qa');
     await t.pumpWidget(ProviderScope(
-      overrides: [reminderServiceProvider.overrideWithValue(reminders)],
+      overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
+        reminderServiceProvider.overrideWithValue(reminders)
+      ],
       child: const MaterialApp(
           home: Scaffold(body: ReminderSettings('fictional'))),
     ));
@@ -550,6 +681,7 @@ void main() {
     final pushEvents = <String>[];
     await t.pumpWidget(ProviderScope(
       overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
         sessionProvider.overrideWith(() => session),
         reminderServiceProvider.overrideWithValue(reminders),
         mobilePushProvider.overrideWith((_) => MobilePush(
@@ -606,7 +738,10 @@ void main() {
     await service.enable('circle');
     Future<void> mount(String section) async {
       await t.pumpWidget(ProviderScope(
-        overrides: [reminderServiceProvider.overrideWithValue(service)],
+        overrides: [
+          caregiverContactsProvider.overrideWithValue((_, __) async => []),
+          reminderServiceProvider.overrideWithValue(service)
+        ],
         child: MaterialApp(
           home: Scaffold(body: ReminderSettings('circle', key: Key(section))),
         ),
@@ -696,6 +831,7 @@ void main() {
       );
       await t.pumpWidget(ProviderScope(
         overrides: [
+          caregiverContactsProvider.overrideWithValue((_, __) async => []),
           mobilePushProvider.overrideWith((_) => service),
           circleOverviewProvider('qa').overrideWith((_) async => {}),
         ],
@@ -765,6 +901,7 @@ void main() {
     addTearDown(router.dispose);
     await t.pumpWidget(ProviderScope(
       overrides: [
+        caregiverContactsProvider.overrideWithValue((_, __) async => []),
         sessionProvider.overrideWith(() => session),
         routerProvider.overrideWithValue(router),
         noticesFeedProvider.overrideWith((_) async => {'items': []}),

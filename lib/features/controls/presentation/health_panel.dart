@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/domain/enums.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../photos/photos_panel.dart';
 import '../../medications/medications_panel.dart';
@@ -6,17 +8,21 @@ import '../../vitals/vitals_panel.dart';
 import 'controls_panel.dart';
 
 class HealthPanel extends StatefulWidget {
+  final RoleType? role;
   final String patientId;
   final int initialSection;
   final bool showDoseList;
-  final bool medicationReminders;
+  final void Function(int section, bool doses)? onNavigate;
+  final bool? medicationReminders;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const HealthPanel(
       {super.key,
       required this.patientId,
+      this.role,
       this.initialSection = 0,
       this.showDoseList = false,
+      this.onNavigate,
       this.medicationReminders = false,
       required this.onAccessLost,
       required this.onDraftChanged});
@@ -29,6 +35,10 @@ class _HealthState extends State<HealthPanel> {
   bool dirty = false;
   Future<void> select(int next) async {
     if (next == section) return;
+    if (widget.onNavigate != null) {
+      widget.onNavigate!(next, false);
+      return;
+    }
     if (dirty) {
       final leave = await showDialog<bool>(
           context: context,
@@ -65,7 +75,12 @@ class _HealthState extends State<HealthPanel> {
             children: [
               for (final (index, key, label, icon) in const [
                 (0, 'health-controls', 'Controles', Icons.assignment_outlined),
-                (1, 'health-photos', 'Fotografías', Icons.photo_outlined),
+                (
+                  1,
+                  'health-photos',
+                  'Fotografías clínicas',
+                  Icons.photo_outlined
+                ),
                 (
                   2,
                   'health-medications',
@@ -81,6 +96,23 @@ class _HealthState extends State<HealthPanel> {
                   selected: section == index,
                   selectedColor: SectionTone.health.tint(context),
                   onSelected: (_) => select(index),
+                ),
+              if (widget.role != null && widget.role != RoleType.elder)
+                PopupMenuButton<String>(
+                  key: const Key('health-care-actions'),
+                  tooltip: 'Alertas, incidentes y relevo',
+                  onSelected: (view) =>
+                      context.push('/patients/${widget.patientId}/$view'),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'dose-alerts', child: Text('Alertas de cuidado')),
+                    PopupMenuItem(
+                        value: 'care-notes',
+                        child: Text('Incidentes y relevo')),
+                  ],
+                  child: const Chip(
+                      label: Text('Alertas y relevo'),
+                      avatar: Icon(Icons.more_horiz, size: 18)),
                 ),
             ],
           ),
@@ -98,6 +130,9 @@ class _HealthState extends State<HealthPanel> {
                     ? MedicationsPanel(
                         patientId: widget.patientId,
                         openDoses: widget.showDoseList,
+                        onDosesChanged: widget.onNavigate == null
+                            ? null
+                            : (v) => widget.onNavigate!(2, v),
                         medicationReminders: widget.medicationReminders,
                         onAccessLost: widget.onAccessLost,
                         onDraftChanged: (v) {
@@ -106,6 +141,7 @@ class _HealthState extends State<HealthPanel> {
                         })
                     : section == 1
                         ? PhotosPanel(
+                            category: 'clinical',
                             patientId: widget.patientId,
                             onAccessLost: widget.onAccessLost,
                             onDraftChanged: (v) {
