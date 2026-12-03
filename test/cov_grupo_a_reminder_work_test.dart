@@ -131,7 +131,12 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-  setUpAll(() => WorkmanagerPlatform.instance = _fake);
+  setUpAll(() {
+    // El paquete elige su implementación al crear el singleton: en Linux
+    // (CI) instala la suya si ve otra. Se crea primero y luego se sustituye.
+    Workmanager();
+    WorkmanagerPlatform.instance = _fake;
+  });
 
   setUp(() {
     _fake.calls.clear();
