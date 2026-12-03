@@ -25,5 +25,9 @@ jobs:
         run: flutter pub get
       - name: Análisis estático
         run: flutter analyze
-      - name: Pruebas
-        run: flutter test --reporter expanded
+      - name: Pruebas con cobertura
+        run: flutter test --coverage --reporter expanded
+      - name: Resumen de cobertura
+        run: |
+          awk -F: '/^LF:/{lf+=$2} /^LH:/{lh+=$2} END{printf "Cobertura de líneas de la app: %.1f %% (%d de %d)\n", 100*lh/lf, lh, lf}' coverage/lcov.info | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Medida con flutter test --coverage; solo cuenta los archivos que alguna prueba carga." >> "$GITHUB_STEP_SUMMARY"
