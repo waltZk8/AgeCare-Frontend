@@ -14,6 +14,7 @@ class ElderHome extends StatelessWidget {
     this.reminders,
     this.phonePush,
     this.onDraft,
+    this.wearable,
   });
 
   final String name;
@@ -21,7 +22,7 @@ class ElderHome extends StatelessWidget {
   final ValueChanged<String>? onDraft;
   final Widget overview;
   final String? patientId;
-  final Widget? reminders, phonePush;
+  final Widget? reminders, phonePush, wearable;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +112,7 @@ class ElderHome extends StatelessWidget {
           (
             'circle-tab-health',
             'Mis cuidados',
-            'Medicamentos y controles',
+            'Medicamentos, controles y monitoreo',
             Icons.favorite_border_rounded,
             4,
             SectionTone.health,
@@ -266,6 +267,7 @@ class ElderHome extends StatelessWidget {
                               personal,
                               const SizedBox(height: 12),
                               overview,
+                              if (wearable != null) wearable!,
                             ],
                           ),
                         ),
@@ -279,6 +281,7 @@ class ElderHome extends StatelessWidget {
                     shortcuts,
                     const SizedBox(height: 12),
                     overview,
+                    if (wearable != null) wearable!,
                   ],
                 ],
               ),

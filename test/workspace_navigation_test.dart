@@ -24,6 +24,9 @@ import 'photos_test.dart' show PhotosFake, png;
 import 'support/reminder_fakes.dart';
 import 'vitals_test.dart' show VitalsFake;
 import 'package:agecare_app/features/vitals/vitals_panel.dart';
+import 'package:agecare_app/features/wearable/wearable_card.dart';
+import 'package:agecare_app/features/wearable/wearable_repository.dart';
+import 'wearable_card_test.dart' show FakeRepo;
 
 class NavigationSession extends SessionController {
   NavigationSession(this.role);
@@ -67,6 +70,7 @@ Widget workspaceHarness(GoRouter router, RoleType role, {PhotosFake? photos}) {
     controlsRepositoryProvider.overrideWithValue(FakeControls()),
     medicationRepositoryProvider.overrideWithValue(MedFake()),
     vitalsRepositoryProvider.overrideWithValue(VitalsFake()),
+    wearableRepositoryProvider.overrideWith((ref, id) => FakeRepo()),
     photoRepositoryProvider.overrideWithValue(photos ?? PhotosFake()),
     photoPickerProvider.overrideWithValue(({destination}) async => png),
     reminderServiceProvider.overrideWith((ref) {
@@ -83,6 +87,18 @@ Widget workspaceHarness(GoRouter router, RoleType role, {PhotosFake? photos}) {
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  for (final role in RoleType.values) {
+    testWidgets('solo la persona mayor conecta el reloj: ${role.name}',
+        (t) async {
+      final router = workspaceRouter(section: 'home');
+      addTearDown(router.dispose);
+      await t.pumpWidget(workspaceHarness(router, role));
+      router.push('/patients/qa');
+      await t.pumpAndSettle();
+      expect(find.byType(WearableCard),
+          role == RoleType.elder ? findsOneWidget : findsNothing);
+    });
+  }
   for (final role in RoleType.values) {
     testWidgets('Salud ofrece alertas y relevo según rol: ${role.name}',
         (t) async {

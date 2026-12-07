@@ -14,6 +14,8 @@ import 'package:agecare_app/features/patients/presentation/providers/patients_pr
 import 'package:agecare_app/features/patients/presentation/screens/patient_workspace_screen.dart';
 import 'package:agecare_app/features/patients/presentation/screens/circle_overview.dart';
 import 'package:agecare_app/features/patients/presentation/screens/elder_home.dart';
+import 'package:agecare_app/features/wearable/wearable_repository.dart';
+import 'wearable_card_test.dart' show FakeRepo;
 import 'package:agecare_app/main.dart' show MinimumTextScaler;
 
 const _navigationScales = [1.0, 1.15, 1.3, 2.0];
@@ -63,6 +65,7 @@ Future<void> _showWorkspace(WidgetTester t, RoleType profile, double scale,
       noticesFeedProvider.overrideWith((_) async => {'items': [], 'unread': 0}),
       newsFeedProvider.overrideWith((_) async => []),
       newsSpeakerProvider.overrideWithValue(_NoVoice()),
+      wearableRepositoryProvider.overrideWith((ref, id) => FakeRepo()),
     ],
     child: MaterialApp(
       theme: AppTheme.light(),

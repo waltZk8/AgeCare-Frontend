@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../assistant/ask_about_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -287,6 +288,11 @@ class _DoseAlertsState extends ConsumerState<DoseAlertsScreen> {
                                                 : () => _attend(row),
                                             child: const Text(
                                                 'Registrar revisión de la alerta')),
+                                      AskAboutButton(
+                                          patientId: widget.patientId,
+                                          kind: 'alert',
+                                          id: row['id'],
+                                          label: 'alerta'),
                                     ])));
                       }),
                     Row(

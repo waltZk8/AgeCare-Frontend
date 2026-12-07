@@ -18,11 +18,27 @@ final askAssistantProvider = Provider<AskAssistant>((ref) =>
                 data: message, cancelToken: cancel))
         .data!));
 
+typedef ReadAssistant = Future<Map<String, dynamic>> Function(String path);
+final readAssistantProvider = Provider<ReadAssistant>((ref) => (path) =>
+    guardApiCall(() async => (await ref
+            .read(apiClientProvider)
+            .dio
+            .get<Map<String, dynamic>>(path))
+        .data!));
+
+/// Registro sobre el que se abre el asistente («Preguntar sobre esto»).
+class AssistantTopic {
+  final String kind, id, label;
+  const AssistantTopic(
+      {required this.kind, required this.id, required this.label});
+}
+
 class AssistantScreen extends ConsumerStatefulWidget {
   final String patientId;
   final bool inSheet;
+  final AssistantTopic? about;
   const AssistantScreen(
-      {super.key, required this.patientId, this.inSheet = false});
+      {super.key, required this.patientId, this.inSheet = false, this.about});
   @override
   ConsumerState<AssistantScreen> createState() => _AssistantState();
 }
@@ -37,8 +53,14 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   final _messages = <Map<String, String>>[];
   List<String> _sources = [];
   final _scroll = ScrollController();
+  String? _conversationId;
+  AssistantTopic? _about;
+  List<Map<String, dynamic>>? _past;
 
   void _clearChat() {
+    _conversationId = null;
+    _about = null;
+    _past = null;
     _epoch++;
     _cancel?.cancel();
     _question.clear();
@@ -57,6 +79,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   @override
   void initState() {
     super.initState();
+    _about = widget.about;
     recordUsageOpen(ref, UsageFeature.aiAssistant);
     WidgetsBinding.instance.addObserver(this);
   }
@@ -93,28 +116,36 @@ class _AssistantState extends ConsumerState<AssistantScreen>
       _error = null;
       _messages.add({'role': 'user', 'content': text});
       _sources = [];
+      _past = null;
       _question.clear();
     });
     FocusManager.instance.primaryFocus?.unfocus();
     final epoch = ++_epoch;
     final cancel = _cancel = CancelToken();
     try {
+      final about = _about;
       final result = await ref.read(askAssistantProvider)(
-          widget.patientId, {'text': text, 'history': history}, cancel);
+          widget.patientId,
+          {
+            'text': text,
+            'history': history,
+            if (_conversationId != null) 'conversation_id': _conversationId,
+            if (about != null)
+              'context_ref': {'kind': about.kind, 'id': about.id},
+          },
+          cancel);
       if (!mounted || epoch != _epoch) return;
       if (result['answer'] is! String ||
           (result['answer'] as String).trim().isEmpty) {
         throw const FormatException('Missing assistant answer');
       }
+      _conversationId = result['conversation_id'] as String?;
+      _about = null;
       _messages
           .add({'role': 'assistant', 'content': result['answer'] as String});
       _sources =
           (result['sources'] as List? ?? []).whereType<String>().toList();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && epoch == _epoch && _scroll.hasClients) {
-          _scroll.jumpTo(_scroll.position.maxScrollExtent);
-        }
-      });
+      _scrollToEnd(epoch);
     } catch (e) {
       if (!mounted || epoch != _epoch) return;
       _messages.removeLast();
@@ -132,6 +163,68 @@ class _AssistantState extends ConsumerState<AssistantScreen>
       if (mounted && epoch == _epoch) setState(() => _busy = false);
     }
   }
+
+  /// Lee del servidor; descarta la respuesta si cambió la cuenta o el círculo.
+  Future<Map<String, dynamic>?> _read(String path) async {
+    final epoch = ++_epoch;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final data = await ref.read(readAssistantProvider)(path);
+      return mounted && epoch == _epoch ? data : null;
+    } catch (e) {
+      if (mounted && epoch == _epoch) {
+        _error = e is ApiException
+            ? e.message
+            : 'No pudimos cargar tus conversaciones. Puedes reintentar.';
+      }
+      return null;
+    } finally {
+      if (mounted && epoch == _epoch) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showPast() async {
+    final data = await _read(
+        '/patients/${widget.patientId}/assistant/conversations');
+    if (data == null) return;
+    setState(() => _past = (data['items'] as List? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList());
+  }
+
+  Future<void> _open(String conversation) async {
+    final data =
+        await _read('/assistant/conversations/$conversation/messages');
+    if (data == null) return;
+    final items = (data['items'] as List? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    setState(() {
+      _past = null;
+      _about = null;
+      _conversationId = conversation;
+      _messages
+        ..clear()
+        ..addAll(items.map((m) => {
+              'role': '${m['sender']}',
+              'content': '${m['text']}'
+            }));
+      _sources = items.isEmpty
+          ? []
+          : (items.last['sources'] as List? ?? []).whereType<String>().toList();
+    });
+    _scrollToEnd(_epoch);
+  }
+
+  void _scrollToEnd(int epoch) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && epoch == _epoch && _scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +251,19 @@ class _AssistantState extends ConsumerState<AssistantScreen>
           backgroundColor: background,
           title: Text(compactTitle ? 'Asistente' : 'Asistente AgeCare'),
           leading: widget.inSheet ? const CloseButton() : null,
+          actions: [
+            if (_messages.isNotEmpty)
+              IconButton(
+                  key: const Key('assistant-new'),
+                  tooltip: 'Nueva conversación',
+                  onPressed: _busy ? null : () => setState(_clearChat),
+                  icon: const Icon(Icons.add_comment_outlined)),
+            IconButton(
+                key: const Key('assistant-history'),
+                tooltip: 'Conversaciones anteriores',
+                onPressed: _busy || !patient.hasValue ? null : _showPast,
+                icon: const Icon(Icons.history)),
+          ],
         ),
         body: patient.when(
             skipLoadingOnRefresh: false,
@@ -192,13 +298,42 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                 'Responde con lo que está registrado y puede equivocarse: comprueba los registros antes de actuar. No diagnostica ni prescribe.'),
                             const SizedBox(height: 8),
                             const Text(
-                                'Para responder, AgeCare puede enviar a NVIDIA datos del círculo y de esta conversación. Evita incluir datos de contacto.'),
+                                'Las consultas sobre tomas y registros se responden dentro de AgeCare. En preguntas abiertas puede enviar a NVIDIA datos del círculo, sin los nombres de la ficha ni de sus integrantes. Evita escribir datos de contacto.'),
                             const SizedBox(height: 12),
+                            if (_past != null) ...[
+                              Text('Conversaciones anteriores',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium),
+                              if (_past!.isEmpty)
+                                const Text('Todavía no hay conversaciones.'),
+                              for (final row in _past!)
+                                ListTile(
+                                    title: Text('${row['title']}'),
+                                    subtitle: Text(
+                                        '${row['last_message_at']}'.split('T').first),
+                                    onTap: _busy
+                                        ? null
+                                        : () => _open(
+                                            '${row['conversation_id']}')),
+                              TextButton(
+                                  onPressed: () =>
+                                      setState(() => _past = null),
+                                  child: const Text('Cerrar la lista')),
+                            ],
+                            if (_about != null)
+                              Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: InputChip(
+                                      label: Text('Sobre: ${_about!.label}'),
+                                      onDeleted: () =>
+                                          setState(() => _about = null))),
                             Wrap(spacing: 8, runSpacing: 4, children: [
                               for (final prompt in const [
                                 '¿Qué medicinas tiene hoy?',
                                 '¿Qué actividades hay hoy?',
                                 '¿Cuándo es el próximo control?',
+                                '¿Se ha saltado alguna medicina?',
+                                'Resume cómo estuvo esta semana',
                                 '¿Cómo invito a un familiar?'
                               ])
                                 ActionChip(
@@ -251,15 +386,15 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                             enabled: !_busy,
                                             minLines: 1,
                                             maxLines: 2,
-                                            maxLength: 500,
+                                            maxLength: 2000,
                                             decoration: const InputDecoration(
                                                 labelText:
                                                     '¿Qué quieres consultar?'),
                                             validator: (v) => v == null ||
                                                     v.trim().isEmpty
                                                 ? 'Escribe una pregunta.'
-                                                : v.trim().length > 500
-                                                    ? 'Usa hasta 500 caracteres.'
+                                                : v.trim().length > 2000
+                                                    ? 'Usa hasta 2000 caracteres.'
                                                     : null)),
                                     const SizedBox(height: 12),
                                     ElevatedButton(

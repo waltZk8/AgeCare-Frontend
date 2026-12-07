@@ -3,6 +3,7 @@ import 'prescription_scan.dart';
 import '../../core/diagnostics/usage_events.dart';
 import 'dart:async';
 import '../../core/utils/care_urgency.dart';
+import '../assistant/ask_about_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -514,6 +515,11 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
                         Text('Dosis indicada: ${raw['dose']}'),
                         if ((raw['instructions'] as String).isNotEmpty)
                           Text(raw['instructions'] as String),
+                        AskAboutButton(
+                            patientId: widget.patientId,
+                            kind: 'medication',
+                            id: raw[_doses ? 'dose_id' : 'medication_id'],
+                            label: raw['name'] as String),
                         if (_doses) ...[
                           if (_date != null &&
                               ['pending', 'taken'].contains(raw['status']))

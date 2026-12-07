@@ -105,8 +105,7 @@ void main() {
                 body: SingleChildScrollView(
                     child: WearableCard(
                         key: ValueKey('patient'),
-                        patientId: 'patient',
-                        patientName: 'Paciente de prueba'))))));
+                        patientId: 'patient'))))));
     await t.pumpAndSettle();
   }
 

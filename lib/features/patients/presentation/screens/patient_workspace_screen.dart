@@ -812,8 +812,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                               elder: elder,
                               family: family,
                               manageWearable:
-                                  membership?.role == RoleType.family &&
-                                      membership?.isOwner == true,
+                                  membership?.role == RoleType.elder,
                               caregiver: caregiver,
                               compact: compactLandscape,
                               showCaregivers: profile == RoleType.family ||
@@ -994,6 +993,9 @@ class CircleHome extends StatelessWidget {
         onSelect: onSelect,
         onDraft: onMood,
         overview: CircleOverview(patientId: patientId),
+        wearable: manageWearable
+            ? WearableCard(key: ValueKey(patientId), patientId: patientId)
+            : null,
       );
     }
 
@@ -1084,11 +1086,6 @@ class CircleHome extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
               ],
-              if (manageWearable)
-                WearableCard(
-                    key: ValueKey(patientId),
-                    patientId: patientId,
-                    patientName: name),
               if (suiteRole) ...[
                 Text('Círculo activo', style: theme.textTheme.titleSmall),
                 Card(

@@ -1,5 +1,6 @@
 import '../../core/router/section_back_scope.dart';
 import 'dart:async';
+import '../assistant/ask_about_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -311,7 +312,12 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                                     ? 'Origen: dispositivo. Sin verificación clínica.'
                                     : 'Origen: simulador. Sin verificación clínica.'),
                             Text(
-                                'Hora del teléfono: ${local.formatFullDate(DateTime.parse(raw['measured_at'] as String).toLocal())} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(raw['measured_at'] as String).toLocal()), alwaysUse24HourFormat: true)}')
+                                'Hora del teléfono: ${local.formatFullDate(DateTime.parse(raw['measured_at'] as String).toLocal())} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(raw['measured_at'] as String).toLocal()), alwaysUse24HourFormat: true)}'),
+                            AskAboutButton(
+                                patientId: widget.patientId,
+                                kind: 'vital',
+                                id: raw['reading_id'],
+                                label: label(raw['type'] as String))
                           ]))),
           if (_history &&
               _data != null &&

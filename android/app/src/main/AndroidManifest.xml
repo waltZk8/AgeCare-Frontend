@@ -59,6 +59,13 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- La app no usa enlaces profundos. Sin esto Flutter envía al router
+                 la URI de las notificaciones (agecare-help:...) y muestra
+                 «Page Not Found». -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

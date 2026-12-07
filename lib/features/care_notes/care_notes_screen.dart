@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../assistant/ask_about_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -287,6 +288,13 @@ class _CareNotesState extends ConsumerState<CareNotesScreen> {
                                     Text('Autor: ${row['author']}'),
                                     Text(
                                         'Fecha: ${DateTime.tryParse('${row['occurred_at']}')?.toLocal() ?? row['occurred_at']}'),
+                                    AskAboutButton(
+                                        patientId: widget.patientId,
+                                        kind: 'observation',
+                                        id: row['id'],
+                                        label: row['kind'] == 'incident'
+                                            ? 'incidente'
+                                            : 'nota de relevo'),
                                   ]))),
                     if (!_busy && _items.isEmpty)
                       const Text('No hay registros todavía.'),

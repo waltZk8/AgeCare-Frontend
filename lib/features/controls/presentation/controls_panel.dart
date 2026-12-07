@@ -1,6 +1,7 @@
 import 'clinical_files_panel.dart';
 import '../../../core/router/section_back_scope.dart';
 import 'dart:async';
+import '../../assistant/ask_about_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
@@ -244,6 +245,11 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
                                         'Editado por ${item.editedBy ?? "Sin autor"} · ${DateTime.tryParse(item.editedAt!)?.toLocal() ?? item.editedAt}'),
                                 ],
                                 Text(item.notes),
+                                AskAboutButton(
+                                    patientId: widget.patientId,
+                                    kind: 'document',
+                                    id: item.id,
+                                    label: 'registro del ${item.date}'),
                                 if (data.clinicalLog)
                                   TextButton.icon(
                                       onPressed: () => _files(item),

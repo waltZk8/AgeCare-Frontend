@@ -6,9 +6,7 @@ import 'wearable_repository.dart';
 
 class WearableCard extends ConsumerStatefulWidget {
   final String patientId;
-  final String patientName;
-  const WearableCard(
-      {required this.patientId, required this.patientName, required super.key});
+  const WearableCard({required this.patientId, required super.key});
   @override
   ConsumerState<WearableCard> createState() => _WearableCardState();
 }
@@ -109,10 +107,10 @@ class _WearableCardState extends ConsumerState<WearableCard> {
                       }),
                       if (!current.consent)
                         const Text(
-                            'AgeCare recibirá de Spike los pasos y el pulso de este teléfono. Puedes revocar el consentimiento para detener nuevas lecturas en AgeCare.'),
+                            'AgeCare recibirá de Spike tus pasos y tu pulso desde este teléfono, y tu círculo podrá verlos. Puedes revocar el consentimiento cuando quieras para detener nuevas lecturas.'),
                       if (available)
-                        Text(
-                            'Continúa solo si este teléfono recibe los datos del reloj de ${widget.patientName}. Al sincronizar se compartirán con Spike los datos recientes, incluidos los de antes de autorizar.'),
+                        const Text(
+                            'Continúa solo si tu reloj envía sus datos a este teléfono. Al sincronizar se compartirán con Spike los datos recientes, incluidos los de antes de autorizar.'),
                       if (!available && current.state != LinkState.active)
                         const Text(
                             'Próximamente podrás vincular el reloj desde esta app.'),

@@ -733,7 +733,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                           required maxLength}) =>
                                       null,
                                   decoration: InputDecoration(
-                                    hintText: 'Mensaje',
+                                    hintText: 'Mensaje o @asistente',
                                     hintMaxLines: 1,
                                     fillColor: colors.surface,
                                     contentPadding: EdgeInsets.symmetric(

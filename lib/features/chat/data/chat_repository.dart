@@ -11,6 +11,7 @@ class ChatMessage {
   final bool isMine;
   final String? attachmentKind;
   final bool canViewAttachment;
+  final bool isAssistant;
   const ChatMessage(
       {required this.id,
       required this.author,
@@ -19,7 +20,8 @@ class ChatMessage {
       required this.createdAt,
       required this.isMine,
       this.attachmentKind,
-      this.canViewAttachment = false});
+      this.canViewAttachment = false,
+      this.isAssistant = false});
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     final attachment = json['attachment'] as Map<String, dynamic>?;
@@ -36,9 +38,11 @@ class ChatMessage {
         createdAt: DateTime.parse(normalized).toLocal(),
         isMine: json['is_mine'] == true,
         attachmentKind: attachment?['kind'] as String?,
-        canViewAttachment: attachment?['can_view'] == true);
+        canViewAttachment: attachment?['can_view'] == true,
+        isAssistant: json['is_assistant'] == true);
   }
-  String get authorLabel => '$author · ${role.label}';
+  String get authorLabel =>
+      isAssistant ? '$author · respuesta automática' : '$author · ${role.label}';
 }
 
 class ChatPage {
