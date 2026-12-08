@@ -116,10 +116,8 @@ Future<void> _storeLease() => SecureReminderSyncStore().write((
 Future<bool?> _runTask(String task) async {
   final completer = Completer<bool?>();
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .handlePlatformMessage(
-          _executeChannel,
-          const StandardMessageCodec().encodeMessage([task, null]),
-          (data) {
+      .handlePlatformMessage(_executeChannel,
+          const StandardMessageCodec().encodeMessage([task, null]), (data) {
     final reply = const StandardMessageCodec().decodeMessage(data) as List;
     completer.complete(reply.first as bool?);
   });
@@ -247,8 +245,7 @@ void main() {
     test('no agrega nada cuando ya existe una sucesora', () async {
       var appended = 0;
       await enqueueReminderSuccessor(
-          hasWaitingWork: () async => true,
-          append: () async => appended++);
+          hasWaitingWork: () async => true, append: () async => appended++);
       expect(appended, 0);
     });
 
@@ -258,8 +255,8 @@ void main() {
           enqueueReminderSuccessor(
               hasWaitingWork: () async => false,
               append: () async => appended++),
-          throwsA(isA<TimeoutException>().having(
-              (e) => e.message, 'mensaje', contains('no confirmó'))));
+          throwsA(isA<TimeoutException>()
+              .having((e) => e.message, 'mensaje', contains('no confirmó'))));
       expect(appended, 1);
     }, timeout: const Timeout(Duration(seconds: 30)));
   });

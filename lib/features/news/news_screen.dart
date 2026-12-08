@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
@@ -46,6 +47,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
   bool _paused = false;
   int? _reading;
   int? _selected;
+  String? _category;
   final _expanded = <int>{};
   int _generation = 0;
   int _utterance = 0;
@@ -285,6 +287,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
       setState(() {
         _cancelVoice();
         _resetSelection();
+        _category = null;
       });
     });
     ref.listen(newsFeedProvider, (previous, next) {
@@ -305,7 +308,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
     final voiceEnabled = _foreground && !_busy;
     final canListenAll = _available && _speaker is NewsSpeechCompletion;
     return ColoredBox(
-      color: _NewsColors.background,
+      color: SectionTone.news.background(context),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -313,7 +316,20 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
           child: LayoutBuilder(builder: (context, limits) {
             final split = limits.maxWidth >= 840;
             final grid = limits.maxWidth >= 600 && !split;
-            final selected = _selected ?? (split ? 0 : null);
+            final labels =
+                items.map((item) => _newsCategory(item.category).label).toSet();
+            final otherCategories =
+                labels.where((label) => label != 'Ciencia').toList()..sort();
+            final categories = ['Ciencia', ...otherCategories];
+            final indices = [
+              for (var index = 0; index < items.length; index++)
+                if (_category == null ||
+                    _newsCategory(items[index].category).label == _category)
+                  index,
+            ];
+            final selected = indices.contains(_selected)
+                ? _selected
+                : (split ? indices.firstOrNull : null);
             void refresh() => unawaited(_refresh());
             final header = _NewsHeader(
               wide: split,
@@ -323,24 +339,31 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
                   : null,
               voiceEnabled: voiceEnabled,
               voiceMessage: _voiceMessage,
+              filters: items.isNotEmpty
+                  ? _NewsFilters(
+                      categories: categories,
+                      selected: _category,
+                      onSelected: (category) => setState(() {
+                        _category = category;
+                        _resetSelection();
+                      }),
+                    )
+                  : null,
             );
-            List<Widget> cards() => [
-                  for (var index = 0; index < items.length; index++)
-                    _NewsCard(
-                      key: ValueKey('news-card-$index'),
-                      item: items[index],
-                      featured: index == 0,
-                      selected: selected == index,
-                      expanded: _expanded.contains(index),
-                      readingLabel: reading == index ? readingLabel : null,
-                      onSelect: () => _select(index, split: false),
-                      showVoice: _available,
-                      onListen: voiceEnabled
-                          ? () => _play(items, index, continuous: false)
-                          : null,
-                      onOpen: () => unawaited(_open(items[index])),
-                    ),
-                ];
+            Widget card(int index) => _NewsCard(
+                  key: ValueKey('news-card-$index'),
+                  item: items[index],
+                  featured: index == 0,
+                  selected: selected == index,
+                  expanded: _expanded.contains(index),
+                  readingLabel: reading == index ? readingLabel : null,
+                  onSelect: () => _select(index, split: false),
+                  showVoice: _available,
+                  onListen: voiceEnabled
+                      ? () => _play(items, index, continuous: false)
+                      : null,
+                  onOpen: () => unawaited(_open(items[index])),
+                );
 
             return FocusTraversalGroup(
               child: Column(
@@ -369,30 +392,43 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
                             children: [_NewsStatus.empty(refresh)],
                           );
                         }
+                        if (indices.isEmpty) {
+                          return _NewsList(
+                            header: header,
+                            onRefresh: _refresh,
+                            children: [
+                              Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Text(
+                                      'No hay noticias de esta categoría entre las cargadas.'))
+                            ],
+                          );
+                        }
                         if (!split) {
                           return _NewsList(
                             header: header,
                             onRefresh: _refresh,
                             grid: grid,
-                            children: cards(),
+                            count: indices.length,
+                            itemBuilder: (position) => card(indices[position]),
                           );
                         }
-                        final index = selected ?? 0;
+                        final index = selected ?? indices.first;
                         return _NewsSplit(
                           header: header,
                           onRefresh: _refresh,
-                          entries: [
-                            for (var i = 0; i < data.length; i++)
-                              _NewsIndexEntry(
-                                key: ValueKey('news-card-$i'),
-                                item: data[i],
-                                featured: i == 0,
-                                selected: i == index,
-                                readingLabel:
-                                    reading == i ? readingLabel : null,
-                                onSelect: () => _select(i, split: true),
-                              ),
-                          ],
+                          count: indices.length,
+                          entryBuilder: (position) {
+                            final i = indices[position];
+                            return _NewsIndexEntry(
+                              key: ValueKey('news-card-$i'),
+                              item: data[i],
+                              featured: i == 0,
+                              selected: i == index,
+                              readingLabel: reading == i ? readingLabel : null,
+                              onSelect: () => _select(i, split: true),
+                            );
+                          },
                           detail: _NewsDetail(
                             key: ValueKey('news-detail-$index'),
                             item: data[index],

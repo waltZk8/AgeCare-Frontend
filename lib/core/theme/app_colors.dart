@@ -17,7 +17,7 @@ class AppColors {
   static const surface = Color(0xFFFAF9FE);
 
   /// Las tarjetas dejan pasar un poco del fondo para suavizar el blanco.
-  static const surfaceCard = Color(0xF2FFFFFF);
+  static const surfaceCard = Color(0xD9FFFFFF);
   static const surfaceSunken = Color(0xFFEAEAF7);
   static const border = Color(0xFFDCDAEC);
 
@@ -54,16 +54,57 @@ enum SectionTone {
   photos,
   joy,
   circle,
+  caregivers,
+  assistant,
+  news,
   good,
   neutral,
   bad;
 
+  Color accent(BuildContext context, {Color? on}) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final base = on ?? background(context);
+    final color = switch (this) {
+      chat => dark ? const Color(0xFF9FD8FF) : const Color(0xFF175B91),
+      agenda => dark ? const Color(0xFFD8BEFF) : const Color(0xFF623A96),
+      health => dark ? const Color(0xFF91E4D7) : const Color(0xFF126359),
+      photos => dark ? const Color(0xFFFFBD91) : const Color(0xFF8D4215),
+      joy => dark ? const Color(0xFFFFDA81) : const Color(0xFF765308),
+      circle => dark ? const Color(0xFFB7C5FF) : const Color(0xFF3D4C99),
+      caregivers => dark ? const Color(0xFFF5ADE4) : const Color(0xFF84306F),
+      assistant => dark ? const Color(0xFFD1C6FF) : const Color(0xFF5141A1),
+      news => dark ? const Color(0xFF92DFE1) : const Color(0xFF145D65),
+      good || neutral || bad => scheme.onSurface,
+    };
+    return readableOn(color, base);
+  }
+
+  static Color readableOn(Color preferred, Color background) {
+    final value = background.computeLuminance();
+    final foreground = preferred.computeLuminance();
+    final ratio = foreground > value
+        ? (foreground + .05) / (value + .05)
+        : (value + .05) / (foreground + .05);
+    if (ratio >= 4.5) return preferred;
+    return value > .179 ? Colors.black : Colors.white;
+  }
+
   Color tint(BuildContext context) => resolve(Theme.of(context).colorScheme);
+
+  /// Matiz más marcado, para lo elegido o lo propio sobre el fondo del apartado.
+  Color strongTint(BuildContext context) {
+    final base = tint(context);
+    return Color.alphaBlend(
+        accent(context, on: base).withValues(alpha: .14), base);
+  }
 
   Color background(BuildContext context) {
     final theme = Theme.of(context);
     return Color.alphaBlend(
-      resolve(theme.colorScheme).withValues(alpha: .52),
+      resolve(theme.colorScheme)
+          .withValues(alpha: theme.brightness == Brightness.dark ? .6 : .88),
       theme.scaffoldBackgroundColor,
     );
   }
@@ -75,7 +116,10 @@ enum SectionTone {
       health => (AppColors.healthSoft, const Color(0xFF68C6AA)),
       photos => (AppColors.photosSoft, const Color(0xFFE5A06B)),
       joy => (AppColors.joySoft, const Color(0xFFE8C05E)),
-      circle => (scheme.secondaryContainer, scheme.secondary),
+      circle => (const Color(0xFFE3E8FC), const Color(0xFFAABBF9)),
+      caregivers => (const Color(0xFFF5E0F1), const Color(0xFFF0A9DF)),
+      assistant => (const Color(0xFFE4E2FF), const Color(0xFFC3B6FF)),
+      news => (const Color(0xFFDCEDEA), const Color(0xFF7CD8D1)),
       good => (AppColors.moodGood, const Color(0xFF7AD699)),
       neutral => (AppColors.moodSoSo, const Color(0xFFEAC46B)),
       bad => (AppColors.moodBad, const Color(0xFFF39D97)),

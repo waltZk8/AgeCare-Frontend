@@ -120,7 +120,8 @@ void main() {
     await _open(tester, server);
     await tester.tap(find.widgetWithText(SwitchListTile, 'Dr. Ejemplo'));
     await tester.pumpAndSettle();
-    expect(server.calls, contains('PUT /patients/pac1/help-alerts/receivers/m2'));
+    expect(
+        server.calls, contains('PUT /patients/pac1/help-alerts/receivers/m2'));
     expect(server.bodies.single, {'enabled': true});
     expect(_on(tester, 'Dr. Ejemplo'), isTrue);
     // Tras guardar se vuelve a consultar el estado real.
@@ -192,8 +193,8 @@ void main() {
     server.listStatus = 200;
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text('No pudimos consultar los permisos de ayuda.'),
-        findsNothing);
+    expect(
+        find.text('No pudimos consultar los permisos de ayuda.'), findsNothing);
     expect(_on(tester, 'Dra. Ficticia'), isTrue);
   });
 

@@ -11,6 +11,7 @@ import '../../../news/news_screen.dart';
 import 'elder_home.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/section_widgets.dart';
 import '../../../../core/domain/enums.dart';
 import '../../../../core/diagnostics/usage_events.dart';
 import '../../../photos/photos_panel.dart';
@@ -408,10 +409,20 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       3 => SectionTone.agenda,
       4 || 9 => SectionTone.health,
       5 => SectionTone.photos,
-      11 => SectionTone.joy,
+      10 => SectionTone.joy,
+      11 => SectionTone.news,
       _ => SectionTone.circle,
     };
     final background = sectionTone.background(context);
+    final sectionIcon = switch (sectionTone) {
+      SectionTone.chat => Icons.chat_outlined,
+      SectionTone.agenda => Icons.calendar_month_outlined,
+      SectionTone.health => Icons.medical_services_outlined,
+      SectionTone.photos => Icons.photo_library_outlined,
+      SectionTone.joy => Icons.sports_esports_outlined,
+      SectionTone.news => Icons.newspaper_outlined,
+      _ => Icons.groups_outlined,
+    };
     final notices =
         available && family ? ref.watch(noticesFeedProvider).valueOrNull : null;
     final unread = notices?['unread'];
@@ -479,14 +490,16 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                     ),
                   ),
                 )
-              : Text(
-                  available
-                      ? (compactTitle
+              : SectionHeading(
+                  title: available
+                      ? (compactTitle || viewport.width < 600
                           ? sectionTitle
                           : 'AgeCare · $sectionTitle')
                       : 'Círculo de cuidado',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  icon: sectionIcon,
+                  tone: sectionTone,
+                  compact: true,
+                  singleLine: true,
                 ),
           actions: [
             if (showAssistant)
@@ -707,20 +720,17 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                   padding:
                                       const EdgeInsets.fromLTRB(16, 4, 16, 8),
                                   child: Card(
-                                      color: SectionTone.circle.tint(context),
                                       child: ListTile(
-                                        leading:
-                                            const Icon(Icons.badge_outlined),
-                                        title: const Text(
-                                          'Datos de la persona e invitaciones',
-                                        ),
-                                        subtitle: const Text(
-                                          'El círculo reúne al equipo. La ficha identifica a la persona cuidada.',
-                                        ),
-                                        trailing:
-                                            const Icon(Icons.chevron_right),
-                                        onTap: () => _select(7),
-                                      )),
+                                    leading: const Icon(Icons.badge_outlined),
+                                    title: const Text(
+                                      'Datos de la persona e invitaciones',
+                                    ),
+                                    subtitle: const Text(
+                                      'El círculo reúne al equipo. La ficha identifica a la persona cuidada.',
+                                    ),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => _select(7),
+                                  )),
                                 ),
                             ],
                           ),
@@ -918,14 +928,23 @@ class _WorkspaceNavigation extends StatelessWidget {
           painter.dispose();
           return MediaQuery.withClampedTextScaling(
             maxScaleFactor: labelScale,
-            child: NavigationBar(
-              height: compactLandscape ? 62 : (labelsFit ? 80 : 64),
-              labelBehavior: labelsFit
-                  ? NavigationDestinationLabelBehavior.alwaysShow
-                  : NavigationDestinationLabelBehavior.alwaysHide,
-              selectedIndex: selectedIndex,
-              onDestinationSelected: onDestinationSelected,
-              destinations: destinations,
+            child: SectionSurface(
+              tone: SectionTone.circle,
+              padding: EdgeInsets.zero,
+              radius: const BorderRadius.vertical(top: Radius.circular(20)),
+              blurFixedChrome: true,
+              child: NavigationBar(
+                backgroundColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                height: compactLandscape ? 62 : (labelsFit ? 80 : 64),
+                labelBehavior: labelsFit
+                    ? NavigationDestinationLabelBehavior.alwaysShow
+                    : NavigationDestinationLabelBehavior.alwaysHide,
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onDestinationSelected,
+                destinations: destinations,
+              ),
             ),
           );
         },
@@ -1050,12 +1069,11 @@ class CircleHome extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Hoy',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              const SectionHeading(
+                  title: 'Hoy',
+                  icon: Icons.home_outlined,
+                  tone: SectionTone.circle,
+                  compact: true),
               if (!compact)
                 Text(
                   MaterialLocalizations.of(context)
@@ -1069,9 +1087,7 @@ class CircleHome extends StatelessWidget {
               ],
               if (family) ...[
                 Card(
-                  color: unread > 0
-                      ? colors.tertiaryContainer
-                      : colors.primaryContainer,
+                  color: unread > 0 ? colors.tertiaryContainer : null,
                   child: ListTile(
                     leading: const Icon(Icons.notifications_outlined),
                     title: Text(
@@ -1089,7 +1105,6 @@ class CircleHome extends StatelessWidget {
               if (suiteRole) ...[
                 Text('Círculo activo', style: theme.textTheme.titleSmall),
                 Card(
-                  color: SectionTone.chat.tint(context),
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: colors.surface,
@@ -1111,7 +1126,6 @@ class CircleHome extends StatelessWidget {
                 ),
                 if (onAssistant != null)
                   Card(
-                    color: colors.primaryContainer,
                     child: ListTile(
                       leading: const Icon(Icons.auto_awesome_outlined),
                       title: const Text('Preguntar al asistente'),

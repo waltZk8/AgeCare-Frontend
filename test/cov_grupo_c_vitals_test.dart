@@ -25,7 +25,9 @@ Map<String, dynamic> _row(String type, num value, String unit,
     };
 
 const _forbidden = ApiException(
-    statusCode: 403, code: 'FORBIDDEN', message: 'Sin permiso para este círculo');
+    statusCode: 403,
+    code: 'FORBIDDEN',
+    message: 'Sin permiso para este círculo');
 const _unprocessable = ApiException(
     statusCode: 422, code: 'VALIDATION_ERROR', message: 'Lote rechazado');
 const _serverDown = ApiException(
@@ -80,10 +82,9 @@ class _Adapter implements HttpClientAdapter {
       throw DioException(
           requestOptions: options, type: DioExceptionType.connectionError);
     }
-    return ResponseBody.fromString(jsonEncode(body), status,
-        headers: {
-          Headers.contentTypeHeader: ['application/json']
-        });
+    return ResponseBody.fromString(jsonEncode(body), status, headers: {
+      Headers.contentTypeHeader: ['application/json']
+    });
   }
 
   @override
@@ -106,8 +107,8 @@ void main() {
           tokenStorage: storage,
           dioClient: Dio(BaseOptions(baseUrl: 'https://qa.invalid/api/v1'))
             ..httpClientAdapter = adapter);
-      container =
-          ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
+      container = ProviderContainer(
+          overrides: [apiClientProvider.overrideWithValue(api)]);
       repo = container.read(vitalsRepositoryProvider);
       addTearDown(() {
         container.dispose();
@@ -166,10 +167,10 @@ void main() {
           throwsA(isA<ApiException>()
               .having((e) => e.statusCode, 'statusCode', 403)
               .having((e) => e.message, 'message', 'Sin acceso al círculo')));
-      await expectLater(
-          repo.ingest('pac-1', {}, CancelToken()), throwsA(isA<ApiException>()));
-      await expectLater(
-          repo.membership('pac-1', CancelToken()), throwsA(isA<ApiException>()));
+      await expectLater(repo.ingest('pac-1', {}, CancelToken()),
+          throwsA(isA<ApiException>()));
+      await expectLater(repo.membership('pac-1', CancelToken()),
+          throwsA(isA<ApiException>()));
     });
 
     test('sin conexión se traduce a error de red', () async {
@@ -228,19 +229,16 @@ void main() {
       await mount(t, settle: false);
       await t.pump();
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(
-          t.widget<IconButton>(key('vitals-refresh')).onPressed, isNull);
+      expect(t.widget<IconButton>(key('vitals-refresh')).onPressed, isNull);
       expect(t.widget<TextButton>(key('vitals-history')).onPressed, isNull);
       expect(key('vitals-empty'), findsNothing);
       gate.complete({'items': [], 'has_more': false});
       await t.pumpAndSettle();
       expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(
-          t.widget<IconButton>(key('vitals-refresh')).onPressed, isNotNull);
+      expect(t.widget<IconButton>(key('vitals-refresh')).onPressed, isNotNull);
     });
 
-    testWidgets('cada medición se rotula según su tipo y su origen',
-        (t) async {
+    testWidgets('cada medición se rotula según su tipo y su origen', (t) async {
       repo.fallback = (_, __) => {
             'items': [
               _row('heart_rate', 72, 'bpm', source: 'wearable'),
@@ -271,7 +269,8 @@ void main() {
       expect(key('vitals-empty'), findsNothing);
     });
 
-    testWidgets('actualizar vuelve a consultar y volver al primer plano también',
+    testWidgets(
+        'actualizar vuelve a consultar y volver al primer plano también',
         (t) async {
       await mount(t);
       await t.tap(key('vitals-refresh'));
@@ -320,15 +319,19 @@ void main() {
       expect(bars, ['75.0 bpm', '70.0 bpm', '80.0 bpm']);
       final heartBars = find.byWidgetPredicate(
           (w) => w is Tooltip && (w.message?.contains('bpm') ?? false));
-      double heightOf(int i) => t.getSize(find.descendant(
-          of: heartBars.at(i), matching: find.byType(Container))).height;
+      double heightOf(int i) => t
+          .getSize(find.descendant(
+              of: heartBars.at(i), matching: find.byType(Container)))
+          .height;
       expect([heightOf(0), heightOf(1), heightOf(2)], [36, 8, 64]);
       final stepBars = find.byWidgetPredicate(
           (w) => w is Tooltip && (w.message?.contains('pasos') ?? false));
       expect(stepBars, findsNWidgets(2));
       expect(
-          t.getSize(find.descendant(
-              of: stepBars.first, matching: find.byType(Container))).height,
+          t
+              .getSize(find.descendant(
+                  of: stepBars.first, matching: find.byType(Container)))
+              .height,
           36);
       expect(find.text('Todavía no hay muestras.'), findsNothing);
     });
@@ -345,14 +348,20 @@ void main() {
       await t.tap(key('vitals-history'));
       await t.pumpAndSettle();
       expect(find.text('Página 1'), findsOneWidget);
-      expect(t.widget<TextButton>(find.widgetWithText(TextButton, 'Anterior'))
-          .onPressed, isNull);
+      expect(
+          t
+              .widget<TextButton>(find.widgetWithText(TextButton, 'Anterior'))
+              .onPressed,
+          isNull);
       await t.tap(find.text('Siguiente'));
       await t.pumpAndSettle();
       expect(repo.loads.last, (true, 2));
       expect(find.text('Página 2'), findsOneWidget);
-      expect(t.widget<TextButton>(find.widgetWithText(TextButton, 'Siguiente'))
-          .onPressed, isNull);
+      expect(
+          t
+              .widget<TextButton>(find.widgetWithText(TextButton, 'Siguiente'))
+              .onPressed,
+          isNull);
       await t.tap(find.text('Anterior'));
       await t.pumpAndSettle();
       expect(repo.loads.last, (true, 1));
@@ -404,7 +413,9 @@ void main() {
         (t) async {
       repo.loadResults.add((_, __) => throw StateError('socket'));
       await mount(t);
-      expect(find.text('No pudimos completar la consulta. Reintenta con conexión.'),
+      expect(
+          find.text(
+              'No pudimos completar la consulta. Reintenta con conexión.'),
           findsOneWidget);
       expect(lost, 0);
     });
@@ -443,7 +454,8 @@ void main() {
       repo.membershipError = ApiException.network();
       await mount(t);
       expect(lost, 0);
-      expect(find.text('No pudimos comprobar el acceso. Reintenta con conexión.'),
+      expect(
+          find.text('No pudimos comprobar el acceso. Reintenta con conexión.'),
           findsOneWidget);
     });
 
@@ -459,15 +471,20 @@ void main() {
         await t.pumpAndSettle();
         final batch = repo.ingests.single;
         expect(batch['source'], 'simulator');
-        final readings = (batch['readings'] as List).cast<Map<String, dynamic>>();
+        final readings =
+            (batch['readings'] as List).cast<Map<String, dynamic>>();
         expect(readings, hasLength(12));
         expect(readings.map((r) => r['client_id']).toSet(), hasLength(12));
         expect(
-            readings.where((r) => r['type'] == 'heart_rate').map((r) => r['value']),
+            readings
+                .where((r) => r['type'] == 'heart_rate')
+                .map((r) => r['value']),
             [72, 73, 74, 75]);
-        expect(readings.where((r) => r['type'] == 'spo2').map((r) => r['value']),
+        expect(
+            readings.where((r) => r['type'] == 'spo2').map((r) => r['value']),
             everyElement(98));
-        expect(readings.where((r) => r['type'] == 'steps').map((r) => r['value']),
+        expect(
+            readings.where((r) => r['type'] == 'steps').map((r) => r['value']),
             [1000, 1050, 1100, 1150]);
         final times = readings
             .map((r) => DateTime.parse(r['measured_at'] as String))
@@ -527,8 +544,8 @@ void main() {
         await mount(t);
         await t.tap(key('vitals-simulate'));
         await t.pump();
-        expect(t.widget<ElevatedButton>(key('vitals-simulate')).onPressed,
-            isNull);
+        expect(
+            t.widget<ElevatedButton>(key('vitals-simulate')).onPressed, isNull);
         repo.ingestGate!.complete();
         await t.pumpAndSettle();
         expect(repo.ingests, hasLength(1));
@@ -561,7 +578,8 @@ void main() {
       });
     });
 
-    testWidgets('el historial no ofrece simulación aunque el servidor la permita',
+    testWidgets(
+        'el historial no ofrece simulación aunque el servidor la permita',
         (t) async {
       repo.fallback =
           (_, __) => {'items': [], 'can_simulate': true, 'has_more': false};

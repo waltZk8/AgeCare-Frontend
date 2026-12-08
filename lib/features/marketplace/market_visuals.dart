@@ -1,3 +1,4 @@
+import '../../core/theme/section_widgets.dart';
 import 'package:flutter/material.dart';
 import 'market_controller.dart';
 import 'professional_photo.dart';
@@ -50,87 +51,167 @@ class MarketBadge extends StatelessWidget {
   }
 }
 
-class CaregiverCard extends StatelessWidget {
-  const CaregiverCard(
+List<String> caregiverServices(String text) => text
+    .split(RegExp(r'[,;\n]+'))
+    .map((part) => part.trim())
+    .where((part) => part.isNotEmpty)
+    .toList(growable: false);
+
+class CaregiverServices extends StatelessWidget {
+  const CaregiverServices(this.value, {super.key});
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = caregiverServices(value);
+    if (labels.length < 2) return Text(value);
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final label in labels) MarketBadge(label),
+    ]);
+  }
+}
+
+class CaregiverHeader extends StatelessWidget {
+  const CaregiverHeader(
       {super.key,
       required this.item,
       required this.repository,
-      required this.open,
-      required this.contact});
+      this.avatarPath,
+      this.loadAvatar});
+  final Map<String, dynamic> item;
+  final MarketRepository repository;
+  final String? avatarPath;
+  final bool? loadAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (item['display_name'] as String?)?.trim();
+    final displayName =
+        name == null || name.isEmpty ? 'Perfil sin nombre' : name;
+    final theme = Theme.of(context);
+    final commune = (item['commune'] as String?)?.trim();
+    final years = item['years_experience'];
+    final availability = (item['availability'] as String?)?.trim();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ProfessionalAvatar(
+          key: ValueKey(item['caregiver_id']),
+          repository: repository,
+          path:
+              avatarPath ?? '/caregivers/${item['caregiver_id']}/assets/avatar',
+          name: displayName,
+          load: loadAvatar ?? item['has_avatar'] == true,
+          radius: 42,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(displayName,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: SectionTone.caregivers.accent(context),
+                )),
+            if (commune != null && commune.isNotEmpty)
+              _CaregiverFact(Icons.location_on_outlined, 'Zona: $commune'),
+          ],
+        )),
+      ]),
+      const SizedBox(height: 10),
+      MarketRating(item: item),
+      if (item['featured'] == true) ...[
+        const SizedBox(height: 8),
+        const MarketBadge('Destacada', highlight: true),
+      ],
+      if (years is num)
+        _CaregiverFact(Icons.work_outline, '$years años de experiencia'),
+      if (availability != null && availability.isNotEmpty)
+        _CaregiverFact(
+            Icons.schedule_outlined, 'Disponibilidad: $availability'),
+    ]);
+  }
+}
+
+class _CaregiverFact extends StatelessWidget {
+  const _CaregiverFact(this.icon, this.label);
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExcludeSemantics(
+              child: Icon(icon,
+                  size: 20, color: SectionTone.caregivers.accent(context))),
+          const SizedBox(width: 6),
+          Expanded(child: Text(label)),
+        ]),
+      );
+}
+
+class CaregiverCard extends StatelessWidget {
+  const CaregiverCard({
+    super.key,
+    required this.item,
+    required this.repository,
+    required this.open,
+    required this.contact,
+    this.preview = false,
+  });
   final Map<String, dynamic> item;
   final MarketRepository repository;
   final VoidCallback? open, contact;
+  final bool preview;
+
   @override
   Widget build(BuildContext context) {
-    final name = item['display_name'] as String? ?? 'Perfil sin nombre';
-    return Card(
-        clipBehavior: Clip.antiAlias,
+    final services = (item['services'] as String?)?.trim() ?? '';
+    final body = SectionSurface(
+      tone: SectionTone.caregivers,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        CaregiverHeader(
+            item: item,
+            repository: repository,
+            avatarPath: preview ? '/profile/assets/avatar' : null,
+            loadAvatar: preview ? true : null),
+        if (services.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          CaregiverServices(services),
+        ],
+        const SizedBox(height: 8),
+        const Text('Perfil autodeclarado · Sin verificación profesional'),
+        if (!preview) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton(
+              onPressed: open,
+              style: OutlinedButton.styleFrom(minimumSize: const Size(120, 48)),
+              child: const Text('Ver perfil'),
+            ),
+            FilledButton(
+              key: Key('contact-${item['caregiver_id']}'),
+              onPressed: contact,
+              style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
+              child: const Text('Contactar'),
+            ),
+          ]),
+        ],
+      ]),
+    );
+    if (preview) return body;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Material(
+        type: MaterialType.transparency,
         child: InkWell(
             key: Key('listing-${item['caregiver_id']}'),
+            borderRadius: BorderRadius.circular(16),
             onTap: open,
-            child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ProfessionalAvatar(
-                                key: ValueKey(item['caregiver_id']),
-                                repository: repository,
-                                path:
-                                    '/caregivers/${item['caregiver_id']}/assets/avatar',
-                                name: name,
-                                load: item['has_avatar'] == true,
-                                radius: 32),
-                            const SizedBox(width: 12),
-                            Expanded(
-                                child: Text(name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                            fontWeight: FontWeight.bold)))
-                          ]),
-                      const SizedBox(height: 12),
-                      if (item['featured'] == true)
-                        const Padding(
-                            padding: EdgeInsets.only(bottom: 8),
-                            child: MarketBadge('Destacada', highlight: true)),
-                      if (item['services'] is String)
-                        Text(item['services'] as String,
-                            style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 8),
-                      MarketRating(item: item),
-                      const SizedBox(height: 12),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        if (item['commune'] is String &&
-                            '${item['commune']}'.trim().isNotEmpty)
-                          MarketBadge('Zona: ${item['commune']}'),
-                        if (item['years_experience'] is num)
-                          MarketBadge(
-                              '${item['years_experience']} años de experiencia'),
-                        if (item['availability'] is String &&
-                            '${item['availability']}'.trim().isNotEmpty)
-                          MarketBadge(
-                              'Disponibilidad: ${item['availability']}'),
-                      ]),
-                      const SizedBox(height: 16),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        OutlinedButton(
-                            onPressed: open,
-                            style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(120, 48)),
-                            child: const Text('Ver perfil')),
-                        FilledButton(
-                            key: Key('contact-${item['caregiver_id']}'),
-                            onPressed: contact,
-                            style: FilledButton.styleFrom(
-                                minimumSize: const Size(120, 48)),
-                            child: const Text('Contactar')),
-                      ]),
-                    ]))));
+            child: body),
+      ),
+    );
   }
 }
 

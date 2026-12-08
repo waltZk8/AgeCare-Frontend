@@ -87,8 +87,8 @@ Future<void> _revisar(WidgetTester tester, String code) async {
   await tester.pumpAndSettle();
 }
 
-ElevatedButton _accept(WidgetTester tester) => tester
-    .widget<ElevatedButton>(find.byKey(const Key('invitation-accept')));
+ElevatedButton _accept(WidgetTester tester) =>
+    tester.widget<ElevatedButton>(find.byKey(const Key('invitation-accept')));
 
 void main() {
   testWidgets('al inicio solo ofrece revisar y no muestra vista previa',
@@ -131,7 +131,8 @@ void main() {
     expect(repo.previews, ['012345678901']);
   });
 
-  testWidgets('aceptar envía el código con la ficha esperada y entra al círculo',
+  testWidgets(
+      'aceptar envía el código con la ficha esperada y entra al círculo',
       (tester) async {
     final repo = _FakeCircle();
     await _mount(tester, repo);

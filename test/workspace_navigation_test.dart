@@ -310,8 +310,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('med-plan-tab')), findsOneWidget);
   });
-  testWidgets(
-      'Atrás vuelve del historial de monitoreo a las últimas muestras',
+  testWidgets('Atrás vuelve del historial de monitoreo a las últimas muestras',
       (t) async {
     final router = workspaceRouter(section: 'health');
     addTearDown(router.dispose);
@@ -346,8 +345,7 @@ void main() {
     expect(find.byType(ChatPanel), findsOneWidget);
   });
   for (final role in RoleType.values) {
-    testWidgets(
-        'entrada directa anuncia que Flutter maneja Atrás ${role.name}',
+    testWidgets('entrada directa anuncia que Flutter maneja Atrás ${role.name}',
         (t) async {
       final router = workspaceRouter();
       addTearDown(router.dispose);

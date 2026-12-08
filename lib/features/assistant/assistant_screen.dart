@@ -1,7 +1,7 @@
 import '../../core/diagnostics/usage_events.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/section_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
@@ -20,11 +20,9 @@ final askAssistantProvider = Provider<AskAssistant>((ref) =>
 
 typedef ReadAssistant = Future<Map<String, dynamic>> Function(String path);
 final readAssistantProvider = Provider<ReadAssistant>((ref) => (path) =>
-    guardApiCall(() async => (await ref
-            .read(apiClientProvider)
-            .dio
-            .get<Map<String, dynamic>>(path))
-        .data!));
+    guardApiCall(() async =>
+        (await ref.read(apiClientProvider).dio.get<Map<String, dynamic>>(path))
+            .data!));
 
 /// Registro sobre el que se abre el asistente («Preguntar sobre esto»).
 class AssistantTopic {
@@ -187,8 +185,8 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   }
 
   Future<void> _showPast() async {
-    final data = await _read(
-        '/patients/${widget.patientId}/assistant/conversations');
+    final data =
+        await _read('/patients/${widget.patientId}/assistant/conversations');
     if (data == null) return;
     setState(() => _past = (data['items'] as List? ?? [])
         .whereType<Map<String, dynamic>>()
@@ -196,8 +194,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   }
 
   Future<void> _open(String conversation) async {
-    final data =
-        await _read('/assistant/conversations/$conversation/messages');
+    final data = await _read('/assistant/conversations/$conversation/messages');
     if (data == null) return;
     final items = (data['items'] as List? ?? [])
         .whereType<Map<String, dynamic>>()
@@ -208,10 +205,8 @@ class _AssistantState extends ConsumerState<AssistantScreen>
       _conversationId = conversation;
       _messages
         ..clear()
-        ..addAll(items.map((m) => {
-              'role': '${m['sender']}',
-              'content': '${m['text']}'
-            }));
+        ..addAll(items
+            .map((m) => {'role': '${m['sender']}', 'content': '${m['text']}'}));
       _sources = items.isEmpty
           ? []
           : (items.last['sources'] as List? ?? []).whereType<String>().toList();
@@ -242,14 +237,19 @@ class _AssistantState extends ConsumerState<AssistantScreen>
       }
     });
     final patient = ref.watch(patientDetailProvider(widget.patientId));
-    final background = SectionTone.chat.background(context);
+    final background = SectionTone.assistant.background(context);
     final compactTitle = MediaQuery.sizeOf(context).width < 480 &&
         MediaQuery.textScalerOf(context).scale(22) > 30;
     return Scaffold(
         backgroundColor: background,
         appBar: AppBar(
           backgroundColor: background,
-          title: Text(compactTitle ? 'Asistente' : 'Asistente AgeCare'),
+          title: SectionHeading(
+              title: compactTitle ? 'Asistente' : 'Asistente AgeCare',
+              icon: Icons.auto_awesome_outlined,
+              tone: SectionTone.assistant,
+              compact: true,
+              singleLine: true),
           leading: widget.inSheet ? const CloseButton() : null,
           actions: [
             if (_messages.isNotEmpty)
@@ -309,15 +309,15 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                               for (final row in _past!)
                                 ListTile(
                                     title: Text('${row['title']}'),
-                                    subtitle: Text(
-                                        '${row['last_message_at']}'.split('T').first),
+                                    subtitle: Text('${row['last_message_at']}'
+                                        .split('T')
+                                        .first),
                                     onTap: _busy
                                         ? null
-                                        : () => _open(
-                                            '${row['conversation_id']}')),
+                                        : () =>
+                                            _open('${row['conversation_id']}')),
                               TextButton(
-                                  onPressed: () =>
-                                      setState(() => _past = null),
+                                  onPressed: () => setState(() => _past = null),
                                   child: const Text('Cerrar la lista')),
                             ],
                             if (_about != null)
@@ -358,7 +358,8 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                           : 'Asistente',
                                       child: Card(
                                           color: m['role'] == 'user'
-                                              ? SectionTone.chat.tint(context)
+                                              ? SectionTone.assistant
+                                                  .strongTint(context)
                                               : null,
                                           child: Padding(
                                               padding: const EdgeInsets.all(12),

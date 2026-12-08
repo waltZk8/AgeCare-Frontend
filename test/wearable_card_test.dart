@@ -104,8 +104,7 @@ void main() {
             home: const Scaffold(
                 body: SingleChildScrollView(
                     child: WearableCard(
-                        key: ValueKey('patient'),
-                        patientId: 'patient'))))));
+                        key: ValueKey('patient'), patientId: 'patient'))))));
     await t.pumpAndSettle();
   }
 

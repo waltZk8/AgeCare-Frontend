@@ -134,15 +134,16 @@ void main() {
     });
 
     test('una clave de ayuda mal formada no abre la pantalla de ayuda', () {
-      expect(noticeDestination(_notice('help:../../login', help: true)), isNull);
+      expect(
+          noticeDestination(_notice('help:../../login', help: true)), isNull);
       expect(
           noticeDestination(_notice('HELP:$_helpId', help: true, view: 'chat')),
           isNull);
       expect(noticeDestination({'key': 5, 'help_response': true}), isNull);
       // Con contexto de paciente cae en la sección por defecto del círculo.
       expect(
-          noticeDestination(_notice('help:xyz',
-              help: true, patient: _patient, view: 'chat')),
+          noticeDestination(
+              _notice('help:xyz', help: true, patient: _patient, view: 'chat')),
           '/patients/$_patient?section=chat');
     });
 
@@ -251,8 +252,7 @@ void main() {
     late GoRouter router;
 
     Future<void> mount(WidgetTester t,
-        {SessionController Function()? session,
-        bool settle = true}) async {
+        {SessionController Function()? session, bool settle = true}) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(800, 2400);
       addTearDown(t.view.resetDevicePixelRatio);
@@ -280,12 +280,10 @@ void main() {
                 'Destino: ayuda ${s.pathParameters['key']} círculo ${s.uri.queryParameters['circle']}')),
       ]);
       addTearDown(router.dispose);
-      await t.pumpWidget(ProviderScope(
-          overrides: [
-            sessionProvider.overrideWith(session ?? _Session.new),
-            noticesRepositoryProvider.overrideWithValue(repo),
-          ],
-          child: MaterialApp.router(routerConfig: router)));
+      await t.pumpWidget(ProviderScope(overrides: [
+        sessionProvider.overrideWith(session ?? _Session.new),
+        noticesRepositoryProvider.overrideWithValue(repo),
+      ], child: MaterialApp.router(routerConfig: router)));
       if (settle) await t.pumpAndSettle();
     }
 
@@ -348,8 +346,7 @@ void main() {
       expect(find.text('No tienes avisos disponibles.'), findsOneWidget);
     });
 
-    testWidgets('si falla la carga ofrece reintentar y se recupera',
-        (t) async {
+    testWidgets('si falla la carga ofrece reintentar y se recupera', (t) async {
       repo.loadError = ApiException.network();
       await mount(t);
       expect(find.text('No pudimos actualizar tus avisos.'), findsOneWidget);
@@ -403,8 +400,8 @@ void main() {
       await t.pumpAndSettle();
       expect(repo.reads, ['chat-1']);
       expect(repo.loads, 2);
-      expect(find.text('Destino: círculo $_patient sección chat'),
-          findsOneWidget);
+      expect(
+          find.text('Destino: círculo $_patient sección chat'), findsOneWidget);
       router.pop();
       await t.pumpAndSettle();
       expect(find.textContaining('Leído'), findsOneWidget);
@@ -519,7 +516,8 @@ void main() {
       expect(t.widget<ListTile>(notice('b')).onTap, isNotNull);
     });
 
-    testWidgets('si la cuenta cambia durante la marca no se navega ni se recarga',
+    testWidgets(
+        'si la cuenta cambia durante la marca no se navega ni se recarga',
         (t) async {
       final gate = Completer<void>();
       repo.items = [_notice('a', view: 'marketplace')];

@@ -1,3 +1,4 @@
+import '../../core/theme/section_widgets.dart';
 import '../../core/router/section_back_scope.dart';
 import 'prescription_scan.dart';
 import '../../core/diagnostics/usage_events.dart';
@@ -415,8 +416,11 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
         Expanded(
-            child: Text('Medicamentos',
-                style: Theme.of(context).textTheme.headlineSmall)),
+            child: SectionHeading(
+                title: 'Medicamentos',
+                icon: Icons.medication_outlined,
+                tone: SectionTone.health,
+                compact: true)),
         IconButton(
             key: const Key('med-refresh'),
             tooltip: 'Actualizar medicamentos',

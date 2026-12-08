@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/section_widgets.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/request_id.dart';
 import '../../photos/photos_panel.dart';
@@ -365,10 +366,12 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
             child: Row(children: [
               Expanded(
                 child: widget.sectionSwitch ??
-                    Text(
-                      tight ? 'Chat' : 'Chat del círculo',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                    SectionHeading(
+                      title: tight ? 'Chat' : 'Chat del círculo',
+                      icon: Icons.chat_outlined,
+                      tone: SectionTone.chat,
+                      compact: true,
+                      singleLine: true,
                     ),
               ),
               if (compact && !tight)
@@ -458,7 +461,7 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
                                       color: m.isMine
-                                          ? SectionTone.chat.tint(context)
+                                          ? SectionTone.chat.strongTint(context)
                                           : colors.surface,
                                       border: Border.all(
                                           color: colors.outlineVariant),

@@ -66,16 +66,15 @@ class _Harness {
   }
 }
 
-final _mainButton = find.byWidgetPredicate((w) => w is ButtonStyleButton && w is! TextButton);
+final _mainButton =
+    find.byWidgetPredicate((w) => w is ButtonStyleButton && w is! TextButton);
 
 /// Simula el motor nativo: entrega un evento desde la plataforma hacia Dart.
 Future<void> _nativeEvent(Map<String, Object?> data) async {
   const codec = StandardMethodCodec();
   await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .handlePlatformMessage(
-          'cl.agecare.app/local_speech',
-          codec.encodeMethodCall(MethodCall('event', data)),
-          (ByteData? _) {});
+      .handlePlatformMessage('cl.agecare.app/local_speech',
+          codec.encodeMethodCall(MethodCall('event', data)), (ByteData? _) {});
 }
 
 void main() {
@@ -87,7 +86,11 @@ void main() {
     final calls = <MethodCall>[];
     var localAvailable = true;
     var speechReady = true;
-    var locales = <String>['en_US:English', 'es_ES:Español', 'es_CL:Español Chile'];
+    var locales = <String>[
+      'en_US:English',
+      'es_ES:Español',
+      'es_CL:Español Chile'
+    ];
 
     setUp(() {
       calls.clear();
@@ -116,7 +119,8 @@ void main() {
     });
 
     // Esta prueba va primero: SpeechToText recuerda una inicialización exitosa.
-    test('si el reconocedor no se inicializa falla sin pedir captura', () async {
+    test('si el reconocedor no se inicializa falla sin pedir captura',
+        () async {
       speechReady = false;
       final port = DeviceDictation();
       await expectLater(port.start((_) {}, () {}, () {}), throwsStateError);
@@ -207,8 +211,7 @@ void main() {
       await port.cancel();
     });
 
-    test('si el motor local no está disponible no inicia la captura',
-        () async {
+    test('si el motor local no está disponible no inicia la captura', () async {
       localAvailable = false;
       await expectLater(
           DeviceDictation().start((_) {}, () {}, () {}), throwsStateError);
@@ -249,14 +252,16 @@ void main() {
       expect(find.textContaining('Dictado local no disponible'), findsNothing);
       await t.pump(const Duration(seconds: 2));
       await t.pump();
-      expect(find.textContaining('Dictado local no disponible'), findsOneWidget);
+      expect(
+          find.textContaining('Dictado local no disponible'), findsOneWidget);
       expect(find.text('Dictar mensaje'), findsOneWidget);
       expect(h.draft.text, 'Borrador intacto');
       expect(h.recognizer.cancels, 1);
       await h.unmount(t);
     });
 
-    testWidgets('durante la escucha detener cancela y conserva el texto parcial',
+    testWidgets(
+        'durante la escucha detener cancela y conserva el texto parcial',
         (t) async {
       final h = _Harness();
       await h.mount(t);
@@ -286,7 +291,8 @@ void main() {
       await h.unmount(t);
     });
 
-    testWidgets('descartar el dictado borra el texto reconocido sin tocar el borrador',
+    testWidgets(
+        'descartar el dictado borra el texto reconocido sin tocar el borrador',
         (t) async {
       final h = _Harness();
       h.draft.text = 'Hola';
@@ -306,7 +312,8 @@ void main() {
       await h.unmount(t);
     });
 
-    testWidgets('agregar a un borrador vacío copia el dictado y limpia la vista',
+    testWidgets(
+        'agregar a un borrador vacío copia el dictado y limpia la vista',
         (t) async {
       final h = _Harness();
       await h.mount(t);
@@ -323,8 +330,7 @@ void main() {
       await h.unmount(t);
     });
 
-    testWidgets('al superar el límite conserva el dictado y avisa',
-        (t) async {
+    testWidgets('al superar el límite conserva el dictado y avisa', (t) async {
       final h = _Harness();
       h.draft.text = 'Hola abuela';
       await h.mount(t, limit: 20);
@@ -413,7 +419,8 @@ void main() {
       await h.unmount(t);
     });
 
-    testWidgets('al pasar a segundo plano detiene el dictado activo', (t) async {
+    testWidgets('al pasar a segundo plano detiene el dictado activo',
+        (t) async {
       final h = _Harness();
       await h.mount(t);
       await h.start(t);

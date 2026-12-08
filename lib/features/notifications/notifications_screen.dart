@@ -197,7 +197,7 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
                 Card(
                     color: item['read'] == true
                         ? null
-                        : SectionTone.joy.tint(context),
+                        : SectionTone.joy.strongTint(context),
                     child: ListTile(
                       key: Key('notice-${item['key']}'),
                       leading: Icon(item['read'] == true

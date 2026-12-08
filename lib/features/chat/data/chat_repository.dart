@@ -41,8 +41,9 @@ class ChatMessage {
         canViewAttachment: attachment?['can_view'] == true,
         isAssistant: json['is_assistant'] == true);
   }
-  String get authorLabel =>
-      isAssistant ? '$author · respuesta automática' : '$author · ${role.label}';
+  String get authorLabel => isAssistant
+      ? '$author · respuesta automática'
+      : '$author · ${role.label}';
 }
 
 class ChatPage {
@@ -55,10 +56,14 @@ class CircleMember {
   final String name;
   final RoleType role;
   final bool isOwner;
+
+  /// Solo llega si quien consulta puede sacar a esta persona.
+  final String? memberId;
   CircleMember.fromJson(Map<String, dynamic> json)
       : name = json['full_name'] as String,
         role = RoleType.fromApi(json['role'] as String),
-        isOwner = json['is_owner'] == true;
+        isOwner = json['is_owner'] == true,
+        memberId = json['member_id'] as String?;
 }
 
 abstract interface class ChatRepository {

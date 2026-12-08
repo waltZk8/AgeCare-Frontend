@@ -1,3 +1,4 @@
+import '../../core/theme/section_widgets.dart';
 import '../../core/router/section_back_scope.dart';
 import 'dart:async';
 import '../assistant/ask_about_button.dart';
@@ -239,8 +240,11 @@ class _VitalsState extends ConsumerState<VitalsPanel>
         child: ListView(padding: const EdgeInsets.all(20), children: [
           Row(children: [
             Expanded(
-                child: Text('Monitoreo de prueba',
-                    style: Theme.of(context).textTheme.headlineSmall)),
+                child: SectionHeading(
+                    title: 'Monitoreo de prueba',
+                    icon: Icons.monitor_heart_outlined,
+                    tone: SectionTone.health,
+                    compact: true)),
             IconButton(
                 key: const Key('vitals-refresh'),
                 tooltip: 'Actualizar monitoreo',

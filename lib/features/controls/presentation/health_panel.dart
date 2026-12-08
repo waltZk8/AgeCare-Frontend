@@ -94,7 +94,7 @@ class _HealthState extends State<HealthPanel> {
                   avatar: Icon(icon, size: 18),
                   label: Text(label),
                   selected: section == index,
-                  selectedColor: SectionTone.health.tint(context),
+                  selectedColor: SectionTone.health.strongTint(context),
                   onSelected: (_) => select(index),
                 ),
               if (widget.role != null && widget.role != RoleType.elder)
@@ -105,7 +105,8 @@ class _HealthState extends State<HealthPanel> {
                       context.push('/patients/${widget.patientId}/$view'),
                   itemBuilder: (_) => const [
                     PopupMenuItem(
-                        value: 'dose-alerts', child: Text('Alertas de cuidado')),
+                        value: 'dose-alerts',
+                        child: Text('Alertas de cuidado')),
                     PopupMenuItem(
                         value: 'care-notes',
                         child: Text('Incidentes y relevo')),

@@ -32,16 +32,27 @@ class RecoveredPhoto {
 
 final recoveredPhotoProvider = StateProvider<RecoveredPhoto?>((_) => null);
 
+typedef PhotoRecoveryResult = ({RecoveredPhoto? photo, bool interrupted});
+Future<PhotoRecoveryResult>? _startupRecovery;
+
+/// Starts once without delaying the first frame. Photo actions wait for it
+/// before creating a new picker destination.
+Future<PhotoRecoveryResult> initializePhotoRecovery() =>
+    _startupRecovery ??= recoverAndroidPhoto().whenComplete(() {
+      _startupRecovery = null;
+    });
+
 /// Android returns the file separately from the originating Flutter route.
-Future<({RecoveredPhoto? photo, bool interrupted})> recoverAndroidPhoto(
-    {ImagePicker? picker}) async {
+Future<PhotoRecoveryResult> recoverAndroidPhoto({ImagePicker? picker}) async {
   if (!_android) return (photo: null, interrupted: false);
   var interrupted = false;
   try {
-    final result = await (picker ?? ImagePicker()).retrieveLostData();
+    const wait = Duration(seconds: 8);
+    final result =
+        await (picker ?? ImagePicker()).retrieveLostData().timeout(wait);
     interrupted = !result.isEmpty;
-    final marker = await _store.read(key: _key);
-    await _store.delete(key: _key);
+    final marker = await _store.read(key: _key).timeout(wait);
+    await _store.delete(key: _key).timeout(wait);
     final file = result.files?.firstOrNull ?? result.file;
     if (file != null && marker != null) {
       final data = jsonDecode(marker);
@@ -84,6 +95,7 @@ bool _pickerActive = false;
 /// An OCR capture must never inherit a chat/gallery recovery destination.
 /// Only transient routing metadata is removed; no image or user record is deleted.
 Future<T> privatePhotoCapture<T>(Future<T> Function() capture) async {
+  if (_startupRecovery case final pending?) await pending;
   if (_pickerActive) {
     throw const FormatException('Ya hay una selección de foto en curso.');
   }
@@ -106,6 +118,7 @@ Future<T> privatePhotoCapture<T>(Future<T> Function() capture) async {
 }
 
 Future<Uint8List?> pickNativePhoto({PhotoDestination? destination}) async {
+  if (_startupRecovery case final pending?) await pending;
   if (_pickerActive) {
     throw const FormatException('Ya hay una selección de foto en curso.');
   }
@@ -154,6 +167,12 @@ bool hasCircleRecovery(WidgetRef ref, String patient, String panel) {
 
 Future<Uint8List?> chooseCirclePhoto(
     WidgetRef ref, String patient, String panel, PhotoPickerAction pick) async {
+  final original = photoDestination(ref, patient, panel);
+  if (_startupRecovery case final pending?) await pending;
+  if (!ref.context.mounted ||
+      photoDestination(ref, patient, panel) != original) {
+    return null;
+  }
   final destination = photoDestination(ref, patient, panel);
   final recovered = ref.read(recoveredPhotoProvider);
   if (canRestorePhoto(recovered, destination)) {

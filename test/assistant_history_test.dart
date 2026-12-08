@@ -10,31 +10,36 @@ import 'package:agecare_app/features/patients/presentation/providers/patients_pr
 void main() {
   Future<void> mount(WidgetTester t, List<Map<String, dynamic>> requests,
       {AssistantTopic? about}) async {
-    await t.pumpWidget(ProviderScope(overrides: [
-      patientDetailProvider('qa').overrideWith((_) async => PatientModel(
-          id: 'qa', fullName: 'Persona ficticia', birthDate: DateTime(1950))),
-      askAssistantProvider.overrideWithValue((_, message, cancel) async {
-        requests.add(message);
-        return {'answer': 'Respuesta de prueba', 'conversation_id': 'c-1'};
-      }),
-      readAssistantProvider.overrideWithValue((path) async => path
-              .endsWith('/conversations')
-          ? {
-              'items': [
-                {
-                  'conversation_id': 'c-9',
-                  'title': 'Tomas de ayer',
-                  'last_message_at': '2026-12-06T10:00:00-03:00'
-                }
-              ]
-            }
-          : {
-              'items': [
-                {'sender': 'user', 'text': 'Pregunta guardada'},
-                {'sender': 'assistant', 'text': 'Respuesta guardada'}
-              ]
-            })
-    ], child: MaterialApp(home: AssistantScreen(patientId: 'qa', about: about))));
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          patientDetailProvider('qa').overrideWith((_) async => PatientModel(
+              id: 'qa',
+              fullName: 'Persona ficticia',
+              birthDate: DateTime(1950))),
+          askAssistantProvider.overrideWithValue((_, message, cancel) async {
+            requests.add(message);
+            return {'answer': 'Respuesta de prueba', 'conversation_id': 'c-1'};
+          }),
+          readAssistantProvider
+              .overrideWithValue((path) async => path.endsWith('/conversations')
+                  ? {
+                      'items': [
+                        {
+                          'conversation_id': 'c-9',
+                          'title': 'Tomas de ayer',
+                          'last_message_at': '2026-12-06T10:00:00-03:00'
+                        }
+                      ]
+                    }
+                  : {
+                      'items': [
+                        {'sender': 'user', 'text': 'Pregunta guardada'},
+                        {'sender': 'assistant', 'text': 'Respuesta guardada'}
+                      ]
+                    })
+        ],
+        child:
+            MaterialApp(home: AssistantScreen(patientId: 'qa', about: about))));
     await t.pumpAndSettle();
   }
 

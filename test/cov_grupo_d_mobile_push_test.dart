@@ -15,7 +15,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _pendingDeletion = '!pending-token-deletion';
-const _localChannel = MethodChannel('dexterous.com/flutter/local_notifications');
+const _localChannel =
+    MethodChannel('dexterous.com/flutter/local_notifications');
 
 /// Puerto de prueba: registra eventos y deja controlar cada respuesta.
 class _Port implements MobilePushPort {
@@ -225,7 +226,8 @@ void main() {
       expect(rig.push.permissionBlocked, isTrue);
       expect(rig.push.preferred, isTrue);
       expect(rig.push.active, isFalse);
-      expect(rig.events, containsAll(['permission', 'unregister', 'delete-local']));
+      expect(rig.events,
+          containsAll(['permission', 'unregister', 'delete-local']));
       expect(rig.push.message, isNull);
 
       rig.port.granted = true;
@@ -254,7 +256,8 @@ void main() {
       expect(rig.push.active, isFalse);
     });
 
-    test('los errores de los flujos no tumban el servicio y sí se atienden '
+    test(
+        'los errores de los flujos no tumban el servicio y sí se atienden '
         'renovación, aviso y toque', () async {
       final rig = _Rig()..saved = 'qa';
       addTearDown(rig.push.dispose);
@@ -363,7 +366,8 @@ void main() {
       final dio = Dio();
       dio.interceptors.add(InterceptorsWrapper(
           onRequest: (request, handler) => handler.reject(DioException(
-              requestOptions: request, type: DioExceptionType.connectionError))));
+              requestOptions: request,
+              type: DioExceptionType.connectionError))));
       final client = ApiClient(dioClient: dio);
       final container = ProviderContainer(overrides: [
         apiClientProvider.overrideWithValue(client),
@@ -388,7 +392,8 @@ void main() {
       expect(native.calls, isEmpty);
     });
 
-    test('inicializar crea los canales de ayuda y novedades; sin Firebase falla',
+    test(
+        'inicializar crea los canales de ayuda y novedades; sin Firebase falla',
         () async {
       _asAndroid();
       final native = _installNative();

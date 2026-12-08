@@ -74,8 +74,8 @@ void main() {
     });
 
     test('copyWith cambia solo lo pedido y nunca el id ni el correo', () {
-      const user = UserModel(
-          id: 'u-1', fullName: 'Persona', email: 'p@example.invalid');
+      const user =
+          UserModel(id: 'u-1', fullName: 'Persona', email: 'p@example.invalid');
       final copy = user.copyWith(fullName: 'Nuevo Nombre', phone: '555');
       expect(copy.fullName, 'Nuevo Nombre');
       expect(copy.phone, '555');
@@ -98,8 +98,10 @@ void main() {
       expect(a, isNot(a.copyWith(phone: '1')));
       expect(a, isNot(a.copyWith(avatarUrl: 'u')));
       expect(a, isNot(a.copyWith(locale: 'en')));
-      expect(a, isNot(const UserModel(id: '2', fullName: 'A', email: 'a@x.invalid')));
-      expect(a, isNot(const UserModel(id: '1', fullName: 'A', email: 'z@x.invalid')));
+      expect(a,
+          isNot(const UserModel(id: '2', fullName: 'A', email: 'a@x.invalid')));
+      expect(a,
+          isNot(const UserModel(id: '1', fullName: 'A', email: 'z@x.invalid')));
       // ignore: unrelated_type_equality_checks
       expect(a == 'texto', isFalse);
       expect({a: 1}.containsKey(b), isTrue);
@@ -159,8 +161,7 @@ void main() {
 
     test('faltan campos obligatorios: falla', () {
       expect(
-          () => PatientMemberModel.fromJson(
-              {'user_id': 'u', 'role': 'family'}),
+          () => PatientMemberModel.fromJson({'user_id': 'u', 'role': 'family'}),
           throwsA(isA<TypeError>()));
     });
   });
@@ -184,8 +185,8 @@ void main() {
     testWidgets('cambia el texto según el título recibido', (tester) async {
       await tester.pumpWidget(const MaterialApp(
           home: PlaceholderTab(title: 'Marketplace', icon: Icons.store)));
-      expect(find.text('Marketplace llega en un próximo sprint'),
-          findsOneWidget);
+      expect(
+          find.text('Marketplace llega en un próximo sprint'), findsOneWidget);
       expect(find.byIcon(Icons.store), findsOneWidget);
     });
   });
@@ -208,8 +209,7 @@ void main() {
       expect(await deviceStorage.read(key: 'otra'), 'x');
     });
 
-    test('usa almacenamiento cifrado con el archivo compartido de Android',
-        () {
+    test('usa almacenamiento cifrado con el archivo compartido de Android', () {
       final options = deviceStorage.aOptions.toMap();
       expect(options['encryptedSharedPreferences'], 'true');
       expect(options['sharedPreferencesName'], 'agecare_photo_picker');

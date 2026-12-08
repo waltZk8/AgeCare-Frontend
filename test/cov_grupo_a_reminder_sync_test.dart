@@ -317,8 +317,8 @@ void main() {
           'expires_at': '2026-12-05T08:00:00Z',
         }),
       });
-      await expectLater(SecureReminderSyncStore().read(),
-          throwsA(isA<FormatException>()));
+      await expectLater(
+          SecureReminderSyncStore().read(), throwsA(isA<FormatException>()));
     });
   });
 

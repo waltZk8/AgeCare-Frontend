@@ -37,7 +37,8 @@ void main() {
         ),
       ));
       expect(find.text('Registrar'), findsOneWidget);
-      expect(find.textContaining('Para urgencias, usa los canales de emergencia'),
+      expect(
+          find.textContaining('Para urgencias, usa los canales de emergencia'),
           findsOneWidget);
 
       for (final title in [
@@ -132,8 +133,8 @@ void main() {
       await tester.tap(cards().at(index));
       await tester.pump();
       return tester
-          .widget<Text>(find
-              .descendant(of: cards().at(index), matching: find.byType(Text)))
+          .widget<Text>(find.descendant(
+              of: cards().at(index), matching: find.byType(Text)))
           .data!;
     }
 
@@ -170,8 +171,9 @@ void main() {
       expect(find.text('Volver a tapar las cartas'), findsOneWidget);
       expect(find.text('0 de 3 parejas'), findsOneWidget);
       // Con dos cartas vueltas, las demás no responden.
-      final blocked = cards().evaluate().map((e) =>
-          (e.widget as OutlinedButton).onPressed == null);
+      final blocked = cards()
+          .evaluate()
+          .map((e) => (e.widget as OutlinedButton).onPressed == null);
       expect(blocked.every((b) => b), isTrue);
       await tester.tap(find.text('Volver a tapar las cartas'));
       await tester.pump();
@@ -188,7 +190,8 @@ void main() {
       final matched = <int>{};
       var pairs = 0;
       while (pairs < 3) {
-        final i = List.generate(6, (n) => n).firstWhere((n) => !matched.contains(n));
+        final i =
+            List.generate(6, (n) => n).firstWhere((n) => !matched.contains(n));
         final symbol = await reveal(tester, i);
         var found = false;
         for (var j = i + 1; j < 6 && !found; j++) {

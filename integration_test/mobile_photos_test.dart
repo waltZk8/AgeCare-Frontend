@@ -122,8 +122,9 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
         overrides: [
-          photoPickerProvider.overrideWithValue(({destination}) async => base64Decode(
-              'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='))
+          photoPickerProvider.overrideWithValue(({destination}) async =>
+              base64Decode(
+                  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUrG1nwAaYsIoOWgkA6UABNdrOqTwAAAAASUVORK5CYII='))
         ],
         child: const AgeCareApp()));
     await login(tester, 'family');

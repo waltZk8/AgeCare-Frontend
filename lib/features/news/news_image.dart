@@ -16,7 +16,7 @@ class _NewsImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final override = ref.watch(newsImageSourceProvider);
     final placeholder = ColoredBox(
-      color: _NewsColors.cream,
+      color: _newsFill(context, _NewsColors.cream),
       child: Center(
         child: ExcludeSemantics(child: _NewsCategoryIcon(item.category)),
       ),

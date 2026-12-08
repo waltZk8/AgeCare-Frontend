@@ -23,9 +23,8 @@ import 'features/elder_pairing/pairing_repository.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'core/theme/app_theme.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  unawaited(initializeReminderWork().catchError((Object _) {}));
   FlutterError.onError = (details) {
     AppDiagnostics.record(DiagnosticKind.frameworkError);
     if (kDebugMode) {
@@ -36,16 +35,16 @@ Future<void> main() async {
     AppDiagnostics.record(DiagnosticKind.platformError);
     return true;
   };
-  final recovery = await recoverAndroidPhoto();
-  runApp(ProviderScope(
-      overrides: [recoveredPhotoProvider.overrideWith((_) => recovery.photo)],
-      child: AgeCareApp(
-          pickerInterrupted: recovery.interrupted && recovery.photo == null)));
+  final recovery = initializePhotoRecovery();
+  runApp(ProviderScope(child: AgeCareApp(startupRecovery: recovery)));
+  unawaited(initializeReminderWork().catchError((Object _) {}));
 }
 
 class _InterruptedPickerNotice extends StatefulWidget {
   final Widget child;
-  const _InterruptedPickerNotice({required this.child});
+  final bool interrupted;
+  const _InterruptedPickerNotice(
+      {required this.child, required this.interrupted});
   @override
   State<_InterruptedPickerNotice> createState() => _InterruptedPickerState();
 }
@@ -54,7 +53,7 @@ class _InterruptedPickerState extends State<_InterruptedPickerNotice> {
   bool visible = true;
   @override
   Widget build(BuildContext context) => Column(children: [
-        if (visible)
+        if (widget.interrupted && visible)
           Material(
               child: SafeArea(
                   bottom: false,
@@ -71,7 +70,9 @@ class _InterruptedPickerState extends State<_InterruptedPickerNotice> {
 
 class AgeCareApp extends ConsumerStatefulWidget {
   final bool pickerInterrupted;
-  const AgeCareApp({super.key, this.pickerInterrupted = false});
+  final Future<PhotoRecoveryResult>? startupRecovery;
+  const AgeCareApp(
+      {super.key, this.pickerInterrupted = false, this.startupRecovery});
 
   @override
   ConsumerState<AgeCareApp> createState() => _AgeCareAppState();
@@ -87,11 +88,29 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
   StreamSubscription<void>? _careTaps;
   StreamSubscription<void>? _helpTaps;
   bool _takingCareTap = false;
+  bool _pickerInterrupted = false;
+
+  Future<void> _restorePhoto(Future<PhotoRecoveryResult> pending) async {
+    final result = await pending;
+    if (!mounted) return;
+    if (result.photo case final photo?) {
+      final session = ref.read(sessionProvider);
+      if (session.isLoading ||
+          session.valueOrNull?.id == photo.destination.user) {
+        ref.read(recoveredPhotoProvider.notifier).state = photo;
+      }
+    } else if (result.interrupted) {
+      setState(() => _pickerInterrupted = true);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.startupRecovery case final pending?) {
+      unawaited(_restorePhoto(pending));
+    }
     final local = ref.read(localNoticesProvider);
     _push = ref.read(mobilePushProvider);
     _router = ref.read(routerProvider);
@@ -281,9 +300,10 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
                 textScaler:
                     MinimumTextScaler(media.textScaler, preferences.scale),
                 highContrast: media.highContrast || preferences.highContrast),
-            child: widget.pickerInterrupted
-                ? _InterruptedPickerNotice(child: child!)
-                : child!);
+            child: _InterruptedPickerNotice(
+              interrupted: widget.pickerInterrupted || _pickerInterrupted,
+              child: child!,
+            ));
       },
       routerConfig: router,
     );

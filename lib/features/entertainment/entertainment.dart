@@ -1,3 +1,4 @@
+import '../../core/theme/section_widgets.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -50,55 +51,61 @@ class EntertainmentHub extends ConsumerWidget {
         Activity.values[dailyIndex(DateTime.now(), Activity.values.length)];
 
     void openGame(Activity activity) => _open(context, _ActivityPage(activity));
-    return _LeisureViewport(builder: (context, width) {
-      final cardWidth = width >= 700 ? (width - 14) / 2 : width;
-      return [
-        const _LeisureHeading('Juegos'),
-        const Text('Elige una actividad y juega a tu ritmo.'),
-        const SizedBox(height: 8),
-        _LiveText(progress.loading
-            ? 'Cargando estrellas…'
-            : 'Estrellas: ${progress.stars} ⭐'),
-        if (progress.storageFailed)
-          const Text('No pudimos guardar el progreso en este dispositivo.'),
-        const SizedBox(height: 16),
-        _ActivityCard(
-          title: 'Juego del día',
-          description: '${daily.emoji} ${daily.title}',
-          emoji: '⭐',
-          difficulty: daily.difficulty,
-          featured: true,
-          onTap: () => openGame(daily),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 14,
-          runSpacing: 14,
-          children: [
-            SizedBox(
-              width: cardWidth,
-              child: _ActivityCard(
-                title: 'Chistes',
-                description: 'Escucha o lee un chiste con Don Chispa.',
-                emoji: '🎤',
-                onTap: () => _open(context, const _JokesPage()),
-              ),
+    return _LeisureViewport(
+        themed: true,
+        builder: (context, width) {
+          final cardWidth = width >= 700 ? (width - 14) / 2 : width;
+          return [
+            const SectionHeading(
+                title: 'Juegos',
+                icon: Icons.sports_esports_outlined,
+                tone: SectionTone.joy,
+                compact: true),
+            const Text('Elige una actividad y juega a tu ritmo.'),
+            const SizedBox(height: 8),
+            _LiveText(progress.loading
+                ? 'Cargando estrellas…'
+                : 'Estrellas: ${progress.stars} ⭐'),
+            if (progress.storageFailed)
+              const Text('No pudimos guardar el progreso en este dispositivo.'),
+            const SizedBox(height: 16),
+            _ActivityCard(
+              title: 'Juego del día',
+              description: '${daily.emoji} ${daily.title}',
+              emoji: '⭐',
+              difficulty: daily.difficulty,
+              featured: true,
+              onTap: () => openGame(daily),
             ),
-            for (final activity in Activity.values)
-              SizedBox(
-                width: cardWidth,
-                child: _ActivityCard(
-                  title: activity.title,
-                  description: activity.description,
-                  emoji: activity.emoji,
-                  difficulty: activity.difficulty,
-                  onTap: () => openGame(activity),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                SizedBox(
+                  width: cardWidth,
+                  child: _ActivityCard(
+                    title: 'Chistes',
+                    description: 'Escucha o lee un chiste con Don Chispa.',
+                    emoji: '🎤',
+                    onTap: () => _open(context, const _JokesPage()),
+                  ),
                 ),
-              ),
-          ],
-        ),
-      ];
-    });
+                for (final activity in Activity.values)
+                  SizedBox(
+                    width: cardWidth,
+                    child: _ActivityCard(
+                      title: activity.title,
+                      description: activity.description,
+                      emoji: activity.emoji,
+                      difficulty: activity.difficulty,
+                      onTap: () => openGame(activity),
+                    ),
+                  ),
+              ],
+            ),
+          ];
+        });
   }
 }
 
@@ -119,18 +126,27 @@ class _ActivityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final strong = MediaQuery.highContrastOf(context);
+    final fill =
+        featured && !strong ? SectionTone.joy.tint(context) : colors.surface;
+    final ink = SectionTone.readableOn(colors.onSurface, fill);
+    final secondary = SectionTone.readableOn(colors.onSurfaceVariant, fill);
     return Semantics(
       button: true,
       child: Material(
-        color: featured ? _gold : _white,
+        color: fill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: featured ? const Color(0xffd9a300) : _border),
+          side: BorderSide(
+            color: strong ? colors.onSurface : colors.outlineVariant,
+            width: strong ? 2 : 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          focusColor: _paleTeal,
+          focusColor: SectionTone.joy.accent(context).withValues(alpha: .16),
           splashFactory: MediaQuery.disableAnimationsOf(context)
               ? NoSplash.splashFactory
               : null,
@@ -142,8 +158,8 @@ class _ActivityCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ExcludeSemantics(
-                      child:
-                          Text(emoji, style: _leisureText(context, size: 24))),
+                      child: Text(emoji,
+                          style: _leisureText(context, size: 24, color: ink))),
                   const SizedBox(width: 12),
                   Expanded(
                       child: Column(
@@ -151,22 +167,25 @@ class _ActivityCard extends StatelessWidget {
                     children: [
                       Text(title,
                           style: _leisureText(context,
-                              size: 24, weight: FontWeight.w800)),
+                              size: 24,
+                              weight: FontWeight.w800,
+                              color:
+                                  SectionTone.joy.accent(context, on: fill))),
                       const SizedBox(height: 4),
                       Text(description,
-                          style: _leisureText(context, color: _muted)),
+                          style: _leisureText(context, color: secondary)),
                       if (difficulty case final stars?)
                         Semantics(
                           label: 'Dificultad $stars de 3',
                           excludeSemantics: true,
                           child: Text('★' * stars + '☆' * (3 - stars),
                               style: _leisureText(context,
-                                  weight: FontWeight.w800)),
+                                  weight: FontWeight.w800, color: ink)),
                         ),
                     ],
                   )),
-                  const ExcludeSemantics(
-                      child: Icon(Icons.chevron_right, color: _ink)),
+                  ExcludeSemantics(
+                      child: Icon(Icons.chevron_right, color: ink)),
                 ],
               ),
             ),
@@ -213,19 +232,23 @@ class _LeisureScaffold extends StatelessWidget {
 }
 
 class _LeisureViewport extends StatelessWidget {
-  const _LeisureViewport({required this.builder});
+  const _LeisureViewport({required this.builder, this.themed = false});
+  final bool themed;
   final List<Widget> Function(BuildContext, double) builder;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: _cream,
+        color: themed ? SectionTone.joy.background(context) : _cream,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
             child: LayoutBuilder(builder: (context, limits) {
               return DefaultTextStyle(
-                style: _leisureText(context),
+                style: _leisureText(context,
+                    color: themed
+                        ? Theme.of(context).colorScheme.onSurface
+                        : _ink),
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
                   children: builder(context, limits.maxWidth - 24),

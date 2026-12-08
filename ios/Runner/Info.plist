@@ -5,7 +5,11 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Con tu permiso, AgeCare comparte con Spike los pasos y el pulso de Salud para incorporarlos a la ficha vinculada.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Grabar una nota de voz que tú decidas enviar a tu círculo de cuidado.</string>
+	<string>Grabar una nota de voz o dictar un mensaje que tú decidas enviar a tu círculo de cuidado.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Convertir en texto lo que decidas dictar. Puedes revisar el mensaje antes de enviarlo.</string>
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Seleccionar una foto para compartirla con tu círculo de cuidado.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -54,7 +58,7 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>AgeCare usa la cámara solo para leer el código QR que te muestra tu familia.</string>
+	<string>Usar la cámara para vincular un círculo con QR, digitalizar una receta o tomar una foto que decidas compartir.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

@@ -74,8 +74,8 @@ Future<_FakeCircle> _mount(
   await tester.pumpWidget(ProviderScope(
     overrides: [
       circleRepositoryProvider.overrideWithValue(circle),
-      patientDetailProvider('p1')
-          .overrideWith((_) => patient == null ? Future.value(_patient()) : patient()),
+      patientDetailProvider('p1').overrideWith(
+          (_) => patient == null ? Future.value(_patient()) : patient()),
       myPatientsProvider.overrideWith((_) async => [
             PatientModel(
                 id: 'p1',
@@ -217,7 +217,8 @@ void main() {
       await escribir(tester, 'persona@example.invalid');
       expect(drafts.last, isTrue);
       await enviar(tester);
-      expect(repo.sent.single, ('p1', 'persona@example.invalid', RoleType.caregiver));
+      expect(repo.sent.single,
+          ('p1', 'persona@example.invalid', RoleType.caregiver));
       expect(find.textContaining('Se aceptó el envío de la invitación'),
           findsOneWidget);
       expect(
@@ -272,8 +273,7 @@ void main() {
       await _mount(tester, owner: true, repo: repo);
       await escribir(tester, 'persona@example.invalid');
       await enviar(tester);
-      expect(find.text('Esa persona ya pertenece al círculo.'),
-          findsOneWidget);
+      expect(find.text('Esa persona ya pertenece al círculo.'), findsOneWidget);
       // El correo se conserva para poder corregirlo.
       expect(find.text('persona@example.invalid'), findsOneWidget);
     });

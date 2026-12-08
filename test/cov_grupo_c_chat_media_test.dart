@@ -77,8 +77,8 @@ class _Media implements ChatMediaRepository {
   CancelToken? loadToken;
 
   @override
-  Future<Uint8List> load(String patientId, String messageId, String mime,
-      CancelToken cancel) {
+  Future<Uint8List> load(
+      String patientId, String messageId, String mime, CancelToken cancel) {
     loads.add([patientId, messageId, mime]);
     loadToken = cancel;
     if (loadError != null) return Future.error(loadError!);
@@ -126,16 +126,16 @@ void _mockAudioAndFiles() {
   messenger.setMockStreamHandler(
       const EventChannel('xyz.luan/audioplayers.global/events'),
       MockStreamHandler.inline(onListen: (_, __) {}));
-  messenger.setMockMethodCallHandler(const MethodChannel('xyz.luan/audioplayers'),
-      (call) async {
+  messenger.setMockMethodCallHandler(
+      const MethodChannel('xyz.luan/audioplayers'), (call) async {
     _audioCalls.add(call);
     final id = (call.arguments as Map)['playerId'] as String;
     if (call.method == 'create') {
       messenger.setMockStreamHandler(
           EventChannel('xyz.luan/audioplayers/events/$id'),
           MockStreamHandler.inline(onListen: (_, sink) {
-            _sinks[id] = sink;
-          }));
+        _sinks[id] = sink;
+      }));
     }
     if (call.method == 'setSourceUrl') {
       _sinks[id]?.success({'event': 'audio.onPrepared', 'value': true});
@@ -152,8 +152,8 @@ void _mockAudioAndFiles() {
 /// Deja avanzar la entrada/salida real (archivos) y los microtareas simulados.
 Future<void> _settleIo(WidgetTester t, {int rounds = 6}) async {
   for (var i = 0; i < rounds; i++) {
-    await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await t
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await t.pump();
   }
 }
@@ -163,8 +163,8 @@ Future<void> _settleIo(WidgetTester t, {int rounds = 6}) async {
 Future<void> _spin(WidgetTester t) async {
   for (var i = 0; i < 4; i++) {
     await t.pump();
-    await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)));
+    await t
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
   }
   await t.pump();
 }
@@ -180,10 +180,12 @@ Future<ProviderContainer> _boot(WidgetTester t, _Media media,
   return container;
 }
 
-Widget _app(ProviderContainer container, Widget child) =>
+Widget _app(
+        ProviderContainer container, Widget child) =>
     UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: child))));
+        child: MaterialApp(
+            home: Scaffold(body: SingleChildScrollView(child: child))));
 
 ChatMessage _message(String kind) => ChatMessage(
     id: 'msg-$kind',
@@ -381,7 +383,8 @@ void main() {
       await unmount(t);
     });
 
-    testWidgets('si el círculo retira el acceso la nota se borra y no se reenvía',
+    testWidgets(
+        'si el círculo retira el acceso la nota se borra y no se reenvía',
         (t) async {
       await mount(t);
       await record(t);
@@ -464,7 +467,8 @@ void main() {
       await unmount(t);
     });
 
-    testWidgets('cerrar sesión cancela el envío en curso y cierra el compositor',
+    testWidgets(
+        'cerrar sesión cancela el envío en curso y cierra el compositor',
         (t) async {
       final session = _Session();
       await mount(t, session: session);
@@ -493,9 +497,9 @@ void main() {
       await _spin(t);
       await t.tap(find.text('Escuchar'));
       await _settleIo(t);
-      final source =
-          _audioCalls.lastWhere((c) => c.method == 'setSourceUrl').arguments
-              as Map;
+      final source = _audioCalls
+          .lastWhere((c) => c.method == 'setSourceUrl')
+          .arguments as Map;
       expect(source['url'], endsWith('voice.wav'));
       expect(source['url'], startsWith(_cache.path));
       expect(source['mimeType'], 'audio/wav');
@@ -560,8 +564,7 @@ void main() {
                       ? Builder(
                           builder: (context) => TextButton(
                               onPressed: () => showDialog<void>(
-                                  context: context,
-                                  builder: (_) => attachment),
+                                  context: context, builder: (_) => attachment),
                               child: const Text('abrir')))
                       : SingleChildScrollView(child: attachment)))));
       if (dialog) {
@@ -600,7 +603,8 @@ void main() {
           dialog: true, loadError: ApiException.network());
       await t.pump();
       expect(
-          find.text('No se pudo abrir el adjunto. Revisa tu acceso y conexión.'),
+          find.text(
+              'No se pudo abrir el adjunto. Revisa tu acceso y conexión.'),
           findsOneWidget);
       expect(find.byType(Image), findsNothing);
       await unmount(t);
@@ -683,9 +687,9 @@ void main() {
       await t.pump();
       await t.tap(find.text('Escuchar'));
       await _settleIo(t);
-      final source =
-          _audioCalls.lastWhere((c) => c.method == 'setSourceUrl').arguments
-              as Map;
+      final source = _audioCalls
+          .lastWhere((c) => c.method == 'setSourceUrl')
+          .arguments as Map;
       expect(source['url'], endsWith('voice.mp3'));
       expect(source['mimeType'], 'audio/mpeg');
       expect(find.text('No se pudo reproducir el audio.'), findsNothing);

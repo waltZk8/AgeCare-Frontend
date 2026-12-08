@@ -1,3 +1,4 @@
+import '../../core/theme/section_widgets.dart';
 import '../moderation/report_action.dart';
 import '../../core/router/section_back_scope.dart';
 import '../../core/diagnostics/usage_events.dart';
@@ -412,8 +413,11 @@ class _PhotosState extends ConsumerState<PhotosPanel>
             child: ListView(padding: const EdgeInsets.all(20), children: [
           Row(children: [
             Expanded(
-                child: Text(_title,
-                    style: Theme.of(context).textTheme.headlineSmall)),
+                child: SectionHeading(
+                    title: _title,
+                    icon: Icons.photo_library_outlined,
+                    tone: SectionTone.photos,
+                    compact: true)),
             IconButton(
                 key: const Key('photos-refresh'),
                 tooltip: 'Actualizar fotos',

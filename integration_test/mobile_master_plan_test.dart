@@ -185,7 +185,6 @@ void main() {
     await t.enterText(
         find.byKey(const Key('login-password')), 'AgeCareTest123!');
     await tap(t, find.byKey(const Key('login-submit')));
-    await wait(t, find.text('AgeCare · Inicio'));
     await wait(t, find.text('¡Hola, QA móvil elder!'));
     expect(find.byKey(const Key('home-caregivers')), findsNothing);
     await tap(t, find.text('Necesito ayuda'));
@@ -217,6 +216,6 @@ void main() {
     await tap(t, find.text('Salir de todos modos'));
     await wait(t, find.text('Mi perfil'));
     await tap(t, find.text('Mi círculo'));
-    await wait(t, find.text('AgeCare · Mi círculo'));
+    await wait(t, find.textContaining('Mi círculo'));
   }, timeout: const Timeout(Duration(minutes: 7)));
 }

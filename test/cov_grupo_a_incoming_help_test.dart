@@ -141,15 +141,15 @@ void main() {
       final args = calls.single.arguments as Map;
       expect(args['test'], isTrue);
       expect(args.containsKey('patient'), isFalse);
-      expect(args['id'] as String,
+      expect(
+          args['id'] as String,
           matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-'
               r'[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
       final expires =
           DateTime.fromMillisecondsSinceEpoch(args['expires'] as int);
       expect(
           expires.isBefore(before.add(const Duration(seconds: 59))), isFalse);
-      expect(
-          expires.isAfter(after.add(const Duration(seconds: 61))), isFalse);
+      expect(expires.isAfter(after.add(const Duration(seconds: 61))), isFalse);
     });
 
     test('tryLocal no ofrece nada fuera de Android', () async {
@@ -232,7 +232,8 @@ void main() {
       });
       expect(received.single['path'], '/api/v1/help-alerts/ring/validate');
       expect(received.single['body'], {'ticket': _ticket});
-      expect(reads, 2, reason: 'se confirma el dueño antes y dentro del candado');
+      expect(reads, 2,
+          reason: 'se confirma el dueño antes y dentro del candado');
       final offer = offers().single.arguments as Map;
       expect(offer['id'], 'ayuda-42');
       expect(offer['test'], isFalse);
@@ -253,8 +254,7 @@ void main() {
       expect(offer.containsKey('patient'), isFalse);
     });
 
-    test('no consulta al servidor si no hay dueño en el dispositivo',
-        () async {
+    test('no consulta al servidor si no hay dueño en el dispositivo', () async {
       await receiveHelpRing({'ticket': _ticket}, () async => null);
       expect(received, isEmpty);
       expect(offers(), isEmpty);
@@ -311,7 +311,8 @@ void main() {
       't' * 19,
       't' * 401,
     ]) {
-      test('descarta sin llamar al servidor un ticket inválido (${ticket.runtimeType} '
+      test(
+          'descarta sin llamar al servidor un ticket inválido (${ticket.runtimeType} '
           '${ticket is String ? ticket.length : ticket})', () async {
         var reads = 0;
         await receiveHelpRing({'ticket': ticket}, () async {
@@ -439,8 +440,7 @@ void main() {
       return container;
     }
 
-    test('pide la configuración con help_alerts y lee help_eligible',
-        () async {
+    test('pide la configuración con help_alerts y lee help_eligible', () async {
       final adapter = _Adapter((_) => (200, {'help_eligible': true}));
       final container = containerFor(adapter);
       expect(await container.read(helpEligibilityProvider.future), isTrue);

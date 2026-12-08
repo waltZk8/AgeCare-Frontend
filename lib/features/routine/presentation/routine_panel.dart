@@ -3,7 +3,7 @@ import 'dart:async';
 import '../../../core/utils/care_urgency.dart';
 import '../../../core/utils/civil_date.dart';
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/section_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/domain/enums.dart';
 import '../../auth/presentation/providers/session_provider.dart';
@@ -170,11 +170,12 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
                 padding: const EdgeInsets.all(20),
                 children: [
                   Row(children: [
-                    const Icon(Icons.calendar_month_outlined),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Text('Agenda del círculo',
-                            style: Theme.of(context).textTheme.headlineSmall)),
+                    const Expanded(
+                        child: SectionHeading(
+                            title: 'Agenda del círculo',
+                            icon: Icons.calendar_month_outlined,
+                            tone: SectionTone.agenda,
+                            compact: true)),
                     IconButton(
                         key: const Key('agenda-refresh'),
                         tooltip: 'Actualizar agenda',
@@ -220,7 +221,6 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
                         child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 440),
                             child: Card(
-                                color: SectionTone.agenda.tint(context),
                                 child: IgnorePointer(
                                     ignoring: c.busy,
                                     child: CalendarDatePicker(
@@ -274,7 +274,6 @@ class _RoutinePanelState extends ConsumerState<RoutinePanel>
                     for (final a in day.activities)
                       Card(
                           key: Key('activity-${a.id}'),
-                          color: SectionTone.agenda.tint(context),
                           margin: const EdgeInsets.only(bottom: 16),
                           child: Padding(
                               padding: const EdgeInsets.all(16),

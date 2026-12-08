@@ -1,5 +1,5 @@
 import '../../../../core/diagnostics/usage_events.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/section_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../../notifications/help_alarm_screen.dart';
 import '../../../notifications/phone_setup_screen.dart';
@@ -30,34 +30,14 @@ class ElderHome extends StatelessWidget {
     final colors = theme.colorScheme;
     final date =
         MaterialLocalizations.of(context).formatFullDate(DateTime.now());
-    final welcome = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: colors.primaryContainer,
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.favorite_rounded,
-                color: AppColors.heartFor(theme.brightness), size: 30),
-            const SizedBox(height: 8),
-            Semantics(
-              header: true,
-              child: Text(
-                '¡Hola, $name!',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  color: colors.onPrimaryContainer,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            Text(date, style: TextStyle(color: colors.onPrimaryContainer)),
-          ],
-        ),
-      ),
+    final welcome = SectionSurface(
+      tone: SectionTone.circle,
+      padding: const EdgeInsets.all(16),
+      child: SectionHeading(
+          title: '¡Hola, $name!',
+          icon: Icons.home_outlined,
+          tone: SectionTone.circle,
+          description: date),
     );
 
     final shortcuts = Column(
@@ -91,7 +71,7 @@ class ElderHome extends StatelessWidget {
             'Juegos, chistes y adivinanzas',
             Icons.extension_outlined,
             10,
-            SectionTone.circle,
+            SectionTone.joy,
           ),
           (
             'elder-news',
@@ -99,7 +79,7 @@ class ElderHome extends StatelessWidget {
             'Buenas noticias para tu día',
             Icons.newspaper_outlined,
             11,
-            SectionTone.joy,
+            SectionTone.news,
           ),
           (
             'circle-tab-agenda',
@@ -128,12 +108,14 @@ class ElderHome extends StatelessWidget {
                 minTileHeight: 68,
                 leading: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: tone.tint(context),
+                    color: tone.accent(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(9),
-                    child: Icon(icon, color: colors.onSurface),
+                    child: Icon(icon,
+                        color: SectionTone.readableOn(
+                            Colors.white, tone.accent(context))),
                   ),
                 ),
                 title: Text(

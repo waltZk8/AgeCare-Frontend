@@ -26,7 +26,8 @@ enum RoleType {
     );
   }
 
-  static RoleType? fromApiOrNull(String? value) => value == null ? null : fromApi(value);
+  static RoleType? fromApiOrNull(String? value) =>
+      value == null ? null : fromApi(value);
 }
 
 /// Sexo del paciente (`patients.sex`). Opcional en el modelo.

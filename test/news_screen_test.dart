@@ -173,6 +173,33 @@ void main() {
     await font.load();
   });
 
+  testWidgets('filtra solo las noticias cargadas y no consulta de nuevo',
+      (t) async {
+    setSize(t, const Size(360, 640));
+    var loads = 0;
+    await showNews(t, feed: () async {
+      loads++;
+      return items;
+    });
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('news-category-filter')));
+    await t.pumpAndSettle();
+    await press(t, 'Ciencia');
+    expect(find.text('No hay noticias de esta categoría entre las cargadas.'),
+        findsOneWidget);
+    expect(card(0), findsNothing);
+    await t.tap(find.byKey(const Key('news-category-filter')));
+    await t.pumpAndSettle();
+    await press(t, 'Naturaleza');
+    expect(card(0), findsNothing);
+    expect(card(1), findsOneWidget);
+    await t.tap(find.byKey(const Key('news-category-filter')));
+    await t.pumpAndSettle();
+    await press(t, 'Todas');
+    expect(card(0), findsOneWidget);
+    expect(loads, 1);
+  });
+
   const emptyMessage = 'Hoy no hay alegrías nuevas. Vuelve más tarde 🌤️';
   test('parser acepta items y lista; descarta entradas inválidas', () {
     expect(
@@ -935,7 +962,8 @@ void main() {
     setSize(t, const Size(1024, 768));
     await showNews(t);
     await t.pumpAndSettle();
-    for (var index = 0; index < 4; index++) {
+    // Filtro, escuchar, actualizar y dos noticias.
+    for (var index = 0; index < 5; index++) {
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
       await t.pump();
     }

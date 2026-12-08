@@ -114,8 +114,8 @@ void main() {
       expect(pending.canEdit, isTrue);
       expect(pending.canChangeStatus, isTrue);
       expect(pending.done, isFalse);
-      expect(RoutineActivity.fromJson(_activityJson(status: 'done')).done,
-          isTrue);
+      expect(
+          RoutineActivity.fromJson(_activityJson(status: 'done')).done, isTrue);
     });
 
     test('los permisos ausentes o no booleanos se leen como denegados', () {
@@ -199,7 +199,10 @@ void main() {
       final created = await repo.create(
           'pac-1',
           const ActivityInput(
-              title: ' Té ', notes: ' con galletas ', date: '2026-12-04', time: '16:00'),
+              title: ' Té ',
+              notes: ' con galletas ',
+              date: '2026-12-04',
+              time: '16:00'),
           'uuid-del-intento',
           CancelToken());
       final sent = adapter.sent.single;
@@ -249,7 +252,10 @@ void main() {
           'pac-1',
           original,
           const ActivityInput(
-              title: 'Paseo largo', notes: '', date: '2026-12-03', time: '11:00'),
+              title: 'Paseo largo',
+              notes: '',
+              date: '2026-12-03',
+              time: '11:00'),
           CancelToken());
       final sent = adapter.sent.single;
       expect(sent.method, 'PATCH');
@@ -264,8 +270,7 @@ void main() {
       expect(updated.version, 4);
     });
 
-    test('un 409 por cambio concurrente llega como ApiException 409',
-        () async {
+    test('un 409 por cambio concurrente llega como ApiException 409', () async {
       useServer((_) => (
             409,
             {
@@ -313,8 +318,8 @@ void main() {
       final changes = <String>[];
       final sub = client.careChanges.listen(changes.add);
       addTearDown(sub.cancel);
-      await repo.changeStatus('pac-1', RoutineActivity.fromJson(_activityJson()),
-          true, CancelToken());
+      await repo.changeStatus('pac-1',
+          RoutineActivity.fromJson(_activityJson()), true, CancelToken());
       await Future<void>.delayed(Duration.zero);
       expect(changes, ['pac-1']);
     });
@@ -338,14 +343,14 @@ void main() {
           ));
       await expectLater(
           repo.verifyMembership('pac-1', CancelToken()),
-          throwsA(isA<ApiException>()
-              .having((e) => e.statusCode, 'status', 404)));
+          throwsA(
+              isA<ApiException>().having((e) => e.statusCode, 'status', 404)));
     });
 
     test('una solicitud cancelada se traduce a un error de red', () async {
       final cancel = CancelToken()..cancel('salió de la pantalla');
-      await expectLater(repo.verifyMembership('pac-1', cancel),
-          throwsA(isA<ApiException>()));
+      await expectLater(
+          repo.verifyMembership('pac-1', cancel), throwsA(isA<ApiException>()));
     });
   });
 }

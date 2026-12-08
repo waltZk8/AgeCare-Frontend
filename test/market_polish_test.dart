@@ -11,6 +11,8 @@ import 'package:agecare_app/features/auth/presentation/providers/session_provide
 import 'package:agecare_app/features/marketplace/market_controller.dart';
 import 'package:agecare_app/features/marketplace/professional_photo.dart';
 import 'package:agecare_app/features/marketplace/market_visuals.dart';
+import 'package:agecare_app/features/marketplace/market_screen.dart';
+import 'package:agecare_app/core/theme/app_theme.dart';
 import 'package:agecare_app/features/marketplace/plan_comparison.dart';
 import 'package:agecare_app/features/marketplace/caregiver_plan_screen.dart';
 import 'package:agecare_app/features/settings/more_screen.dart';
@@ -78,6 +80,81 @@ const listing = <String, dynamic>{
 };
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
+
+  testWidgets('catálogo y ficha a 360x640 al 200% mantienen contacto accesible',
+      (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final repo = ProfileRepo()
+      ..result = {
+        'items': [
+          {
+            ...listing,
+            'has_avatar': false,
+            'services': 'Compañía, Traslados;Apoyo\nCaminatas',
+            'introduction':
+                'Cuidadora de prueba con experiencia acompañando a familias.'
+          },
+        ]
+      };
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(FamilySession.new),
+          marketRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(highContrast: true),
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2),
+                highContrast: true,
+              ),
+              child: child!),
+          home: const MarketScreen(),
+        )));
+    await t.pumpAndSettle();
+    await press(t, find.text('Ver perfil'));
+    final contact = find.byKey(const Key('contact-qa'));
+    expect(contact.hitTestable(), findsOneWidget);
+    expect(t.getSize(contact).height, greaterThanOrEqualTo(48));
+    await t.scrollUntilVisible(find.text('Caminatas'), 190,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Caminatas'), findsOneWidget);
+    expect(contact.hitTestable(), findsOneWidget);
+    await press(t, contact);
+    expect(find.byKey(const Key('market-message')), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+      'progreso se actualiza con campos válidos y la vista previa comparte tarjeta',
+      (t) async {
+    final repo = ProfileRepo();
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+      child: MarketProfileForm(
+          initial: const {},
+          busy: false,
+          repository: repo,
+          onDirty: () {},
+          onSave: (_) async {}),
+    ))));
+    expect(find.text('Perfil: 1 de 6 campos completos'), findsOneWidget);
+    final name = find.byKey(const Key('market-profile-display_name'));
+    await t.enterText(name, 'Ana QA');
+    await t.pump();
+    expect(find.text('Perfil: 2 de 6 campos completos'), findsOneWidget);
+    await press(t, find.text('Vista previa: así te ven las familias'));
+    expect(find.byType(CaregiverCard), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(CaregiverCard), matching: find.text('Ana QA')),
+        findsOneWidget);
+    expect(repo.writes, isEmpty);
+  });
   testWidgets('M1 familiar no puede administrar el avatar profesional',
       (t) async {
     final repo = ProfileRepo();

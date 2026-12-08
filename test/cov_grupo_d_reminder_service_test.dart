@@ -18,7 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/reminder_fakes.dart';
 
-const _localChannel = MethodChannel('dexterous.com/flutter/local_notifications');
+const _localChannel =
+    MethodChannel('dexterous.com/flutter/local_notifications');
 final _token = 'ars1_${'a' * 43}';
 
 // ---------------------------------------------------------------------------
@@ -346,7 +347,8 @@ void main() {
       expect(issued, ['qa']);
     });
 
-    test('si el servidor retira un círculo, el trabajo en segundo plano termina '
+    test(
+        'si el servidor retira un círculo, el trabajo en segundo plano termina '
         'sin credencial ni avisos', () async {
       final service = ReminderService(
         port: port,
@@ -365,10 +367,8 @@ void main() {
       expect(port.scheduled, hasLength(1));
       sync.value = _lease('qa', now.add(const Duration(days: 1)));
 
-      final done = await service.syncInBackground((_, __) async => (
-            feeds: <String, CareAlarmFeed>{},
-            unavailable: <String>{'circle'}
-          ));
+      final done = await service.syncInBackground((_, __) async =>
+          (feeds: <String, CareAlarmFeed>{}, unavailable: <String>{'circle'}));
       expect(done, isTrue);
       expect(sync.value, isNull);
       expect(port.scheduled, isEmpty);
@@ -403,15 +403,16 @@ void main() {
           port: _AlarmPort(), store: store, load: (_) async => []);
       addTearDown(service.dispose);
       await service.bind('qa');
-      store.value =
-          jsonEncode({'owner': 'otra', 'next': 1000, 'circles': <String, Object?>{}});
+      store.value = jsonEncode(
+          {'owner': 'otra', 'next': 1000, 'circles': <String, Object?>{}});
       await expectLater(
           service.testAlarm(),
           throwsA(isA<StateError>()
               .having((e) => e.message, 'mensaje', 'La sesión cambió.')));
     });
 
-    test('la alarma de prueba suena en 8 segundos y sobrevive a la limpieza '
+    test(
+        'la alarma de prueba suena en 8 segundos y sobrevive a la limpieza '
         'de huérfanas hasta desactivar', () async {
       final port = _AlarmPort(), store = MemoryReminders();
       ReminderService open() => ReminderService(
@@ -509,7 +510,8 @@ void main() {
         store: store,
         now: () => now,
         load: (_) async => [],
-        loadEntries: (_, __) async => (entries: <CareAlarmEntry>[], medications: false),
+        loadEntries: (_, __) async =>
+            (entries: <CareAlarmEntry>[], medications: false),
       );
       addTearDown(service.dispose);
       await service.bind('qa');
@@ -531,8 +533,8 @@ void main() {
       expect(await service.reconcile('circle'), isNull);
       await expectLater(
           service.enable('circle'),
-          throwsA(isA<StateError>().having(
-              (e) => e.message, 'mensaje', 'Inicia sesión para activar avisos.')));
+          throwsA(isA<StateError>().having((e) => e.message, 'mensaje',
+              'Inicia sesión para activar avisos.')));
     });
 
     test('reconciliar un círculo no vuelve a consultar los otros ya cargados',
@@ -619,9 +621,11 @@ void main() {
 
     test('los controles se leen como horas en UTC', () async {
       final seen = <RequestOptions>[];
-      final client = _client((_) => {
-            'times': ['2026-11-06T10:00:00-03:00', '2026-11-07T09:30:00Z']
-          }, seen);
+      final client = _client(
+          (_) => {
+                'times': ['2026-11-06T10:00:00-03:00', '2026-11-07T09:30:00Z']
+              },
+          seen);
       final times = await upcomingCareTimes(client, 'p1');
       expect(seen.single.path, '/patients/p1/reminders');
       expect(times, [
@@ -631,7 +635,8 @@ void main() {
       expect(times.every((t) => t.isUtc), isTrue);
     });
 
-    test('el calendario nuevo conserva solo tipos conocidos y respeta el '
+    test(
+        'el calendario nuevo conserva solo tipos conocidos y respeta el '
         'permiso de medicamentos', () async {
       final seen = <RequestOptions>[];
       Map<String, dynamic> body(bool medications) => {
@@ -647,9 +652,12 @@ void main() {
       final client = _client((_) => body(medications), seen);
       var feed = (await upcomingCareAlarms(client, 'p1', ['a1', 'd1']))!;
       expect(feed.medications, isTrue);
-      expect(feed.entries.map((e) => e.key), ['activity:a1', 'dose:d1', 'control:c1']);
-      expect(seen.single.queryParameters,
-          {'dose_hours': 72, 'tracked': ['a1', 'd1']});
+      expect(feed.entries.map((e) => e.key),
+          ['activity:a1', 'dose:d1', 'control:c1']);
+      expect(seen.single.queryParameters, {
+        'dose_hours': 72,
+        'tracked': ['a1', 'd1']
+      });
 
       medications = false;
       feed = (await upcomingCareAlarms(client, 'p1', []))!;
@@ -694,8 +702,10 @@ void main() {
       final feed = (await upcomingCareAlarms(client, 'p1', []))!;
       expect(feed.medications, isNull);
       expect(feed.entries, hasLength(3));
-      expect(feed.entries.map((e) => e.kind), everyElement(CareAlarmKind.legacy));
-      expect(feed.entries.map((e) => e.key), ['legacy:0', 'legacy:1', 'legacy:2']);
+      expect(
+          feed.entries.map((e) => e.kind), everyElement(CareAlarmKind.legacy));
+      expect(
+          feed.entries.map((e) => e.key), ['legacy:0', 'legacy:1', 'legacy:2']);
     });
 
     test('con la API anterior un 403 en tomas conserva solo los controles',
@@ -709,19 +719,19 @@ void main() {
       expect(feed.entries.map((e) => e.key), ['legacy:0']);
     });
 
-    test('con la API anterior un error de servidor o una toma inválida se '
+    test(
+        'con la API anterior un error de servidor o una toma inválida se '
         'propaga', () async {
       final failing = _client((request) =>
           request.path.endsWith('/reminders') ? {'times': <String>[]} : 500);
       await expectLater(
           upcomingCareAlarms(failing, 'p1', []), throwsA(isA<DioException>()));
 
-      final malformed = _client((request) =>
-          request.path.endsWith('/reminders')
-              ? {'times': <String>[]}
-              : page(items: [
-                  {'status': 7, 'can_log': true}
-                ]));
+      final malformed = _client((request) => request.path.endsWith('/reminders')
+          ? {'times': <String>[]}
+          : page(items: [
+              {'status': 7, 'can_log': true}
+            ]));
       await expectLater(
           upcomingCareAlarms(malformed, 'p1', []), throwsFormatException);
     });
@@ -763,8 +773,8 @@ void main() {
       native.replies['local:getNotificationChannels'] = (_) => null;
       await expectLater(
           port.allowed(),
-          throwsA(isA<StateError>().having(
-              (e) => e.message, 'mensaje', 'No pudimos comprobar los canales.')));
+          throwsA(isA<StateError>().having((e) => e.message, 'mensaje',
+              'No pudimos comprobar los canales.')));
     });
 
     test('al iniciar retira el canal anterior una sola vez', () async {
@@ -789,7 +799,8 @@ void main() {
     test('programar usa alarma exacta y cae a la inexacta si no hay permiso',
         () async {
       final native = _asAndroid();
-      String mode(Map call) => (call['platformSpecifics'] as Map)['scheduleMode'] as String;
+      String mode(Map call) =>
+          (call['platformSpecifics'] as Map)['scheduleMode'] as String;
       final port = open();
       await port.schedule(1001, later());
       expect(native.argsOf('local:zonedSchedule').map(mode),
@@ -877,11 +888,15 @@ void main() {
       expect(native.count('alarm:rearm'), 1);
     });
 
-    test('la prueba local muestra un aviso sin datos de salud y cuenta los '
+    test(
+        'la prueba local muestra un aviso sin datos de salud y cuenta los '
         'activos', () async {
       final native = _asAndroid();
-      native.replies['local:getActiveNotifications'] =
-          (_) => [{'id': 1}, {'id': 2}, {'id': 3}];
+      native.replies['local:getActiveNotifications'] = (_) => [
+            {'id': 1},
+            {'id': 2},
+            {'id': 3}
+          ];
       final port = open();
       await port.probe();
       final shown = native.argsOf('local:show').single;
@@ -949,10 +964,15 @@ void main() {
     test('en iOS cancelAll solo retira avisos propios y no usa alarmas',
         () async {
       final native = _asIos();
-      native.replies['local:getActiveNotifications'] =
-          (_) => [{'id': 1}, {'id': 1500}, {'id': 50}];
-      native.replies['local:pendingNotificationRequests'] =
-          (_) => [{'id': 5}, {'id': 1200}];
+      native.replies['local:getActiveNotifications'] = (_) => [
+            {'id': 1},
+            {'id': 1500},
+            {'id': 50}
+          ];
+      native.replies['local:pendingNotificationRequests'] = (_) => [
+            {'id': 5},
+            {'id': 1200}
+          ];
       final port = NativeReminderPort(LocalNotices());
       await port.cancelAll();
       // En iOS el identificador viaja solo, sin mapa.
@@ -978,7 +998,8 @@ void main() {
       expect(port.supported, isFalse);
       expect(await port.permission(), isFalse);
       expect(await port.allowed(), isFalse);
-      await port.schedule(1001, DateTime.now().toUtc().add(const Duration(hours: 2)));
+      await port.schedule(
+          1001, DateTime.now().toUtc().add(const Duration(hours: 2)));
       await port.cancel(1001);
       await port.cancelAll();
       await port.probe();
@@ -1013,8 +1034,10 @@ void main() {
         if (request.path == '/reminder-sync/credential') {
           return {
             'token': _token,
-            'expires_at':
-                DateTime.now().toUtc().add(const Duration(days: 3)).toIso8601String()
+            'expires_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(days: 3))
+                .toIso8601String()
           };
         }
         return agenda(request, at);
@@ -1036,10 +1059,12 @@ void main() {
       expect(alarm['id'], greaterThanOrEqualTo(1000));
       expect(alarm['time'], at.millisecondsSinceEpoch);
       expect(alarm['test'], isFalse);
-      final reminders = seen.firstWhere((r) => r.path == '/patients/circle/reminders');
+      final reminders =
+          seen.firstWhere((r) => r.path == '/patients/circle/reminders');
       expect(reminders.queryParameters['dose_hours'], 72);
       expect(seen.map((r) => r.path), contains('/reminder-sync/credential'));
-      expect(seen.firstWhere((r) => r.path == '/reminder-sync/credential').method,
+      expect(
+          seen.firstWhere((r) => r.path == '/reminder-sync/credential').method,
           'POST');
       final lease = await SecureReminderSyncStore().read();
       expect(lease?.owner, 'qa');
@@ -1069,7 +1094,8 @@ void main() {
       expect(await SecureReminderSyncStore().read(), isNull);
     });
 
-    test('si la agenda nueva no existe (404) cae a tomas y controles por separado',
+    test(
+        'si la agenda nueva no existe (404) cae a tomas y controles por separado',
         () async {
       final native = _asIos();
       final soon = DateTime.now().toUtc().add(const Duration(hours: 1));
@@ -1133,7 +1159,8 @@ void main() {
       expect(result.scheduled, 1);
       expect(native.count('local:zonedSchedule'), 1);
       expect(native.calls.where((c) => c.startsWith('alarm:')), isEmpty);
-      expect(seen.map((r) => r.path), isNot(contains('/reminder-sync/credential')));
+      expect(seen.map((r) => r.path),
+          isNot(contains('/reminder-sync/credential')));
     });
   });
 }

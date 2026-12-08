@@ -1,3 +1,4 @@
+import '../../../core/theme/section_widgets.dart';
 import 'clinical_files_panel.dart';
 import '../../../core/router/section_back_scope.dart';
 import 'dart:async';
@@ -163,11 +164,13 @@ class _ControlsPanelState extends ConsumerState<ControlsPanel>
             children: [
               Row(children: [
                 Expanded(
-                    child: Text(
-                        data?.clinicalLog == true
+                    child: SectionHeading(
+                        title: data?.clinicalLog == true
                             ? 'Bitácora clínica'
                             : 'Salud y controles',
-                        style: Theme.of(context).textTheme.headlineSmall)),
+                        icon: Icons.medical_services_outlined,
+                        tone: SectionTone.health,
+                        compact: true)),
                 IconButton(
                     key: const Key('controls-refresh'),
                     tooltip: 'Actualizar controles',

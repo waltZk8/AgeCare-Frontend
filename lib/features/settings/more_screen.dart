@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/section_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../notifications/phone_setup_screen.dart';
 import 'package:go_router/go_router.dart';
@@ -38,50 +38,48 @@ class MoreScreen extends ConsumerWidget {
             child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: ListView(padding: const EdgeInsets.all(20), children: [
-                  Text(showPreferences ? '⚙️  Configuración' : 'Más',
-                      style: Theme.of(context).textTheme.headlineMedium),
+                  SectionHeading(
+                      title: showPreferences ? '⚙️  Configuración' : 'Más',
+                      icon: Icons.settings_outlined,
+                      tone: SectionTone.circle,
+                      compact: true),
                   const SizedBox(height: 16),
                   if (!showPreferences) ...[
                     Text('Cuenta y círculo',
                         style: Theme.of(context).textTheme.titleSmall),
                     Card(
-                        color: SectionTone.circle.tint(context),
                         child: Column(children: [
-                          ListTile(
-                              leading: const Icon(Icons.person_outline),
-                              title: const Text('Mi perfil'),
-                              subtitle: Text(user?.isAssisted == true
-                                  ? 'Perfil y sesión'
-                                  : 'Perfil, correo y sesión'),
-                              onTap: () => context.push('/account')),
-                          ListTile(
-                              leading: const Icon(Icons.group_outlined),
-                              title: Text(
-                                  embedded ? 'Mi círculo' : 'Mis círculos'),
-                              subtitle: const Text('Integrantes y acceso'),
-                              onTap: onCircle ??
-                                  () => context.go('/shell?circles=1')),
-                          if (onAgenda != null)
-                            ListTile(
-                              key: const Key('settings-agenda'),
-                              leading:
-                                  const Icon(Icons.calendar_month_outlined),
-                              title: const Text('Agenda'),
-                              subtitle: const Text('Actividades de tu círculo'),
-                              onTap: onAgenda,
-                            ),
-                          if (user?.isAssisted != true)
-                            ListTile(
-                              leading:
-                                  const Icon(Icons.mark_email_unread_outlined),
-                              title: const Text('Aceptar invitación'),
-                              subtitle:
-                                  const Text('Revisar un código de invitación'),
-                              onTap: () => context.push('/invitation'),
-                            ),
-                        ])),
+                      ListTile(
+                          leading: const Icon(Icons.person_outline),
+                          title: const Text('Mi perfil'),
+                          subtitle: Text(user?.isAssisted == true
+                              ? 'Perfil y sesión'
+                              : 'Perfil, correo y sesión'),
+                          onTap: () => context.push('/account')),
+                      ListTile(
+                          leading: const Icon(Icons.group_outlined),
+                          title: Text(embedded ? 'Mi círculo' : 'Mis círculos'),
+                          subtitle: const Text('Integrantes y acceso'),
+                          onTap:
+                              onCircle ?? () => context.go('/shell?circles=1')),
+                      if (onAgenda != null)
+                        ListTile(
+                          key: const Key('settings-agenda'),
+                          leading: const Icon(Icons.calendar_month_outlined),
+                          title: const Text('Agenda'),
+                          subtitle: const Text('Actividades de tu círculo'),
+                          onTap: onAgenda,
+                        ),
+                      if (user?.isAssisted != true)
+                        ListTile(
+                          leading: const Icon(Icons.mark_email_unread_outlined),
+                          title: const Text('Aceptar invitación'),
+                          subtitle:
+                              const Text('Revisar un código de invitación'),
+                          onTap: () => context.push('/invitation'),
+                        ),
+                    ])),
                     Card(
-                      color: SectionTone.chat.tint(context),
                       child: ListTile(
                         leading: const Icon(Icons.tune_outlined),
                         title: const Text('Configuración'),

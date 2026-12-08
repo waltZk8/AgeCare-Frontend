@@ -75,5 +75,6 @@ class UserModel {
           locale == other.locale;
 
   @override
-  int get hashCode => Object.hash(id, fullName, email, phone, avatarUrl, locale);
+  int get hashCode =>
+      Object.hash(id, fullName, email, phone, avatarUrl, locale);
 }

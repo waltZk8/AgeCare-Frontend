@@ -112,7 +112,9 @@ class _CallsState extends ConsumerState<CallActions> {
               items: [
                 for (final e in _numbers.entries)
                   DropdownMenuItem(
-                      value: e.key, child: Text('${e.key} · ${e.value}',maxLines:1,overflow:TextOverflow.ellipsis))
+                      value: e.key,
+                      child: Text('${e.key} · ${e.value}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis))
               ],
               onChanged: _busy ? null : (v) => setState(() => _number = v)),
           FilledButton.icon(

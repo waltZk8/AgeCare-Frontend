@@ -1,7 +1,6 @@
 part of 'news_screen.dart';
 
 abstract final class _NewsColors {
-  static const background = Color(0xFFF7F4EE);
   static const border = Color(0xFFE3DED4);
   static const ink = Color(0xFF12283F);
   static const secondary = Color(0xFF5B6573);
@@ -12,17 +11,38 @@ abstract final class _NewsColors {
   static const teal = Color(0xFFD9ECEB);
 }
 
+Color _newsFill(BuildContext context, Color color) {
+  final scheme = Theme.of(context).colorScheme;
+  if (MediaQuery.highContrastOf(context)) return scheme.surface;
+  if (scheme.brightness == Brightness.light) return color;
+  return Color.alphaBlend(color.withValues(alpha: .13), scheme.surface);
+}
+
+Color _newsInk(BuildContext context) =>
+    Theme.of(context).colorScheme.brightness == Brightness.dark
+        ? Theme.of(context).colorScheme.onSurface
+        : _NewsColors.ink;
+
+Color _newsSecondary(BuildContext context) =>
+    Theme.of(context).colorScheme.brightness == Brightness.dark
+        ? Theme.of(context).colorScheme.onSurfaceVariant
+        : _NewsColors.secondary;
+
+Color _newsBorder(BuildContext context) => MediaQuery.highContrastOf(context)
+    ? Theme.of(context).colorScheme.onSurface
+    : Theme.of(context).colorScheme.outlineVariant;
+
 TextStyle _newsText(
   BuildContext context, {
   double size = 20,
-  Color color = _NewsColors.ink,
+  Color? color,
   FontWeight? weight,
   double height = 1.35,
 }) {
   final theme = Theme.of(context).textTheme;
   final base = size >= 28 ? theme.headlineSmall : theme.bodyLarge;
   return (base ?? const TextStyle()).copyWith(
-    color: color,
+    color: color ?? _newsInk(context),
     fontSize: size,
     fontWeight: weight,
     height: height,
@@ -65,19 +85,25 @@ class _NewsButton extends StatelessWidget {
         _newsText(context, weight: FontWeight.w700, height: 1.2),
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return _NewsColors.cream;
-        return primary ? _NewsColors.action : AppColors.surfaceCard;
+        if (states.contains(WidgetState.disabled)) {
+          return _newsFill(context, _NewsColors.cream);
+        }
+        return primary
+            ? _NewsColors.action
+            : Theme.of(context).colorScheme.surface;
       }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return _NewsColors.secondary;
-        return primary ? Colors.white : _NewsColors.ink;
+        if (states.contains(WidgetState.disabled)) {
+          return _newsSecondary(context);
+        }
+        return primary ? Colors.white : _newsInk(context);
       }),
       side: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.focused)) {
-          return const BorderSide(color: _NewsColors.ink, width: 3);
+          return BorderSide(color: _newsInk(context), width: 3);
         }
         if (states.contains(WidgetState.disabled)) {
-          return const BorderSide(color: _NewsColors.border);
+          return BorderSide(color: _newsBorder(context));
         }
         return const BorderSide(color: _NewsColors.action);
       }),
@@ -109,6 +135,7 @@ class _NewsHeader extends StatelessWidget {
     required this.onListenAll,
     required this.voiceEnabled,
     required this.voiceMessage,
+    this.filters,
   });
 
   final bool wide;
@@ -116,27 +143,42 @@ class _NewsHeader extends StatelessWidget {
   final VoidCallback? onListenAll;
   final bool voiceEnabled;
   final String? voiceMessage;
+  final Widget? filters;
 
   @override
   Widget build(BuildContext context) {
+    // En horizontal la altura es escasa: el filtro comparte fila con el título.
+    final size = MediaQuery.sizeOf(context);
+    final inlineFilters = wide || (size.width >= 600 && size.height < 480);
     final subtitle = Text(
       'Buenas noticias para tu día',
-      style: _newsText(context, weight: FontWeight.w700),
+      style: _newsText(context,
+          weight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.onSurface),
     );
     final date = Text(
       formatNewsDate(DateTime.now()),
-      style: _newsText(context, color: _NewsColors.secondary),
+      style: _newsText(context,
+          color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Alegrías 📰',
-            style: _newsText(context, size: 34, weight: FontWeight.w800),
+        Row(children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Alegrías 📰',
+                style: _newsText(context,
+                    size: 34,
+                    weight: FontWeight.w800,
+                    color: SectionTone.news.accent(context)),
+              ),
+            ),
           ),
-        ),
+          if (inlineFilters && filters != null) Flexible(child: filters!),
+        ]),
         if (wide)
           Wrap(spacing: 16, runSpacing: 2, children: [subtitle, date])
         else ...[subtitle, const SizedBox(height: 4), date],
@@ -160,6 +202,7 @@ class _NewsHeader extends StatelessWidget {
             onRefresh,
             semanticLabel: 'Actualizar alegrías',
           ),
+        if (!inlineFilters && filters != null) filters!,
       ],
     );
     final hasActions = onListenAll != null || onRefresh != null;
@@ -189,7 +232,8 @@ class _NewsHeader extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 message,
-                style: _newsText(context, color: _NewsColors.secondary),
+                style: _newsText(context,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -199,43 +243,88 @@ class _NewsHeader extends StatelessWidget {
   }
 }
 
+class _NewsFilters extends StatelessWidget {
+  const _NewsFilters(
+      {required this.categories,
+      required this.selected,
+      required this.onSelected});
+  final List<String> categories;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+        key: const Key('news-category-filter'),
+        tooltip: 'Filtrar noticias cargadas',
+        initialValue: selected ?? '',
+        onSelected: (value) => onSelected(value.isEmpty ? null : value),
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: '', child: Text('Todas')),
+          for (final category in categories)
+            PopupMenuItem(value: category, child: Text(category)),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.filter_list, color: SectionTone.news.accent(context)),
+              const SizedBox(width: 6),
+              Flexible(child: Text('Categoría: ${selected ?? 'Todas'}')),
+              const Icon(Icons.arrow_drop_down),
+            ]),
+          ),
+        ),
+      );
+}
+
 class _NewsList extends StatelessWidget {
   const _NewsList({
     required this.header,
     required this.onRefresh,
-    required this.children,
+    this.children = const [],
+    this.count,
+    this.itemBuilder,
     this.grid = false,
   });
 
   final Widget header;
   final RefreshCallback onRefresh;
   final List<Widget> children;
+  final int? count;
+  final Widget Function(int)? itemBuilder;
   final bool grid;
 
   @override
   Widget build(BuildContext context) {
+    final total = count ?? children.length;
+    final columns = grid ? 2 : 1;
+    Widget item(int index) => itemBuilder?.call(index) ?? children[index];
     return RefreshIndicator.noSpinner(
       onRefresh: onRefresh,
       semanticsLabel: 'Actualizar alegrías',
       child: ListView(
         key: const PageStorageKey('news-feed-scroll'),
+        // Con letra grande la cabecera ocupa más de una pantalla.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),
         children: [
           header,
+          // Son 20 noticias como máximo: se construyen juntas para que el
+          // lector de pantalla y el teclado lleguen a todas.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: LayoutBuilder(
               builder: (context, limits) {
                 const gap = 12.0;
-                final width =
-                    grid ? (limits.maxWidth - gap) / 2 : limits.maxWidth;
+                final width = (limits.maxWidth - gap * (columns - 1)) / columns;
                 return Wrap(
                   spacing: gap,
                   runSpacing: gap,
                   children: [
-                    for (final child in children)
-                      SizedBox(width: width, child: child),
+                    for (var index = 0; index < total; index++)
+                      SizedBox(width: width, child: item(index)),
                   ],
                 );
               },
@@ -251,13 +340,15 @@ class _NewsSplit extends StatelessWidget {
   const _NewsSplit({
     required this.header,
     required this.onRefresh,
-    required this.entries,
+    required this.count,
+    required this.entryBuilder,
     required this.detail,
   });
 
   final Widget header;
   final RefreshCallback onRefresh;
-  final List<Widget> entries;
+  final int count;
+  final Widget Function(int) entryBuilder;
   final Widget detail;
 
   @override
@@ -281,8 +372,8 @@ class _NewsSplit extends StatelessWidget {
                     primary: true,
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 16),
-                    itemCount: entries.length,
-                    itemBuilder: (context, index) => entries[index],
+                    itemCount: count,
+                    itemBuilder: (context, index) => entryBuilder(index),
                     separatorBuilder: (context, index) =>
                         const SizedBox(height: 8),
                   ),
@@ -310,14 +401,25 @@ class _NewsSplit extends StatelessWidget {
     'comunidad' => (label: 'Comunidad', emoji: '🌱', tint: _NewsColors.teal),
     'naturaleza' => (label: 'Naturaleza', emoji: '🐦', tint: AppColors.ok100),
     'cultura' => (label: 'Cultura', emoji: '📚', tint: const Color(0xFFDCE4EE)),
-    'ciencia' => (label: 'Ciencia', emoji: '🔭', tint: const Color(0xFFDDE9F7)),
+    'ciencia' || 'science' => (
+        label: 'Ciencia',
+        emoji: '🔭',
+        tint: const Color(0xFFDDE9F7)
+      ),
     'innovacion' || 'innovación' => (
         label: 'Innovación',
         emoji: '💡',
         tint: _NewsColors.gold
       ),
+    'salud_bienestar' => (
+        label: 'Bienestar',
+        emoji: '💚',
+        tint: AppColors.healthSoft
+      ),
     _ => (
-        label: name.isEmpty ? 'Otras alegrías' : name,
+        label: name.isEmpty || name.toLowerCase() == 'otros'
+            ? 'Otras alegrías'
+            : name,
         emoji: '✨',
         tint: _NewsColors.cream
       ),
@@ -366,7 +468,8 @@ class _NewsCategoryIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final category = _newsCategory(value);
     return DecoratedBox(
-      decoration: BoxDecoration(shape: BoxShape.circle, color: category.tint),
+      decoration: BoxDecoration(
+          shape: BoxShape.circle, color: _newsFill(context, category.tint)),
       child: Padding(
         padding: const EdgeInsets.all(8),
         child:
@@ -400,11 +503,12 @@ class _NewsIndexEntry extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? _NewsColors.teal : AppColors.surfaceCard,
+        color: _newsFill(
+            context, selected ? _NewsColors.teal : AppColors.surfaceCard),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: active ? _NewsColors.action : _NewsColors.border,
+            color: active ? _NewsColors.action : _newsBorder(context),
             width: active ? 2 : 1,
           ),
         ),
@@ -425,7 +529,7 @@ class _NewsIndexEntry extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: category.tint,
+                        color: _newsFill(context, category.tint),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(8),
@@ -486,7 +590,7 @@ class _NewsPill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        color: color,
+        color: _newsFill(context, color),
       ),
       child: Padding(
         padding: padding,
@@ -530,14 +634,15 @@ class _NewsCard extends StatelessWidget {
           ? Duration.zero
           : const Duration(milliseconds: 200),
       decoration: ShapeDecoration(
-        color: featured ? _NewsColors.gold : AppColors.surfaceCard,
+        color: _newsFill(
+            context, featured ? _NewsColors.gold : AppColors.surfaceCard),
         shape: shape.copyWith(
           side: BorderSide(
             color: reading || selected
                 ? _NewsColors.action
                 : featured
                     ? _NewsColors.goldBorder
-                    : _NewsColors.border,
+                    : _newsBorder(context),
             width: reading
                 ? 3
                 : selected
@@ -614,12 +719,13 @@ class _NewsDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _NewsSurface(
-      color: featured ? _NewsColors.gold : AppColors.surfaceCard,
+      color: _newsFill(
+          context, featured ? _NewsColors.gold : AppColors.surfaceCard),
       border: readingLabel != null
           ? _NewsColors.action
           : featured
               ? _NewsColors.goldBorder
-              : _NewsColors.border,
+              : _newsBorder(context),
       child: LayoutBuilder(builder: (context, limits) {
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -694,7 +800,7 @@ class _NewsContent extends StatelessWidget {
           if (item.imageCredit case final credit?) ...[
             const SizedBox(height: 6),
             Text('Imagen: $credit',
-                style: _newsText(context, color: _NewsColors.secondary)),
+                style: _newsText(context, color: _newsSecondary(context))),
           ],
           const SizedBox(height: 12),
         ],
@@ -714,7 +820,7 @@ class _NewsContent extends StatelessWidget {
                     showIcon: imageUrl == null, emoji: item.emoji)),
             if (expandIcon != null)
               ExcludeSemantics(
-                  child: Icon(expandIcon, size: 28, color: _NewsColors.ink)),
+                  child: Icon(expandIcon, size: 28, color: _newsInk(context))),
           ],
         ),
         if (readingLabel case final label?) ...[
@@ -745,7 +851,7 @@ class _NewsContent extends StatelessWidget {
         SizedBox(height: large ? 12 : 8),
         Text(
           'Fuente: ${item.sourceName} · ${item.dateLabel}',
-          style: _newsText(context, color: _NewsColors.secondary),
+          style: _newsText(context, color: _newsSecondary(context)),
         ),
       ],
     );
@@ -809,9 +915,11 @@ class _NewsSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        color: _newsFill(context, color),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: border),
+        border: Border.all(
+            color:
+                border == _NewsColors.border ? _newsBorder(context) : border),
       ),
       child: Padding(padding: const EdgeInsets.all(20), child: child),
     );
@@ -874,7 +982,7 @@ class _SkeletonBlock extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: _NewsColors.cream,
+        color: _newsFill(context, _NewsColors.cream),
         borderRadius: BorderRadius.circular(height / 2),
       ),
     );
@@ -927,7 +1035,8 @@ class _NewsStatus extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeSemantics(child: Icon(icon, size: 36, color: _NewsColors.ink)),
+          ExcludeSemantics(
+              child: Icon(icon, size: 36, color: _newsInk(context))),
           const SizedBox(height: 12),
           Semantics(
             liveRegion: true,
@@ -963,9 +1072,9 @@ class _NewsPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceCard,
-        border: Border(top: BorderSide(color: _NewsColors.border)),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(top: BorderSide(color: _newsBorder(context))),
       ),
       child: SafeArea(
         top: false,

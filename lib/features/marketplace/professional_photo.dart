@@ -1,3 +1,4 @@
+import '../../core/theme/section_widgets.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -44,14 +45,52 @@ Widget photoCircle(Uint8List? bytes, String name, {double radius = 36}) =>
       child: bytes == null
           ? Text(professionalInitials(name))
           : ClipOval(
-              child: Image.memory(bytes,
-                  width: radius * 2,
-                  height: radius * 2,
-                  fit: BoxFit.cover,
-                  semanticLabel: 'Foto de $name',
-                  errorBuilder: (_, __, ___) =>
-                      Center(child: Text(professionalInitials(name))))),
+              child: _AvatarPixels(
+                  bytes: bytes, name: name, diameter: radius * 2)),
     );
+
+class _AvatarPixels extends StatefulWidget {
+  const _AvatarPixels(
+      {required this.bytes, required this.name, required this.diameter});
+  final Uint8List bytes;
+  final String name;
+  final double diameter;
+
+  @override
+  State<_AvatarPixels> createState() => _AvatarPixelsState();
+}
+
+class _AvatarPixelsState extends State<_AvatarPixels> {
+  ImageProvider<Object>? _image;
+
+  @override
+  void dispose() {
+    unawaited(_image?.evict());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final next = ResizeImage.resizeIfNeeded(
+      sectionImageWidth(context, widget.diameter),
+      null,
+      MemoryImage(widget.bytes),
+    );
+    if (_image != next) {
+      unawaited(_image?.evict());
+      _image = next;
+    }
+    return Image(
+        image: next,
+        width: widget.diameter,
+        height: widget.diameter,
+        fit: BoxFit.cover,
+        semanticLabel: 'Foto de ${widget.name}',
+        errorBuilder: (_, __, ___) =>
+            Center(child: Text(professionalInitials(widget.name))));
+  }
+}
+
 final professionalCameraProvider = Provider<Future<Uint8List?> Function()>(
     (_) => () => privatePhotoCapture(() async {
           final file = await ImagePicker().pickImage(

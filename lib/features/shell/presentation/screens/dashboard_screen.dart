@@ -1,6 +1,6 @@
 import '../../../elder_pairing/family_connect.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/section_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/domain/enums.dart';
@@ -75,28 +75,27 @@ class DashboardScreen extends ConsumerWidget {
         },
         child: ListView(padding: const EdgeInsets.all(20), children: [
           if (user != null) ...[
-            Text('Hola, ${user.fullName}',
-                style: Theme.of(context).textTheme.headlineSmall),
+            SectionHeading(
+                title: 'Hola, ${user.fullName}',
+                icon: Icons.home_outlined,
+                tone: SectionTone.circle,
+                compact: true),
             Text('Perfil ${user.profile.label}'),
             const SizedBox(height: 20),
           ],
           PhoneNoticeSummary(
               patient: noticeCircle?.id, circleName: noticeCircle?.fullName),
           Card(
-              color: SectionTone.circle.tint(context),
               child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [
-                          const Icon(Icons.groups_outlined),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text('Mis círculos de cuidado',
-                                style: Theme.of(context).textTheme.titleLarge),
-                          ),
-                        ]),
+                        const SectionHeading(
+                            title: 'Mis círculos de cuidado',
+                            icon: Icons.groups_outlined,
+                            tone: SectionTone.circle,
+                            compact: true),
                         const SizedBox(height: 8),
                         const Text(
                             'Aquí aparecen los círculos a los que tienes acceso. Si te enviaron un código, puedes aceptar la invitación.'),
@@ -139,17 +138,16 @@ class DashboardScreen extends ConsumerWidget {
                         : 'No hay más círculos en esta página.'),
                   for (final patient in items)
                     Card(
-                        color: SectionTone.circle.tint(context),
                         child: ListTile(
-                          key: Key('patient-${patient.id}'),
-                          title: Text(patient.fullName),
-                          subtitle: Text([
-                            if (patient.age != null) '${patient.age} años',
-                            patient.role?.label ?? 'Integrante'
-                          ].join(' · ')),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/patients/${patient.id}'),
-                        )),
+                      key: Key('patient-${patient.id}'),
+                      title: Text(patient.fullName),
+                      subtitle: Text([
+                        if (patient.age != null) '${patient.age} años',
+                        patient.role?.label ?? 'Integrante'
+                      ].join(' · ')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/patients/${patient.id}'),
+                    )),
                   if (page > 1 || items.length == 20)
                     Wrap(
                         spacing: 12,
@@ -193,9 +191,11 @@ class DashboardScreen extends ConsumerWidget {
               user?.profile == RoleType.caregiver) ...[
             const SizedBox(height: 16),
             Card(
-              color: SectionTone.photos.tint(context),
+              color: SectionTone.caregivers.tint(context),
               child: ListTile(
-                leading: const Icon(Icons.volunteer_activism_outlined),
+                leading: Icon(Icons.volunteer_activism_outlined,
+                    color: SectionTone.caregivers.accent(context,
+                        on: SectionTone.caregivers.tint(context))),
                 title: const Text('Cuidadoras y cuidadores'),
                 subtitle: const Text('Buscar apoyo y ver mis consultas'),
                 trailing: const Icon(Icons.chevron_right),

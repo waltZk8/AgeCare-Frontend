@@ -179,12 +179,10 @@ void main() {
     testWidgets('un código mal formado se explica y no se envía',
         (tester) async {
       final auth = await _mount(tester, _pending);
-      await tester.enterText(
-          find.byKey(const Key('confirmation-code')), 'abc');
+      await tester.enterText(find.byKey(const Key('confirmation-code')), 'abc');
       await tester.tap(find.byKey(const Key('account-verify-email')));
       await tester.pumpAndSettle();
-      expect(
-          tester.widget<Text>(_message).data,
+      expect(tester.widget<Text>(_message).data,
           'Pega el código de confirmación completo que recibiste por correo.');
       expect(auth.verified, isEmpty);
       expect(_session.reloads, 0);
@@ -273,10 +271,14 @@ void main() {
     for (final (status, expected) in [
       ('sent', 'Se aceptó el envío. Revisa tu bandeja y spam.'),
       ('verified', 'Este correo ya está confirmado. Comprueba el estado.'),
-      ('recently_sent',
-          'Ya se solicitó un mensaje recientemente. Revisa tu bandeja.'),
-      ('cooldown',
-          'Ya se solicitó un mensaje recientemente. Revisa tu bandeja.'),
+      (
+        'recently_sent',
+        'Ya se solicitó un mensaje recientemente. Revisa tu bandeja.'
+      ),
+      (
+        'cooldown',
+        'Ya se solicitó un mensaje recientemente. Revisa tu bandeja.'
+      ),
       ('otro', 'El envío no está confirmado. Espera y vuelve a intentarlo.'),
     ]) {
       testWidgets('reenviar con estado "$status" explica el resultado',
@@ -295,11 +297,12 @@ void main() {
       await _mount(tester, _pending, auth: auth);
       await tester.tap(find.text('Reenviar confirmación'));
       await tester.pump();
-      for (final key in ['account-verify-email', 'account-check-email', 'logout']) {
-        expect(
-            tester
-                .widget<ButtonStyleButton>(find.byKey(Key(key)))
-                .onPressed,
+      for (final key in [
+        'account-verify-email',
+        'account-check-email',
+        'logout'
+      ]) {
+        expect(tester.widget<ButtonStyleButton>(find.byKey(Key(key))).onPressed,
             isNull,
             reason: key);
       }

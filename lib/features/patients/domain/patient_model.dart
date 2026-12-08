@@ -35,7 +35,9 @@ class PatientModel {
     return PatientModel(
       id: json['patient_id'] as String,
       fullName: json['full_name'] as String,
-      birthDate: json['birth_date'] == null ? null : DateTime.parse(json['birth_date'] as String),
+      birthDate: json['birth_date'] == null
+          ? null
+          : DateTime.parse(json['birth_date'] as String),
       sex: SexType.fromApi(json['sex'] as String?),
       photoUrl: json['photo_url'] as String?,
       conditions: (json['conditions'] as List<dynamic>? ?? const [])
@@ -53,8 +55,9 @@ class PatientModel {
     final birthDate = this.birthDate;
     return {
       'full_name': fullName,
-      if (birthDate != null) 'birth_date':
-          '${birthDate.year}-${two(birthDate.month)}-${two(birthDate.day)}',
+      if (birthDate != null)
+        'birth_date':
+            '${birthDate.year}-${two(birthDate.month)}-${two(birthDate.day)}',
       if (sex != null) 'sex': sex!.apiValue,
       if (photoUrl != null) 'photo_url': photoUrl,
       'conditions': conditions,

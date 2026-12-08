@@ -139,7 +139,7 @@ Future<void> _mount(WidgetTester t, _Market repo,
     GoRoute(
         path: '/marketplace/caregivers/:id/reviews',
         builder: (context, state) => Scaffold(
-            body: Column(children: [
+                body: Column(children: [
               Text('Reseñas de ${state.pathParameters['id']}'),
               TextButton(
                   onPressed: () => context.pop(),
@@ -350,8 +350,7 @@ void main() {
     expect(find.text('Nueva consulta'), findsNothing);
   });
 
-  testWidgets('la bandeja lista consultas con su estado y abre una',
-      (t) async {
+  testWidgets('la bandeja lista consultas con su estado y abre una', (t) async {
     final repo = _Market()
       ..feeds['/caregivers'] = {'items': []}
       ..feeds['/inquiries'] = {
@@ -448,8 +447,7 @@ void main() {
     expect(repo.writes.single.$3, {'status': 'discarded', 'version': 3});
   });
 
-  testWidgets('el borrador sin enviar pide decidir antes de salir',
-      (t) async {
+  testWidgets('el borrador sin enviar pide decidir antes de salir', (t) async {
     final repo = _Market()
       ..feeds['/caregivers'] = {
         'items': [_ana]
@@ -602,7 +600,8 @@ void main() {
     expect(repo.writes, hasLength(1));
   });
 
-  testWidgets('el cuidador edita su perfil, lo guarda con la versión y ve el '
+  testWidgets(
+      'el cuidador edita su perfil, lo guarda con la versión y ve el '
       'estado de revisión', (t) async {
     final repo = _Market()..feeds['/profile'] = _profile();
     await _mount(t, repo, role: RoleType.caregiver);
@@ -624,8 +623,7 @@ void main() {
     expect(find.text('Cambios guardados.'), findsOneWidget);
   });
 
-  testWidgets('los años de experiencia fuera de rango no se envían',
-      (t) async {
+  testWidgets('los años de experiencia fuera de rango no se envían', (t) async {
     final repo = _Market()..feeds['/profile'] = _profile();
     await _mount(t, repo, role: RoleType.caregiver);
     final years = find.byKey(const Key('market-profile-years_experience'));
@@ -637,7 +635,8 @@ void main() {
     expect(repo.writes, isEmpty);
   });
 
-  testWidgets('el cuidador con cambios sin guardar confirma antes de actualizar',
+  testWidgets(
+      'el cuidador con cambios sin guardar confirma antes de actualizar',
       (t) async {
     final repo = _Market()..feeds['/profile'] = _profile(review: 'approved');
     await _mount(t, repo, role: RoleType.caregiver);

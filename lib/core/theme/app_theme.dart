@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'section_widgets.dart';
 import '../../features/settings/accessibility_preferences.dart';
 
 /// Tema compartido por teléfono y tablet, alineado con el logo de AgeCare.
 class AppTheme {
   AppTheme._();
+
+  static const _transitions = PageTransitionsTheme(builders: {
+    TargetPlatform.android: SectionPageTransitions(),
+    TargetPlatform.iOS: SectionCupertinoTransitions(),
+    TargetPlatform.macOS: SectionPageTransitions(),
+    TargetPlatform.windows: SectionPageTransitions(),
+    TargetPlatform.linux: SectionPageTransitions(),
+    TargetPlatform.fuchsia: SectionPageTransitions(),
+  });
 
   static Color _primary(AgeCareAccent accent) => switch (accent) {
         AgeCareAccent.brand => AppColors.brandIndigo,
@@ -28,6 +38,7 @@ class AppTheme {
     );
     final base = ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: _transitions,
       colorScheme: scheme,
       fontFamily: 'NunitoSans',
       scaffoldBackgroundColor: scheme.surface,
@@ -121,6 +132,8 @@ class AppTheme {
     );
     final base = ThemeData(
         useMaterial3: true,
+        visualDensity: VisualDensity.standard,
+        pageTransitionsTheme: _transitions,
         colorScheme: scheme,
         fontFamily: 'NunitoSans',
         scaffoldBackgroundColor: AppColors.surfaceBg);

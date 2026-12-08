@@ -21,7 +21,8 @@ class PlaceholderTab extends StatelessWidget {
           children: [
             Icon(icon, size: 48, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 12),
-            Text('$title llega en un próximo sprint', style: Theme.of(context).textTheme.bodyMedium),
+            Text('$title llega en un próximo sprint',
+                style: Theme.of(context).textTheme.bodyMedium),
           ],
         ),
       ),

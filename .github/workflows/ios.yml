@@ -1,0 +1,59 @@
+name: iOS sin firmar
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "URL HTTPS del backend, sin /api/v1 (vacío usa el valor de la app)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+      - name: Comprobar herramientas y resolver el lock existente
+        run: |
+          xcodebuild -version
+          pod --version
+          flutter --version
+          shasum -a 256 pubspec.lock > "$RUNNER_TEMP/agecare-flutter-lock.sha"
+          flutter pub get --enforce-lockfile
+          shasum -a 256 -c "$RUNNER_TEMP/agecare-flutter-lock.sha"
+      - name: Compilar para dispositivo sin firma
+        env:
+          AGECARE_API_BASE_URL: ${{ inputs.api_base_url }}
+        shell: bash
+        run: |
+          flags=()
+          if [[ -n "$AGECARE_API_BASE_URL" ]]; then
+            if [[ ! "$AGECARE_API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+              echo "::error::Usa un origen HTTPS sin ruta, credenciales ni parámetros."
+              exit 1
+            fi
+            flags+=("--dart-define=API_BASE_URL=$AGECARE_API_BASE_URL")
+          fi
+          flutter build ios --release --no-codesign --no-pub "${flags[@]}"
+          shasum -a 256 -c "$RUNNER_TEMP/agecare-flutter-lock.sha"
+      - name: Empaquetar IPA
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/agecare-ipa/Payload"
+          ditto build/ios/iphoneos/Runner.app "$RUNNER_TEMP/agecare-ipa/Payload/Runner.app"
+          cd "$RUNNER_TEMP/agecare-ipa"
+          ditto -c -k --keepParent Payload AgeCare-sin-firmar.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgeCare-sin-firmar
+          path: ${{ runner.temp }}/agecare-ipa/AgeCare-sin-firmar.ipa
+          if-no-files-found: error
+          retention-days: 5
