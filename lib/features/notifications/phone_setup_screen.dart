@@ -130,6 +130,7 @@ class _PhoneNoticeSummaryState extends ConsumerState<PhoneNoticeSummary>
               style: Theme.of(context).textTheme.titleLarge),
           if (widget.circleName != null)
             Text('Círculo de ${widget.circleName}'),
+          const SizedBox(height: 8),
           Text(status),
           if (checked.asData?.value.missingUnreviewedNotice == true)
             const Text(_unreviewedWarning),
@@ -146,11 +147,13 @@ class _PhoneNoticeSummaryState extends ConsumerState<PhoneNoticeSummary>
               onPressed: () => _dismiss(user.id),
               child: const Text('Omitir por ahora'),
             ),
-          ] else
+          ] else ...[
+            const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () => context.push(phoneSetupLocation(widget.patient)),
               child: const Text('Ver estado de avisos'),
             ),
+          ],
         ]),
       ),
     );

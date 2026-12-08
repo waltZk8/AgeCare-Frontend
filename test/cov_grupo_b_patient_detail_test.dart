@@ -190,8 +190,7 @@ void main() {
   group('titular invita', () {
     Future<void> escribir(WidgetTester tester, String email) async {
       await tester.enterText(
-          find.widgetWithText(TextField, 'Correo de la persona invitada'),
-          email);
+          find.widgetWithText(TextField, 'Correo invitado'), email);
       await tester.pump();
     }
 
@@ -223,8 +222,8 @@ void main() {
           findsOneWidget);
       expect(
           tester
-              .widget<TextField>(find.widgetWithText(
-                  TextField, 'Correo de la persona invitada'))
+              .widget<TextField>(
+                  find.widgetWithText(TextField, 'Correo invitado'))
               .controller!
               .text,
           isEmpty);
@@ -299,8 +298,8 @@ void main() {
       expect(button.onPressed, isNull);
       expect(
           tester
-              .widget<TextField>(find.widgetWithText(
-                  TextField, 'Correo de la persona invitada'))
+              .widget<TextField>(
+                  find.widgetWithText(TextField, 'Correo invitado'))
               .enabled,
           isFalse);
       expect(repo.sent, hasLength(1));

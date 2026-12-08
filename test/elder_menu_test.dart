@@ -88,6 +88,7 @@ void _expectVisibleNavigationLabels(WidgetTester t, List<String> labels) {
       NavigationDestinationLabelBehavior.alwaysShow);
   final destinations =
       find.descendant(of: bar, matching: find.byType(NavigationDestination));
+  final barRect = t.getRect(bar);
   expect(
       t
           .widgetList<NavigationDestination>(destinations)
@@ -98,10 +99,16 @@ void _expectVisibleNavigationLabels(WidgetTester t, List<String> labels) {
     final destination = destinations.at(index);
     expect(t.getSize(destination).width, greaterThanOrEqualTo(48));
     expect(t.getSize(destination).height, greaterThanOrEqualTo(48));
+    expect(destination.hitTestable(), findsOneWidget);
+    final rect = t.getRect(destination);
+    expect(rect.left, closeTo(barRect.left + index * rect.width, 1));
+    expect(rect.width * labels.length, closeTo(barRect.width, 1));
     expect(find.descendant(of: destination, matching: find.byTooltip(label)),
         findsOneWidget);
     final text = find.descendant(of: destination, matching: find.text(label));
     final paragraph = t.renderObject<RenderParagraph>(text);
+    expect(paragraph.text.style!.fontSize, greaterThan(11.5));
+    expect(paragraph.didExceedMaxLines, isFalse);
     final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: 0, extentOffset: label.length));
     expect(boxes, isNotEmpty, reason: label);
@@ -174,10 +181,17 @@ void main() {
     RoleType.caregiver,
     RoleType.doctor
   ]) {
-    testWidgets('$profile conserva cinco destinos de navegación', (t) async {
+    testWidgets('$profile muestra los destinos habilitados para su rol',
+        (t) async {
       await _showWorkspace(t, profile, 1);
       final bar = find.byType(NavigationBar);
-      expect(t.widget<NavigationBar>(bar).destinations, hasLength(5));
+      final destinations = t.widget<NavigationBar>(bar).destinations;
+      expect(destinations, hasLength(profile == RoleType.doctor ? 4 : 5));
+      if (profile == RoleType.doctor) {
+        _expectVisibleNavigationLabels(
+            t, const ['Inicio', 'Círculo', 'Salud', 'Más']);
+        expect(find.byKey(const Key('circle-tab-chat')), findsNothing);
+      }
       expect(find.byKey(const Key('circle-tab-news')), findsNothing);
       expect(t.takeException(), isNull);
     });
@@ -323,14 +337,17 @@ void main() {
         addTearDown(t.view.resetPhysicalSize);
         addTearDown(t.view.resetDevicePixelRatio);
         await _showWorkspace(t, profile, scale);
-        final bar = find.byType(NavigationBar);
-        final labels = t
-            .widget<NavigationBar>(bar)
-            .destinations
-            .cast<NavigationDestination>()
-            .map((item) => item.label)
-            .toList();
-        expect(labels, hasLength(5));
+        final labels = switch (profile) {
+          RoleType.family => ['Hoy', 'Salud', 'Mensajes', 'Apoyo', 'Más'],
+          RoleType.caregiver => [
+              'Hoy',
+              'Registrar',
+              'Familia',
+              'Trabajo',
+              'Más'
+            ],
+          _ => ['Inicio', 'Círculo', 'Salud', 'Más'],
+        };
         _expectVisibleNavigationLabels(t, labels);
         expect(t.takeException(), isNull);
       });

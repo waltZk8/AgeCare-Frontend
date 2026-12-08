@@ -10,8 +10,10 @@ import 'package:agecare_app/features/notifications/notifications_screen.dart';
 import 'package:agecare_app/features/patients/domain/patient_model.dart';
 import 'package:agecare_app/features/patients/presentation/providers/patients_providers.dart';
 import 'package:agecare_app/features/patients/presentation/screens/patient_workspace_screen.dart';
+import 'package:agecare_app/features/patients/presentation/screens/circle_overview.dart';
 import 'package:agecare_app/features/photos/photos_panel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -54,39 +56,145 @@ GoRouter workspaceRouter({String section = 'chat'}) => GoRouter(routes: [
       GoRoute(
           path: '/patients/:id',
           builder: (_, state) => PatientWorkspaceScreen(
-              patientId: 'qa',
+              patientId: state.pathParameters['id']!,
               initialSection: state.uri.queryParameters['section'] ?? section)),
     ]);
 
-Widget workspaceHarness(GoRouter router, RoleType role, {PhotosFake? photos}) {
-  final patient = PatientModel(
-      id: 'qa', fullName: 'QA', birthDate: DateTime(1950), role: role);
-  return ProviderScope(overrides: [
-    sessionProvider.overrideWith(() => NavigationSession(role)),
-    patientDetailProvider('qa').overrideWith((_) async => patient),
-    myPatientsProvider.overrideWith((_) async => [patient]),
-    noticesFeedProvider.overrideWith((_) async => {'items': [], 'unread': 0}),
-    chatRepositoryProvider.overrideWithValue(FakeChat()),
-    controlsRepositoryProvider.overrideWithValue(FakeControls()),
-    medicationRepositoryProvider.overrideWithValue(MedFake()),
-    vitalsRepositoryProvider.overrideWithValue(VitalsFake()),
-    wearableRepositoryProvider.overrideWith((ref, id) => FakeRepo()),
-    photoRepositoryProvider.overrideWithValue(photos ?? PhotosFake()),
-    photoPickerProvider.overrideWithValue(({destination}) async => png),
-    reminderServiceProvider.overrideWith((ref) {
-      final service = ReminderService(
-          port: FakeReminderPort(),
-          store: MemoryReminders(),
-          load: (_) async => []);
-      ref.onDispose(service.dispose);
-      return service;
-    }),
-  ], child: MaterialApp.router(routerConfig: router));
+Widget workspaceHarness(GoRouter router, RoleType role,
+    {PhotosFake? photos, List<PatientModel>? patients, double? scale}) {
+  final circles = patients ??
+      [
+        PatientModel(
+            id: 'qa', fullName: 'QA', birthDate: DateTime(1950), role: role)
+      ];
+  return ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(() => NavigationSession(role)),
+        for (final patient in circles) ...[
+          patientDetailProvider(patient.id).overrideWith((_) async => patient),
+          circleOverviewProvider(patient.id).overrideWith((_) async => {}),
+          circleVitalsPreviewProvider(patient.id)
+              .overrideWith((_) async => {'items': []}),
+        ],
+        myPatientsProvider.overrideWith((_) async => circles),
+        noticesFeedProvider
+            .overrideWith((_) async => {'items': [], 'unread': 0}),
+        chatRepositoryProvider.overrideWithValue(FakeChat()),
+        controlsRepositoryProvider.overrideWithValue(FakeControls()),
+        medicationRepositoryProvider.overrideWithValue(MedFake()),
+        vitalsRepositoryProvider.overrideWithValue(VitalsFake()),
+        wearableRepositoryProvider.overrideWith((ref, id) => FakeRepo()),
+        photoRepositoryProvider.overrideWithValue(photos ?? PhotosFake()),
+        photoPickerProvider.overrideWithValue(({destination}) async => png),
+        reminderServiceProvider.overrideWith((ref) {
+          final service = ReminderService(
+              port: FakeReminderPort(),
+              store: MemoryReminders(),
+              load: (_) async => []);
+          ref.onDispose(service.dispose);
+          return service;
+        }),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        builder: scale == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!),
+      ));
 }
 
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  const firstPatientName = 'Elena Martínez de Prueba';
+  const secondPatientName = 'Camila de Prueba';
+  final doctorPatients = [
+    for (final (id, name) in [
+      ('qa', firstPatientName),
+      ('qa-2', secondPatientName)
+    ])
+      PatientModel(
+          id: id,
+          fullName: name,
+          birthDate: DateTime(1950),
+          role: RoleType.doctor)
+  ];
+  final switcher = find.byKey(const Key('workspace-patient-switcher'));
+  final patientName = find.byKey(const Key('workspace-patient-name'));
+
+  for (final size in [const Size(360, 740), const Size(780, 360)]) {
+    testWidgets('el médico identifica a su paciente al 200 % en $size',
+        (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final router = workspaceRouter(section: 'home');
+      addTearDown(router.dispose);
+      await t.pumpWidget(workspaceHarness(router, RoleType.doctor,
+          patients: doctorPatients, scale: 2));
+      router.push('/patients/qa');
+      await t.pumpAndSettle();
+      for (final inHealth in [false, true]) {
+        if (inHealth) {
+          await t.tap(find.byKey(const Key('circle-tab-health')).hitTestable());
+          await t.pumpAndSettle();
+        }
+        expect(t.widget<Text>(patientName).data, firstPatientName);
+        expect(t.renderObject<RenderParagraph>(patientName).didExceedMaxLines,
+            isFalse);
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(t.getRect(patientName).bottom,
+            lessThanOrEqualTo(t.getRect(find.byType(AppBar)).bottom));
+        expect(switcher.hitTestable(), findsOneWidget);
+        expect(t.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets('el médico cambia de paciente solo tras confirmar el borrador',
+      (t) async {
+    final router = workspaceRouter(section: 'health');
+    addTearDown(router.dispose);
+    await t.pumpWidget(
+        workspaceHarness(router, RoleType.doctor, patients: doctorPatients));
+    router.push('/patients/qa');
+    await t.pumpAndSettle();
+    final create = find.byKey(const Key('control-create'));
+    final controls = find.byKey(const Key('controls-list'));
+    await t.scrollUntilVisible(create, 100,
+        scrollable: find
+            .descendant(of: controls, matching: find.byType(Scrollable))
+            .first);
+    await t.tap(create.hitTestable());
+    await t.pumpAndSettle();
+    final draft = find.byKey(const Key('control-notes'));
+    await t.enterText(draft, 'Borrador ficticio');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+
+    for (final confirm in [false, true]) {
+      await t.tap(switcher.hitTestable());
+      await t.pumpAndSettle();
+      await t.tap(find.text(secondPatientName).hitTestable());
+      await t.pumpAndSettle();
+      expect(find.text('Hay cambios sin guardar'), findsOneWidget);
+      await t.tap(find.text(confirm ? 'Salir de todos modos' : 'Seguir aquí'));
+      await t.pumpAndSettle();
+      if (!confirm) {
+        expect(t.widget<TextFormField>(draft).controller!.text,
+            'Borrador ficticio');
+        expect(t.widget<Text>(patientName).data, firstPatientName);
+      }
+    }
+    expect(router.routeInformationProvider.value.uri.path, '/patients/qa-2');
+    expect(t.widget<Text>(patientName).data, secondPatientName);
+    expect(draft, findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
   for (final role in RoleType.values) {
     testWidgets('solo la persona mayor conecta el reloj: ${role.name}',
         (t) async {
@@ -129,7 +237,7 @@ void main() {
   }
   for (final role in RoleType.values) {
     testWidgets(
-        'Atrás restaura comunicación y luego la ruta anterior: ${role.name}',
+        'Atrás restaura la sección habilitada y luego la ruta anterior: ${role.name}',
         (t) async {
       final router = workspaceRouter();
       addTearDown(router.dispose);
@@ -140,7 +248,13 @@ void main() {
       await t.pumpAndSettle();
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
-      expect(find.byType(ChatPanel), findsOneWidget);
+      if (role == RoleType.doctor) {
+        expect(find.byType(ChatPanel), findsNothing);
+        expect(find.byKey(const Key('circle-tab-chat')), findsNothing);
+        expect(find.byType(VitalsPanel), findsOneWidget);
+      } else {
+        expect(find.byType(ChatPanel), findsOneWidget);
+      }
       await t.tap(find.byTooltip('Volver').first);
       await t.pumpAndSettle();
       expect(find.text('Origen QA'), findsOneWidget);
@@ -291,11 +405,19 @@ void main() {
     await t.tap(find.byKey(const Key('health-medications')));
     await t.pumpAndSettle();
     final create = find.byKey(const Key('med-create'));
-    await t.ensureVisible(create);
+    final medications = find.byType(MedicationsPanel);
+    // The primary action must be reachable as soon as the plan opens.
+    expect(create.hitTestable(), findsOneWidget);
+    await t.tap(create.hitTestable());
     await t.pumpAndSettle();
-    await t.tap(create);
+    final name = find.byKey(const Key('med-name'));
+    await t.scrollUntilVisible(name, 100,
+        scrollable: find
+            .descendant(of: medications, matching: find.byType(Scrollable))
+            .first);
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('med-name')), 'Borrador de receta');
+    expect(name.hitTestable(), findsOneWidget);
+    await t.enterText(name, 'Borrador de receta');
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text('Hay cambios sin guardar'), findsOneWidget);
@@ -369,7 +491,8 @@ void main() {
       expect(find.text('Círculos QA'), findsOneWidget);
     });
   }
-  testWidgets('médico tiene Salud y no Agenda ni recuerdos', (t) async {
+  testWidgets('el enlace antiguo de chat del médico abre Salud sin chat',
+      (t) async {
     final router = workspaceRouter();
     addTearDown(router.dispose);
     await t.pumpWidget(workspaceHarness(router, RoleType.doctor));
@@ -377,6 +500,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('circle-tab-agenda')), findsNothing);
     expect(find.byKey(const Key('communication-photos')), findsNothing);
+    expect(find.byKey(const Key('circle-tab-chat')), findsNothing);
+    expect(find.byType(ChatPanel), findsNothing);
+    expect(find.byType(VitalsPanel), findsOneWidget);
     expect(find.byKey(const Key('circle-tab-health')), findsOneWidget);
   });
 }

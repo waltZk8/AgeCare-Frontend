@@ -1,3 +1,4 @@
+import 'package:agecare_app/features/settings/terms_gate.dart';
 import 'package:agecare_app/features/notifications/call_actions.dart';
 import 'dart:async';
 import 'package:agecare_app/core/reminders/incoming_help.dart';
@@ -597,6 +598,8 @@ void main() {
         caregiverContactsProvider.overrideWithValue((_, __) async => []),
         sessionProvider.overrideWith(() => session),
         routerProvider.overrideWithValue(router),
+        termsGateProvider.overrideWithValue(
+            const AsyncData<TermsDecision>((pending: false, data: null))),
         mobilePushProvider.overrideWith((_) => service()),
       ],
       child: const AgeCareApp(),
@@ -904,6 +907,8 @@ void main() {
         caregiverContactsProvider.overrideWithValue((_, __) async => []),
         sessionProvider.overrideWith(() => session),
         routerProvider.overrideWithValue(router),
+        termsGateProvider.overrideWithValue(
+            const AsyncData<TermsDecision>((pending: false, data: null))),
         noticesFeedProvider.overrideWith((_) async => {'items': []}),
         mobilePushProvider.overrideWith((_) => MobilePush(
               port: port,

@@ -142,12 +142,14 @@ void main() {
     await t.tap(find.byKey(const Key('files-upload')));
     await t.pumpAndSettle();
     expect(find.text('Seleccionado: qa.pdf'), findsOneWidget);
+    expect(find.text(ApiException.network().message).hitTestable(),
+        findsOneWidget);
     repo.failUpload = false;
     await t.tap(find.byKey(const Key('files-upload')));
     await t.pumpAndSettle();
     expect(repo.clients, hasLength(2));
     expect(repo.clients[0], repo.clients[1]);
-    expect(find.text('Archivo adjuntado.'), findsOneWidget);
+    expect(find.text('Archivo adjuntado.').hitTestable(), findsOneWidget);
   });
   testWidgets('lector abre pero no selecciona ni borra', (t) async {
     repo.writer = false;

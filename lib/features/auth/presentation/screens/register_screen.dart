@@ -155,7 +155,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    labelText: 'Teléfono (opcional)',
+                    labelText: 'Teléfono',
+                    helperText: 'Opcional',
                     hintText: '+56 9 1234 5678',
                   ),
                 ),
@@ -188,8 +189,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 TextFormField(
                   controller: _confirmPasswordController,
                   obscureText: _obscurePassword,
-                  decoration: const InputDecoration(
-                      labelText: 'Confirma tu contraseña'),
+                  decoration: const InputDecoration(labelText: 'Confirmación'),
                   validator: (value) {
                     if (value != _passwordController.text) {
                       return 'Las contraseñas no coinciden';

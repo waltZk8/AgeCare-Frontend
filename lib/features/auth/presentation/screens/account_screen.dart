@@ -77,8 +77,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               enabled: !_busy,
               autocorrect: false,
               enableSuggestions: false,
-              decoration:
-                  const InputDecoration(labelText: 'Código de confirmación')),
+              decoration: const InputDecoration(labelText: 'Código')),
           ElevatedButton(
               key: const Key('account-verify-email'),
               onPressed: _busy

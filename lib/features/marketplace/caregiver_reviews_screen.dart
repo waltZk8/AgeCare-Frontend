@@ -1,3 +1,4 @@
+import '../../core/theme/action_feedback_layout.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -197,108 +198,111 @@ class _ReviewsState extends ConsumerState<CaregiverReviewsScreen> {
                 ? const Center(
                     child: Text(
                         'Este apartado está disponible para Familiar y Cuidador.'))
-                : ListView(padding: const EdgeInsets.all(20), children: [
-                    const Text(
-                        'Opiniones de usuarios. No acreditan contratación ni verificación profesional.'),
-                    if (_busy) const LinearProgressIndicator(),
-                    if (_error != null)
-                      Text(_error!, key: const Key('reviews-error')),
-                    OutlinedButton(
-                        onPressed: _busy || _denied ? null : () => _load(),
-                        child: const Text('Actualizar reseñas')),
-                    if (_data != null) ...[
-                      Text(
-                          _summaryStale
-                              ? 'Calificación pendiente de actualizar'
-                              : reviewSummary(_data!),
-                          style: Theme.of(context).textTheme.titleLarge),
-                      if (_pending != null)
-                        const Text(
-                            'Hay un envío sin confirmar. El reintento conserva las mismas estrellas y comentario.'),
-                      if ((_data!['already_reviewed'] == true || _submitted) &&
-                          _pending == null)
-                        const Text(
-                            'Ya registraste una reseña para esta cuidadora.'),
-                      if (user.profile == RoleType.family &&
-                          ((_data!['can_review'] == true && !_submitted) ||
-                              _pending != null)) ...[
-                        const Text(
-                            'Reseña pública. No incluyas nombres de pacientes, diagnósticos ni datos de contacto.'),
-                        DropdownButtonFormField<int>(
-                            key: ValueKey('stars-$_stars'),
-                            initialValue: _stars,
-                            decoration:
-                                const InputDecoration(labelText: 'Estrellas'),
-                            items: [
-                              for (var n = 1; n <= 5; n++)
-                                DropdownMenuItem(
-                                    value: n, child: Text('$n de 5'))
-                            ],
-                            onChanged: _busy || _pending != null
-                                ? null
-                                : (v) => setState(() => _stars = v)),
-                        TextField(
-                            key: const Key('review-comment'),
-                            controller: _comment,
-                            maxLength: 500,
-                            maxLines: 4,
-                            enabled: !_busy && !_denied,
-                            readOnly: _pending != null,
-                            decoration: const InputDecoration(
-                                labelText: 'Comentario breve'),
-                            onChanged: (_) => setState(() {})),
-                        FilledButton(
-                            onPressed: _busy || _denied ? null : _send,
-                            child: Text(_pending == null
-                                ? 'Enviar reseña'
-                                : 'Reintentar la misma reseña')),
-                      ] else if (user.profile == RoleType.family &&
-                          _data!['already_reviewed'] != true &&
-                          !_submitted)
-                        const Text(
-                            'Para reseñar necesitas contacto previo o compartir un círculo activo con esta cuidadora.'),
-                      for (final raw in (_data!['items'] as List? ?? []))
-                        Card(
-                            child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text('${raw['stars']} de 5',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium),
-                                      Text('${raw['comment']}'),
-                                      Text(raw['by_me'] == true
-                                          ? 'Tu reseña'
-                                          : 'Integrante de AgeCare'),
-                                      Text(
-                                          'Fecha: ${DateTime.tryParse('${raw['created_at']}')?.toLocal() ?? 'No disponible'}'),
-                                      ReportAction(
-                                          contentType: 'review',
-                                          contentRef: raw['id'] as String),
-                                    ]))),
-                      if (!_busy &&
-                          !_summaryStale &&
-                          (_data!['items'] as List? ?? []).isEmpty)
-                        const Text('No hay reseñas visibles en esta página.'),
-                      Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            TextButton(
-                                onPressed: _busy || _page == 1
-                                    ? null
-                                    : () => _load(page: _page - 1),
-                                child: const Text('Anterior')),
-                            Text('Página $_page'),
-                            TextButton(
-                                onPressed: _busy || _data!['has_more'] != true
-                                    ? null
-                                    : () => _load(page: _page + 1),
-                                child: const Text('Siguiente')),
-                          ])
-                    ],
-                  ])));
+                : ActionFeedbackLayout(
+                    message: _error,
+                    messageKey: const Key('reviews-error'),
+                    detail: _submitted && !_denied && _pending == null
+                        ? 'Ya registraste una reseña para esta cuidadora.'
+                        : null,
+                    body:
+                        ListView(padding: const EdgeInsets.all(20), children: [
+                      const Text(
+                          'Opiniones de usuarios. No acreditan contratación ni verificación profesional.'),
+                      if (_busy) const LinearProgressIndicator(),
+                      OutlinedButton(
+                          onPressed: _busy || _denied ? null : () => _load(),
+                          child: const Text('Actualizar reseñas')),
+                      if (_data != null) ...[
+                        Text(
+                            _summaryStale
+                                ? 'Calificación pendiente de actualizar'
+                                : reviewSummary(_data!),
+                            style: Theme.of(context).textTheme.titleLarge),
+                        if (_pending != null)
+                          const Text(
+                              'Hay un envío sin confirmar. El reintento conserva las mismas estrellas y comentario.'),
+                        if (user.profile == RoleType.family &&
+                            ((_data!['can_review'] == true && !_submitted) ||
+                                _pending != null)) ...[
+                          const Text(
+                              'Reseña pública. No incluyas nombres de pacientes, diagnósticos ni datos de contacto.'),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                              key: ValueKey('stars-$_stars'),
+                              initialValue: _stars,
+                              decoration:
+                                  const InputDecoration(labelText: 'Estrellas'),
+                              items: [
+                                for (var n = 1; n <= 5; n++)
+                                  DropdownMenuItem(
+                                      value: n, child: Text('$n de 5'))
+                              ],
+                              onChanged: _busy || _pending != null
+                                  ? null
+                                  : (v) => setState(() => _stars = v)),
+                          const SizedBox(height: 12),
+                          TextField(
+                              key: const Key('review-comment'),
+                              controller: _comment,
+                              maxLength: 500,
+                              maxLines: 4,
+                              enabled: !_busy && !_denied,
+                              readOnly: _pending != null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Comentario breve'),
+                              onChanged: (_) => setState(() {})),
+                          FilledButton(
+                              onPressed: _busy || _denied ? null : _send,
+                              child: Text(_pending == null
+                                  ? 'Enviar reseña'
+                                  : 'Reintentar la misma reseña')),
+                        ] else if (user.profile == RoleType.family &&
+                            _data!['already_reviewed'] != true &&
+                            !_submitted)
+                          const Text(
+                              'Para reseñar necesitas contacto previo o compartir un círculo activo con esta cuidadora.'),
+                        for (final raw in (_data!['items'] as List? ?? []))
+                          Card(
+                              child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('${raw['stars']} de 5',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium),
+                                        Text('${raw['comment']}'),
+                                        Text(raw['by_me'] == true
+                                            ? 'Tu reseña'
+                                            : 'Integrante de AgeCare'),
+                                        Text(
+                                            'Fecha: ${DateTime.tryParse('${raw['created_at']}')?.toLocal() ?? 'No disponible'}'),
+                                        ReportAction(
+                                            contentType: 'review',
+                                            contentRef: raw['id'] as String),
+                                      ]))),
+                        if (!_busy &&
+                            !_summaryStale &&
+                            (_data!['items'] as List? ?? []).isEmpty)
+                          const Text('No hay reseñas visibles en esta página.'),
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              TextButton(
+                                  onPressed: _busy || _page == 1
+                                      ? null
+                                      : () => _load(page: _page - 1),
+                                  child: const Text('Anterior')),
+                              Text('Página $_page'),
+                              TextButton(
+                                  onPressed: _busy || _data!['has_more'] != true
+                                      ? null
+                                      : () => _load(page: _page + 1),
+                                  child: const Text('Siguiente')),
+                            ])
+                      ],
+                    ]))));
   }
 }

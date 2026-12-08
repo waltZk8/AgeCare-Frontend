@@ -22,6 +22,7 @@ import 'features/auth/presentation/providers/session_provider.dart';
 import 'features/elder_pairing/pairing_repository.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'core/theme/app_theme.dart';
+import 'features/settings/terms_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -115,6 +116,12 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
     _push = ref.read(mobilePushProvider);
     _router = ref.read(routerProvider);
     _router.routerDelegate.addListener(_openInbox);
+    ref.listenManual(termsGateProvider, (_, next) {
+      if (canOpenAfterTerms(next)) {
+        _openInbox();
+        _openCareAlarm();
+      }
+    });
     _push.refreshInbox = () {
       if (mounted) ref.invalidate(noticesFeedProvider);
     };
@@ -162,7 +169,11 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
   }
 
   void _openCareAlarm() {
-    if (!AndroidCareAlarms.supported || _takingCareTap) return;
+    if (!AndroidCareAlarms.supported ||
+        _takingCareTap ||
+        !canOpenAfterTerms(ref.read(termsGateProvider))) {
+      return;
+    }
     final session = ref.read(sessionProvider);
     if (session.isLoading ||
         session.hasError ||
@@ -173,7 +184,7 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
     _takingCareTap = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
-        if (!mounted) return;
+        if (!mounted || !canOpenAfterTerms(ref.read(termsGateProvider))) return;
         final current = ref.read(sessionProvider);
         if (current.isLoading ||
             current.hasError ||
@@ -214,9 +225,15 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
   }
 
   void _openInbox() {
-    if (!_push.pendingTap) return;
+    if (!_push.pendingTap || !canOpenAfterTerms(ref.read(termsGateProvider))) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_push.pendingTap) return;
+      if (!mounted ||
+          !_push.pendingTap ||
+          !canOpenAfterTerms(ref.read(termsGateProvider))) {
+        return;
+      }
       final session = ref.read(sessionProvider);
       if (session.isLoading ||
           session.hasError ||

@@ -93,8 +93,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen> {
                   _token = null;
                   _confirmedPerson = false;
                 }),
-            decoration:
-                const InputDecoration(labelText: 'Código de invitación')),
+            decoration: const InputDecoration(labelText: 'Código')),
         const SizedBox(height: 16),
         ElevatedButton(
             key: const Key('invitation-preview'),

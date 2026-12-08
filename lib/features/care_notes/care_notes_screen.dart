@@ -1,3 +1,4 @@
+import '../../core/theme/action_feedback_layout.dart';
 import 'dart:async';
 import '../assistant/ask_about_button.dart';
 import 'package:dio/dio.dart';
@@ -220,99 +221,106 @@ class _CareNotesState extends ConsumerState<CareNotesScreen> {
                 ? const Center(
                     child:
                         Text('Comprobando el acceso o permiso no disponible.'))
-                : ListView(padding: const EdgeInsets.all(20), children: [
-                    const Text(
-                        'Registro compartido del círculo. No sustituye una atención de urgencia. Las notas guardadas conservan su autoría y no se sobrescriben.'),
-                    if (_busy) const LinearProgressIndicator(),
-                    if (_error != null) Text(_error!),
-                    DropdownButtonFormField<String>(
-                        key: const Key('care-note-kind'),
-                        initialValue: _kind,
-                        decoration: const InputDecoration(
-                            labelText: 'Tipo de registro'),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'incident', child: Text('Incidente')),
-                          DropdownMenuItem(
-                              value: 'handover', child: Text('Nota de relevo'))
-                        ],
-                        onChanged: _busy || _uncertain || _denied
-                            ? null
-                            : (value) => setState(() => _kind = value!)),
-                    if (_kind == 'incident')
-                      TextField(
-                          key: const Key('care-note-type'),
-                          controller: _type,
-                          enabled: !_busy && !_uncertain && !_denied,
-                          maxLength: 60,
+                : ActionFeedbackLayout(
+                    message: _error,
+                    body:
+                        ListView(padding: const EdgeInsets.all(20), children: [
+                      const Text(
+                          'Registro compartido del círculo. No sustituye una atención de urgencia. Las notas guardadas conservan su autoría y no se sobrescriben.'),
+                      if (_busy) const LinearProgressIndicator(),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                          key: const Key('care-note-kind'),
+                          initialValue: _kind,
                           decoration: const InputDecoration(
-                              labelText: 'Tipo de incidente'),
+                              labelText: 'Tipo de registro'),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'incident', child: Text('Incidente')),
+                            DropdownMenuItem(
+                                value: 'handover',
+                                child: Text('Nota de relevo'))
+                          ],
+                          onChanged: _busy || _uncertain || _denied
+                              ? null
+                              : (value) => setState(() => _kind = value!)),
+                      if (_kind == 'incident') const SizedBox(height: 12),
+                      if (_kind == 'incident')
+                        TextField(
+                            key: const Key('care-note-type'),
+                            controller: _type,
+                            enabled: !_busy && !_uncertain && !_denied,
+                            maxLength: 60,
+                            decoration: const InputDecoration(
+                                labelText: 'Tipo de incidente'),
+                            onChanged: (_) => setState(() {})),
+                      const SizedBox(height: 12),
+                      TextField(
+                          key: const Key('care-note-body'),
+                          controller: _body,
+                          enabled: !_busy && !_uncertain && !_denied,
+                          maxLength: 1200,
+                          maxLines: 4,
+                          decoration:
+                              const InputDecoration(labelText: 'Nota breve'),
                           onChanged: (_) => setState(() {})),
-                    TextField(
-                        key: const Key('care-note-body'),
-                        controller: _body,
-                        enabled: !_busy && !_uncertain && !_denied,
-                        maxLength: 1200,
-                        maxLines: 4,
-                        decoration:
-                            const InputDecoration(labelText: 'Nota breve'),
-                        onChanged: (_) => setState(() {})),
-                    Text(_occurred == null
-                        ? 'Fecha y hora: al guardar'
-                        : 'Fecha y hora: $_occurred'),
-                    TextButton(
-                        onPressed:
-                            _busy || _uncertain || _denied ? null : _date,
-                        child: const Text('Elegir fecha y hora')),
-                    FilledButton(
-                        onPressed: _busy || _denied ? null : _send,
-                        child: Text(_uncertain
-                            ? 'Reintentar el mismo envío'
-                            : 'Guardar nota')),
-                    OutlinedButton(
-                        onPressed: _busy || _denied ? null : () => _load(),
-                        child: const Text('Actualizar registros')),
-                    for (final row in _items)
-                      Card(
-                          child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                        row['kind'] == 'incident'
-                                            ? 'Incidente: ${row['incident_type']}'
-                                            : 'Nota de relevo',
-                                        style: const TextStyle(fontSize: 22)),
-                                    Text('${row['body']}'),
-                                    Text('Autor: ${row['author']}'),
-                                    Text(
-                                        'Fecha: ${DateTime.tryParse('${row['occurred_at']}')?.toLocal() ?? row['occurred_at']}'),
-                                    AskAboutButton(
-                                        patientId: widget.patientId,
-                                        kind: 'observation',
-                                        id: row['id'],
-                                        label: row['kind'] == 'incident'
-                                            ? 'incidente'
-                                            : 'nota de relevo'),
-                                  ]))),
-                    if (!_busy && _items.isEmpty)
-                      const Text('No hay registros todavía.'),
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                              onPressed: _busy || _page == 1 || _denied
-                                  ? null
-                                  : () => _load(page: _page - 1),
-                              child: const Text('Anterior')),
-                          Text('Página $_page'),
-                          TextButton(
-                              onPressed: _busy || !_more || _denied
-                                  ? null
-                                  : () => _load(page: _page + 1),
-                              child: const Text('Siguiente'))
-                        ]),
-                  ])));
+                      Text(_occurred == null
+                          ? 'Fecha y hora: al guardar'
+                          : 'Fecha y hora: $_occurred'),
+                      TextButton(
+                          onPressed:
+                              _busy || _uncertain || _denied ? null : _date,
+                          child: const Text('Elegir fecha y hora')),
+                      FilledButton(
+                          onPressed: _busy || _denied ? null : _send,
+                          child: Text(_uncertain
+                              ? 'Reintentar el mismo envío'
+                              : 'Guardar nota')),
+                      OutlinedButton(
+                          onPressed: _busy || _denied ? null : () => _load(),
+                          child: const Text('Actualizar registros')),
+                      for (final row in _items)
+                        Card(
+                            child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                          row['kind'] == 'incident'
+                                              ? 'Incidente: ${row['incident_type']}'
+                                              : 'Nota de relevo',
+                                          style: const TextStyle(fontSize: 22)),
+                                      Text('${row['body']}'),
+                                      Text('Autor: ${row['author']}'),
+                                      Text(
+                                          'Fecha: ${DateTime.tryParse('${row['occurred_at']}')?.toLocal() ?? row['occurred_at']}'),
+                                      AskAboutButton(
+                                          patientId: widget.patientId,
+                                          kind: 'observation',
+                                          id: row['id'],
+                                          label: row['kind'] == 'incident'
+                                              ? 'incidente'
+                                              : 'nota de relevo'),
+                                    ]))),
+                      if (!_busy && _items.isEmpty)
+                        const Text('No hay registros todavía.'),
+                      Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            TextButton(
+                                onPressed: _busy || _page == 1 || _denied
+                                    ? null
+                                    : () => _load(page: _page - 1),
+                                child: const Text('Anterior')),
+                            Text('Página $_page'),
+                            TextButton(
+                                onPressed: _busy || !_more || _denied
+                                    ? null
+                                    : () => _load(page: _page + 1),
+                                child: const Text('Siguiente'))
+                          ]),
+                    ]))));
   }
 }

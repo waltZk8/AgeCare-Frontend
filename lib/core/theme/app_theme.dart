@@ -16,6 +16,25 @@ class AppTheme {
     TargetPlatform.fuchsia: SectionPageTransitions(),
   });
 
+  static TextTheme _legible(TextTheme text) => text.copyWith(
+        displayLarge: text.displayLarge?.copyWith(height: 1.24),
+        displayMedium: text.displayMedium?.copyWith(height: 1.24),
+        displaySmall: text.displaySmall?.copyWith(height: 1.24),
+        headlineLarge: text.headlineLarge?.copyWith(height: 1.24),
+        headlineMedium: text.headlineMedium?.copyWith(height: 1.24),
+        headlineSmall: text.headlineSmall?.copyWith(height: 1.24),
+        titleLarge: text.titleLarge?.copyWith(height: 1.24),
+        titleMedium: text.titleMedium?.copyWith(height: 1.24),
+        titleSmall: text.titleSmall?.copyWith(height: 1.24, letterSpacing: .15),
+        bodyLarge: text.bodyLarge?.copyWith(height: 1.4),
+        bodyMedium: text.bodyMedium?.copyWith(height: 1.4),
+        bodySmall: text.bodySmall?.copyWith(height: 1.4, letterSpacing: .2),
+        labelLarge: text.labelLarge?.copyWith(height: 1.25),
+        labelMedium:
+            text.labelMedium?.copyWith(height: 1.25, letterSpacing: .2),
+        labelSmall: text.labelSmall?.copyWith(height: 1.25, letterSpacing: .2),
+      );
+
   static Color _primary(AgeCareAccent accent) => switch (accent) {
         AgeCareAccent.brand => AppColors.brandIndigo,
         AgeCareAccent.teal => const Color(0xFF075E55),
@@ -46,6 +65,7 @@ class AppTheme {
     final shape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
     return base.copyWith(
+      textTheme: _legible(base.textTheme),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: scheme.primary,
@@ -77,8 +97,9 @@ class AppTheme {
         backgroundColor: scheme.surface,
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
               fontFamily: 'NunitoSans',
-              fontSize: 11.5,
-              height: 1.1,
+              fontSize: 12.5,
+              height: 1.24,
+              letterSpacing: .15,
               color: scheme.onSurface,
               fontWeight: states.contains(WidgetState.selected)
                   ? FontWeight.w800
@@ -137,7 +158,7 @@ class AppTheme {
         colorScheme: scheme,
         fontFamily: 'NunitoSans',
         scaffoldBackgroundColor: AppColors.surfaceBg);
-    final text = base.textTheme.apply(
+    final text = _legible(base.textTheme).apply(
         bodyColor: highContrast ? Colors.black : AppColors.textPrimary,
         displayColor: AppColors.textPrimary);
     final shape =
@@ -187,8 +208,9 @@ class AppTheme {
           labelTextStyle: WidgetStateProperty.resolveWith((states) =>
               text.labelMedium?.copyWith(
                   fontFamily: 'NunitoSans',
-                  fontSize: 11.5,
-                  height: 1.1,
+                  fontSize: 12.5,
+                  height: 1.24,
+                  letterSpacing: .15,
                   color: states.contains(WidgetState.selected)
                       ? primary
                       : AppColors.textSecondary,

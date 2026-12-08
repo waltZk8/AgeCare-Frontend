@@ -2,6 +2,8 @@ import '../../features/assistant/assistant_screen.dart';
 import '../../features/settings/more_screen.dart';
 import '../../features/console/console_flags.dart';
 import '../../features/settings/terms_screen.dart';
+import '../../features/settings/terms_gate.dart';
+import '../../features/controls/presentation/documents_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/medications/dose_alerts_screen.dart';
 import '../../features/care_notes/care_notes_screen.dart';
@@ -33,6 +35,7 @@ import '../../features/patients/presentation/screens/patient_workspace_screen.da
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(sessionProvider, (previous, next) => refresh.value++);
+  ref.listen(termsGateProvider, (previous, next) => refresh.value++);
   final router = GoRouter(
     initialLocation: '/loading',
     refreshListenable: refresh,
@@ -51,7 +54,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             ? null
             : '/login';
       }
+      final terms = ref.read(termsGateProvider);
+      if (!canOpenAfterTerms(terms)) {
+        return path == '/accept-terms' ? null : '/accept-terms';
+      }
+      if (path == '/accept-terms') {
+        return user.canUseCircle ? '/shell' : '/account';
+      }
       if (!user.canUseCircle) return path == '/account' ? null : '/account';
+      if (user.profile == RoleType.doctor &&
+          route.uri.queryParameters['section'] == 'chat') {
+        return route.uri
+            .replace(queryParameters: {'section': 'health'}).toString();
+      }
       if (path == familyConnectPath && user.profile != RoleType.family) {
         return '/shell';
       }
@@ -72,8 +87,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      if (consoleScreensEnabled)
-        GoRoute(path: '/terms', builder: (_, __) => const TermsScreen()),
+      GoRoute(path: '/terms', builder: (_, __) => const TermsScreen()),
+      GoRoute(
+          path: '/accept-terms',
+          builder: (_, __) => const TermsScreen(requiredGate: true)),
       if (consoleScreensEnabled)
         GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
       GoRoute(path: '/marketplace', builder: (_, __) => const MarketScreen()),
@@ -107,6 +124,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, state) => AssistantScreen(
               key: ValueKey('assistant-${state.pathParameters['id']}'),
               patientId: state.pathParameters['id']!)),
+      GoRoute(
+          path: '/patients/:id/documents',
+          builder: (_, state) => DocumentsScreen(
+              key: ValueKey('documents-${state.pathParameters['id']}'),
+              patient: state.pathParameters['id']!)),
       GoRoute(
           path: '/patients/:id/care-notes',
           builder: (_, state) => CareNotesScreen(

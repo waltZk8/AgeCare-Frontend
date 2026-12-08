@@ -1,3 +1,5 @@
+import '../../core/theme/action_feedback_layout.dart';
+import '../../core/theme/labeled_field.dart';
 import '../../core/theme/section_widgets.dart';
 import '../moderation/report_action.dart';
 import '../../core/router/section_back_scope.dart';
@@ -99,9 +101,11 @@ class PhotosPanel extends ConsumerStatefulWidget {
   final String category;
   final String patientId;
   final VoidCallback onAccessLost;
+  final VoidCallback? onOpenDocuments;
   final ValueChanged<bool> onDraftChanged;
   const PhotosPanel(
       {super.key,
+      this.onOpenDocuments,
       this.category = 'general',
       required this.patientId,
       required this.onAccessLost,
@@ -334,6 +338,7 @@ class _PhotosState extends ConsumerState<PhotosPanel>
     setState(() {
       _upload = true;
       _progress = null;
+      _message = null;
     });
     try {
       await _repo.upload(widget.patientId, caption, _selected!, _cancel,
@@ -408,9 +413,10 @@ class _PhotosState extends ConsumerState<PhotosPanel>
   Widget build(BuildContext context) => SectionBackHandler(
       enabled: _expandedPhoto,
       onBack: () async => setState(() => _expandedPhoto = false),
-      child: Column(children: [
-        Expanded(
-            child: ListView(padding: const EdgeInsets.all(20), children: [
+      child: ActionFeedbackLayout(
+        message: _message,
+        messageKey: const Key('photos-feedback'),
+        body: ListView(padding: const EdgeInsets.all(20), children: [
           Row(children: [
             Expanded(
                 child: SectionHeading(
@@ -424,11 +430,14 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                 onPressed: _busy || _upload ? null : _load,
                 icon: const Icon(Icons.refresh))
           ]),
-          Text(_clinical
-              ? 'Imágenes de cuidado compartidas con el círculo autorizado.'
-              : 'Momentos compartidos por tu círculo.'),
-          const SizedBox(height: 12),
-          if (!_clinical &&
+          if (_selected == null) ...[
+            Text(_clinical
+                ? 'Imágenes de cuidado compartidas con el círculo autorizado.'
+                : 'Momentos compartidos por tu círculo.'),
+            const SizedBox(height: 12),
+          ],
+          if (_selected == null &&
+              !_clinical &&
               ref.watch(sessionProvider).valueOrNull?.profile == RoleType.elder)
             FilledButton.icon(
                 onPressed: _busy || _denied
@@ -450,73 +459,111 @@ class _PhotosState extends ConsumerState<PhotosPanel>
             Text(_clinical
                 ? 'Puedes ver las fotografías clínicas. Familiares, cuidadores y médicos pueden subirlas.'
                 : 'Puedes ver los recuerdos. Solo familiares y cuidadores pueden compartirlos aquí.'),
+          if (_clinical &&
+              widget.onOpenDocuments != null &&
+              !_denied &&
+              !_canUpload) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _busy ? null : widget.onOpenDocuments,
+              icon: const Icon(Icons.description_outlined),
+              label: const Text('Para PDF o Word, abre Documentos'),
+            ),
+          ],
           if (_uncertain && !_upload && !_busy && _canUpload)
             TextButton(
                 onPressed: () => setState(() => _uncertain = false),
                 child: const Text('Revisé la galería. Habilitar reintento')),
-          if (_message != null)
-            Text(_message!, key: const Key('photos-feedback')),
-          if (_canUpload) ...[
-            const Divider(),
-            OutlinedButton.icon(
-                key: const Key('photos-pick'),
-                onPressed: _busy || _upload ? null : _pick,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(
-                    hasCircleRecovery(ref, widget.patientId, _pickerPanel)
-                        ? 'Recuperar foto seleccionada'
-                        : 'Seleccionar foto')),
-            if (_selected != null) ...[
-              Image.memory(_selected!,
-                  height: 180,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, e, st) => const Text(
-                      'No se puede previsualizar esta imagen. Selecciona otra.')),
-              TextField(
-                  key: const Key('photo-caption'),
-                  controller: _caption,
-                  maxLength: 200,
-                  readOnly: _upload || _uncertain,
-                  decoration: const InputDecoration(
-                      labelText: 'Descripción de la foto (obligatoria)'),
-                  onChanged: (_) => widget.onDraftChanged(true)),
-              if (_clinical)
-                OutlinedButton(
-                  onPressed:
-                      _busy || _upload || _uncertain ? null : _chooseControl,
-                  child: Text(_controlId == null
-                      ? 'Vincular a un control (opcional)'
-                      : 'Cambiar control vinculado'),
-                ),
-              if (_controlId != null)
-                TextButton(
-                    onPressed: _upload
-                        ? null
-                        : () => setState(() => _controlId = null),
-                    child: const Text('Quitar vínculo al control')),
-              TextButton(
-                  onPressed: _busy || _upload
-                      ? null
-                      : () {
-                          setState(() {
-                            _evict(_selected);
-                            _selected = null;
-                            _controlId = null;
-                            _caption.clear();
-                            _uncertain = false;
-                          });
-                          widget.onDraftChanged(false);
-                        },
-                  child: const Text('Cancelar'))
-            ]
+          if (_canUpload && _selected == null) ...[
+            Card(
+                child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Agregar foto'),
+                          const SizedBox(height: 12),
+                          _pickButton(),
+                        ]))),
+            if (_clinical && widget.onOpenDocuments != null) ...[
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: _busy || _upload ? null : widget.onOpenDocuments,
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('Para PDF o Word, abre Documentos'),
+              ),
+            ],
           ],
-          if (!_busy && _items.isEmpty)
+          if (_canUpload && _selected != null) ...[
+            const SizedBox(height: 12),
+            Card(
+                child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Foto seleccionada'),
+                          const SizedBox(height: 12),
+                          Image.memory(_selected!,
+                              height: 140,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, e, st) => const Text(
+                                  'No se puede previsualizar esta imagen. Selecciona otra.')),
+                          const SizedBox(height: 12),
+                          LabeledField(
+                              label: 'Descripción obligatoria',
+                              child: TextField(
+                                  key: const Key('photo-caption'),
+                                  controller: _caption,
+                                  maxLength: 200,
+                                  readOnly: _upload || _uncertain,
+                                  onChanged: (_) =>
+                                      widget.onDraftChanged(true))),
+                          if (_clinical)
+                            OutlinedButton(
+                              onPressed: _busy || _upload || _uncertain
+                                  ? null
+                                  : _chooseControl,
+                              child: Text(_controlId == null
+                                  ? 'Vincular a un control (opcional)'
+                                  : 'Cambiar control vinculado'),
+                            ),
+                          if (_controlId != null)
+                            TextButton(
+                                onPressed: _upload
+                                    ? null
+                                    : () => setState(() => _controlId = null),
+                                child: const Text('Quitar vínculo al control')),
+                          TextButton(
+                              onPressed: _busy || _upload
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _evict(_selected);
+                                        _selected = null;
+                                        _controlId = null;
+                                        _caption.clear();
+                                        _uncertain = false;
+                                        _message = null;
+                                      });
+                                      widget.onDraftChanged(false);
+                                    },
+                              child: const Text('Cancelar')),
+                          const SizedBox(height: 8),
+                          _pickButton(),
+                        ]))),
+          ],
+          if (!_busy && _items.isEmpty && _selected == null)
             Text(
                 _clinical
                     ? 'No hay fotografías clínicas disponibles.'
                     : 'No hay recuerdos disponibles.',
                 key: const Key('photos-empty')),
           if (_preview != null) ...[
+            const SizedBox(height: 16),
+            Text(_clinical ? 'Fotografías subidas' : 'Recuerdos compartidos',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
             Card(
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -596,20 +643,29 @@ class _PhotosState extends ConsumerState<PhotosPanel>
                   child: const Text('Foto siguiente'))
             ])
           ],
-        ])),
-        if (_canUpload && _selected != null)
-          SafeArea(
-              top: false,
-              child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                  child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                          key: const Key('photos-share'),
-                          onPressed:
-                              _busy || _upload || _uncertain ? null : _share,
-                          child: const Text('Enviar foto')))))
-      ]));
+        ]),
+        actions: _canUpload && _selected != null
+            ? SafeArea(
+                top: false,
+                child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                            key: const Key('photos-share'),
+                            onPressed:
+                                _busy || _upload || _uncertain ? null : _share,
+                            child: const Text('Enviar foto')))))
+            : null,
+      ));
+
+  Widget _pickButton() => OutlinedButton.icon(
+      key: const Key('photos-pick'),
+      onPressed: _busy || _upload ? null : _pick,
+      icon: const Icon(Icons.photo_library_outlined),
+      label: Text(hasCircleRecovery(ref, widget.patientId, _pickerPanel)
+          ? 'Recuperar foto seleccionada'
+          : 'Seleccionar foto'));
 
   Widget _galleryImage() => Image.memory(
         _preview!,

@@ -126,6 +126,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
                 style: Theme.of(context).textTheme.titleLarge),
             const Text(
                 'Explica el motivo sin incluir datos de salud ni información de contacto.'),
+            const SizedBox(height: 12),
             TextField(
                 controller: reason,
                 enabled: !sending,

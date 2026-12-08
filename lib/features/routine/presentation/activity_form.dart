@@ -119,8 +119,7 @@ class _ActivityFormState extends State<ActivityForm> {
                     readOnly: _locked,
                     maxLength: 120,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                        labelText: 'Nombre de la actividad'),
+                    decoration: const InputDecoration(labelText: 'Actividad'),
                     onChanged: (_) => widget.onDirty(true),
                     validator: (v) => v!.trim().length < 2
                         ? 'Escribe un nombre de al menos 2 caracteres.'
@@ -147,8 +146,7 @@ class _ActivityFormState extends State<ActivityForm> {
                     minLines: 2,
                     maxLines: 5,
                     decoration: const InputDecoration(
-                        labelText: 'Indicaciones o notas',
-                        hintText: 'Opcional'),
+                        labelText: 'Indicaciones', hintText: 'Opcional'),
                     onChanged: (_) => widget.onDirty(true)),
               ])),
               ConstrainedBox(

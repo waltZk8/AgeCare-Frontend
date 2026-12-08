@@ -90,12 +90,11 @@ class MoreScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    if (consoleScreensEnabled)
-                      ListTile(
-                        leading: const Icon(Icons.description_outlined),
-                        title: const Text('Términos de uso'),
-                        onTap: () => context.push('/terms'),
-                      ),
+                    ListTile(
+                      leading: const Icon(Icons.description_outlined),
+                      title: const Text('Términos de uso'),
+                      onTap: () => context.push('/terms'),
+                    ),
                     // Aparecen solo cuando la consola publicó algo.
                     if (showsPlans &&
                         (ref

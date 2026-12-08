@@ -37,13 +37,18 @@ final circleVitalsPreviewProvider = FutureProvider.autoDispose
 class CircleVitalsPreview extends ConsumerWidget {
   final String patientId;
   final VoidCallback onTap;
+  final bool doctor;
   const CircleVitalsPreview(
-      {super.key, required this.patientId, required this.onTap});
+      {super.key,
+      required this.patientId,
+      required this.onTap,
+      this.doctor = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final result = ref.watch(circleVitalsPreviewProvider(patientId));
     final theme = Theme.of(context);
+    if (doctor) return _doctorPreview(context, ref, result);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -98,6 +103,70 @@ class CircleVitalsPreview extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _doctorPreview(BuildContext context, WidgetRef ref,
+      AsyncValue<Map<String, dynamic>> result) {
+    final local = MaterialLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Últimos signos vitales',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          result.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, __) =>
+                const Text('No pudimos consultar los signos vitales.'),
+            data: (data) {
+              final items = (data['items'] as List? ?? []).whereType<Map>();
+              return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!items.any((item) => item['source'] == 'wearable'))
+                      const Text('Aún no hay lecturas del reloj.'),
+                    for (final item in items)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  '${vitalLabel(item['type'].toString())}: ${item['value']} ${item['unit']}',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium),
+                              Text(vitalSourceLabel(item['source'])),
+                              if (DateTime.tryParse(
+                                      item['measured_at'].toString())
+                                  case final measured?)
+                                Text(
+                                    '${local.formatCompactDate(measured.toLocal())} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(measured.toLocal()), alwaysUse24HourFormat: true)}'),
+                              if (item['out_of_range'] == true)
+                                Text('Fuera de rango',
+                                    style: TextStyle(color: colors.error)),
+                            ]),
+                      ),
+                  ]);
+            },
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () =>
+                  ref.invalidate(circleVitalsPreviewProvider(patientId)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Actualizar signos'),
+            ),
+            TextButton(
+                onPressed: onTap,
+                child: const Text('Ver monitoreo e historial')),
+          ]),
+        ]),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../console/console_flags.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/domain/enums.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/core_providers.dart';
@@ -42,11 +43,27 @@ final noticesFeedProvider =
   }
   final cancel = CancelToken();
   ref.onDispose(cancel.cancel);
-  return ref.watch(noticesRepositoryProvider).load(cancel);
+  final data = await ref.watch(noticesRepositoryProvider).load(cancel);
+  final doctor = session.valueOrNull?.profile == RoleType.doctor;
+  final rows = (data['items'] as List? ?? []).where((item) {
+    if (item is! Map || item['view'] != 'chat') return true;
+    final context = item['patient_context'];
+    return !doctor && !(context is Map && context['role'] == 'doctor');
+  }).toList();
+  if (rows.length == (data['items'] as List? ?? []).length) return data;
+  return {
+    ...data,
+    'items': rows,
+    'unread': rows.where((row) => row is Map && row['read'] != true).length
+  };
 });
 
 /// Only known internal destinations are allowed; server never supplies a URL.
 String? noticeDestination(Map<String, dynamic> item) {
+  final member = item['patient_context'];
+  if (item['view'] == 'chat' && member is Map && member['role'] == 'doctor') {
+    return null;
+  }
   final key = item['key'];
   if (item['help_response'] == true &&
       key is String &&

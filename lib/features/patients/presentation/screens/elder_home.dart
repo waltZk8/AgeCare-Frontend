@@ -145,7 +145,9 @@ class ElderHome extends StatelessWidget {
               textStyle: theme.textTheme.titleMedium?.copyWith(fontSize: 20),
             ),
             onPressed: () => _askForHelp(context),
-            icon: const Icon(Icons.volunteer_activism_outlined),
+            icon: const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Icon(Icons.volunteer_activism_outlined)),
             label: const Text('Necesito ayuda'),
           ),
           const SizedBox(height: 12),
@@ -201,7 +203,7 @@ class ElderHome extends StatelessWidget {
                             emoji,
                             style: const TextStyle(
                                 fontSize: 24,
-                                height: 1.1,
+                                height: 1.24,
                                 fontFamilyFallback: ['Segoe UI Emoji']),
                           )),
                           label: Text(

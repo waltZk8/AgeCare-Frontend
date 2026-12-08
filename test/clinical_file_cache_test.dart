@@ -89,6 +89,32 @@ void main() {
         cache.pick(cache.lease('qa', 'p')), throwsFormatException);
     expect(cleared, greaterThanOrEqualTo(2));
   });
+  test('lee PDF y DOCX de un proveedor sin tamaño informado', () async {
+    for (final name in ['documento.pdf', 'documento.docx']) {
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final cache = ClinicalFileCache(
+          temporaryDirectory: () async => temporary,
+          pick: () async => FilePickerResult([
+                PlatformFile(
+                    name: name, size: 0, readStream: Stream.value(bytes))
+              ]));
+      await cache.bindOwner('qa');
+      final selected = await cache.pick(cache.lease('qa', 'p'));
+      expect(selected?.name, name);
+      expect(selected?.bytes, bytes);
+    }
+  });
+  test('informa el fallo del proveedor de archivos', () async {
+    final cache = ClinicalFileCache(
+        temporaryDirectory: () async => temporary,
+        pick: () async =>
+            throw const FileSystemException('Proveedor no disponible'));
+    await cache.bindOwner('qa');
+    await expectLater(
+        cache.pick(cache.lease('qa', 'p')),
+        throwsA(isA<FormatException>().having(
+            (error) => error.message, 'mensaje', contains('Descargas'))));
+  });
   test('no entrega al usuario nuevo una selección que terminó tarde', () async {
     final result = Completer<FilePickerResult?>();
     final cache = ClinicalFileCache(

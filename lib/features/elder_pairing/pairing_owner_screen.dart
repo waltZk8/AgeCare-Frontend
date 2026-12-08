@@ -574,7 +574,7 @@ class _ClaimScreenState extends ConsumerState<_ClaimScreen> {
                         autofocus: true,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                            labelText: 'Código de la tablet'),
+                            labelText: 'Código de tablet'),
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(12)

@@ -207,14 +207,16 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     int next, {
     String? draft,
     String? template,
-    int healthSection = 0,
+    int? healthSection,
     bool showDoseList = false,
   }) async {
-    final target = (next, healthSection, showDoseList);
+    final doctor =
+        ref.read(patientDetailProvider(widget.patientId)).valueOrNull?.role ==
+            RoleType.doctor;
+    final effectiveHealth = healthSection ?? (doctor && next == 4 ? 3 : 0);
+    final target = (next, effectiveHealth, showDoseList);
     if (target == _location || _leaving) return;
-    if (ref.read(patientDetailProvider(widget.patientId)).valueOrNull?.role ==
-            RoleType.doctor &&
-        (next == 3 || next == 5)) {
+    if (doctor && (next == 1 || next == 3 || next == 5 || next == 8)) {
       return;
     }
     if (next == 8) {
@@ -228,7 +230,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       _history.add(_location);
       if (_history.length > 32) _history.removeAt(0);
       _index = next;
-      _healthSection = healthSection;
+      _healthSection = effectiveHealth;
       _showDoseList = showDoseList;
       _chatDraft = draft;
       _chatTemplate = template;
@@ -310,23 +312,23 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
   }
 
   /// Una sola fila que se desplaza: nunca roba alto a los mensajes ni se parte.
-  Widget _communicationTabs(int active) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-        child: Row(
+  Widget _communicationTabs(int active) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             ChoiceChip(
               key: const Key('communication-chat'),
-              avatar: const Icon(Icons.chat_bubble_outline, size: 18),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               label: const Text('Mensajes'),
               selected: active == 1,
               showCheckmark: false,
               onSelected: (_) => _select(1),
             ),
-            const SizedBox(width: 8),
             ChoiceChip(
               key: const Key('communication-photos'),
-              avatar: const Icon(Icons.photo_outlined, size: 18),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               label: const Text('Recuerdos'),
               selected: active == 5,
               showCheckmark: false,
@@ -347,6 +349,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         circles.where((p) => p.id == widget.patientId).firstOrNull;
     final memberRole = patient.valueOrNull?.role ?? membership?.role;
     final elder = memberRole == RoleType.elder;
+    final doctor = memberRole == RoleType.doctor;
     ref.listen(patientDetailProvider(widget.patientId), (before, after) {
       final previous = before?.valueOrNull?.role;
       final next = after.valueOrNull?.role;
@@ -363,7 +366,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         });
       }
     });
-    final displayIndex = memberRole == RoleType.doctor && _index == 3
+    final displayIndex = doctor && const [1, 3, 5, 8].contains(_index)
         ? 4
         : !elder && (_index == 10 || _index == 11)
             ? 0
@@ -376,7 +379,9 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         ? [0, caregiver ? 9 : 4, 1, 8, 6]
         : elder
             ? const [0, 1, 5, 10, 11, 6]
-            : const [0, 2, 1, 4, 6];
+            : doctor
+                ? const [0, 2, 4, 6]
+                : const [0, 2, 1, 4, 6];
     final tab = navigationTabs.indexOf(
       caregiver && displayIndex == 4
           ? 9
@@ -430,6 +435,98 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         viewport.width > viewport.height && viewport.height < 480;
     final showAssistant =
         available && !_hasDraft && displayIndex != 6 && !keyboardOpen;
+    final canShowPatient = available && (wireframeTabs || doctor);
+    final patientName = canShowPatient ? patient.requireValue.fullName : '';
+    final showAvatar = viewport.width >= 420;
+    final nameStyle = Theme.of(context).textTheme.titleSmall;
+    final hintStyle = Theme.of(context).textTheme.bodySmall;
+    final scaler = MediaQuery.textScalerOf(context);
+    const switchLabel = 'Cambiar de círculo';
+    final showHint = scaler.scale(12) <= 17;
+    final actionsWidth = 48.0 *
+        (1 + (showAssistant ? 1 : 0) + (available && !_hasDraft ? 1 : 0));
+    final avatarWidth = showAvatar ? 40.0 : 0.0;
+    final double inlineNameWidth =
+        (viewport.width - 56 - actionsWidth - 32 - avatarWidth - 18)
+            .clamp(0.0, viewport.width);
+    var wideDoctorHeader = false;
+    var scrollDoctorHeader = false;
+    var patientHeaderHeight = 0.0;
+    if (available && doctor) {
+      final painter = TextPainter(
+          text: TextSpan(text: patientName, style: nameStyle),
+          textDirection: Directionality.of(context),
+          textScaler: scaler)
+        ..layout();
+      wideDoctorHeader = painter.width > inlineNameWidth;
+      if (wideDoctorHeader) {
+        final double width =
+            (viewport.width - 32 - avatarWidth - 18).clamp(0.0, viewport.width);
+        painter.layout(maxWidth: width);
+        final nameHeight = painter.height;
+        painter.text = TextSpan(text: switchLabel, style: hintStyle);
+        painter.layout(maxWidth: width);
+        final naturalHeight = (nameHeight + painter.height + 8)
+            .ceilToDouble()
+            .clamp(48.0, double.infinity);
+        patientHeaderHeight = naturalHeight.clamp(
+            48.0, (viewport.height * .28).clamp(48.0, double.infinity));
+        scrollDoctorHeader = naturalHeight > patientHeaderHeight;
+      }
+      painter.dispose();
+    }
+
+    Widget patientSelector({bool expanded = false}) => Semantics(
+          button: true,
+          child: Tooltip(
+            message: switchLabel,
+            child: InkWell(
+              key: const Key('workspace-patient-switcher'),
+              onTap: () => _pickCircle(circles),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(children: [
+                    if (showAvatar) ...[
+                      CircleAvatar(
+                        radius: 16,
+                        child: Text(
+                          patientName.characters.firstOrNull?.toUpperCase() ??
+                              'A',
+                          textScaler: TextScaler.noScaling,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      fit: expanded ? FlexFit.tight : FlexFit.loose,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(patientName,
+                              key: const Key('workspace-patient-name'),
+                              maxLines: expanded ? null : 1,
+                              overflow: expanded ? null : TextOverflow.ellipsis,
+                              style: nameStyle),
+                          if (showHint || expanded)
+                            Text(switchLabel,
+                                maxLines: expanded ? null : 1,
+                                overflow:
+                                    expanded ? null : TextOverflow.ellipsis,
+                                style: hintStyle),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.expand_more, size: 18),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+
     const assistantTooltip = 'Consultar el asistente de este círculo';
     return PopScope(
       canPop: false,
@@ -444,52 +541,26 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
               icon: const Icon(Icons.arrow_back),
               onPressed: _goBack),
           backgroundColor: background,
-          title: available && wireframeTabs
-              ? InkWell(
-                  onTap: () => _pickCircle(circles),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        if (viewport.width >= 420)
-                          CircleAvatar(
-                            radius: 16,
-                            child: Text(
-                              patient.requireValue.fullName.characters
-                                      .firstOrNull
-                                      ?.toUpperCase() ??
-                                  'A',
-                              textScaler: TextScaler.noScaling,
-                            ),
+          bottom: wideDoctorHeader
+              ? PreferredSize(
+                  preferredSize: Size.fromHeight(patientHeaderHeight),
+                  child: SizedBox(
+                    height: patientHeaderHeight,
+                    child: scrollDoctorHeader
+                        ? SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: patientSelector(expanded: true),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: patientSelector(expanded: true),
                           ),
-                        if (viewport.width >= 420) const SizedBox(width: 8),
-                        Flexible(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                patient.requireValue.fullName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              if (MediaQuery.textScalerOf(context).scale(12) <=
-                                  17)
-                                Text(
-                                  'Cambiar de círculo',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.expand_more, size: 18),
-                      ],
-                    ),
                   ),
                 )
+              : null,
+          title: available && (wireframeTabs || doctor && !wideDoctorHeader)
+              ? patientSelector()
               : SectionHeading(
                   title: available
                       ? (compactTitle || viewport.width < 600
@@ -573,7 +644,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                       icon: _NavEmoji('🖼️'),
                       label: 'Fotos',
                     )
-                  else
+                  else if (!doctor)
                     NavigationDestination(
                       key: const Key('circle-tab-chat'),
                       icon: const _NavEmoji('💬'),
@@ -768,7 +839,9 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                             medicationReminders: memberRole == RoleType.elder
                                 ? null
                                 : memberRole == RoleType.caregiver,
-                            initialSection: _healthSection,
+                            initialSection: doctor && displayIndex != _index
+                                ? 3
+                                : _healthSection,
                             onNavigate: (section, doses) => _select(4,
                                 healthSection: section, showDoseList: doses),
                             showDoseList: _showDoseList,
@@ -824,9 +897,11 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                               manageWearable:
                                   membership?.role == RoleType.elder,
                               caregiver: caregiver,
+                              doctor: doctor,
                               compact: compactLandscape,
-                              showCaregivers: profile == RoleType.family ||
-                                  profile == RoleType.caregiver,
+                              showCaregivers: !doctor &&
+                                  (profile == RoleType.family ||
+                                      profile == RoleType.caregiver),
                               onSelect: _select,
                               onAssistant: _openAssistant,
                               onVitals: () => _select(4, healthSection: 3),
@@ -907,45 +982,95 @@ class _WorkspaceNavigation extends StatelessWidget {
                     }));
           }
 
-          final labelsFit = labelsFitAt(TextScaler.noScaling);
-          const maxScale = 1.3;
-          var labelScale = maxScale;
-          if (labelsFit &&
-              !labelsFitAt(scaler.clamp(maxScaleFactor: maxScale))) {
+          // Keep a single row when each destination can hold its full label.
+          // The content outside this bar keeps the user's text scale.
+          var maxScale = compactLandscape ? 1.15 : 1.3;
+          TextScaler capped(double max) => scaler.clamp(maxScaleFactor: max);
+          final fits = labelsFitAt(capped(1));
+          if (fits && !labelsFitAt(capped(maxScale))) {
             var lower = 1.0;
-            var upper = maxScale;
-            // Busca la mayor escala que cabe con la fuente efectiva de la barra.
-            for (var step = 0; step < 8; step++) {
-              final middle = (lower + upper) / 2;
-              if (labelsFitAt(scaler.clamp(maxScaleFactor: middle))) {
-                lower = middle;
+            for (var i = 0; i < 8; i++) {
+              final candidate = (lower + maxScale) / 2;
+              if (labelsFitAt(capped(candidate))) {
+                lower = candidate;
               } else {
-                upper = middle;
+                maxScale = candidate;
               }
             }
-            labelScale = lower;
+            maxScale = lower;
           }
           painter.dispose();
-          return MediaQuery.withClampedTextScaling(
-            maxScaleFactor: labelScale,
-            child: SectionSurface(
-              tone: SectionTone.circle,
-              padding: EdgeInsets.zero,
-              radius: const BorderRadius.vertical(top: Radius.circular(20)),
-              blurFixedChrome: true,
-              child: NavigationBar(
-                backgroundColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                height: compactLandscape ? 62 : (labelsFit ? 80 : 64),
-                labelBehavior: labelsFit
-                    ? NavigationDestinationLabelBehavior.alwaysShow
-                    : NavigationDestinationLabelBehavior.alwaysHide,
-                selectedIndex: selectedIndex,
-                onDestinationSelected: onDestinationSelected,
-                destinations: destinations,
-              ),
-            ),
+          return SectionSurface(
+            key: const Key('workspace-bottom-navigation'),
+            tone: SectionTone.circle,
+            padding: EdgeInsets.zero,
+            radius: const BorderRadius.vertical(top: Radius.circular(20)),
+            blurFixedChrome: true,
+            child: fits
+                ? MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: maxScale,
+                    child: NavigationBar(
+                      backgroundColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 0,
+                      height: compactLandscape ? 68 : 80,
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.alwaysShow,
+                      selectedIndex: selectedIndex,
+                      onDestinationSelected: onDestinationSelected,
+                      destinations: destinations,
+                    ),
+                  )
+                : SafeArea(
+                    top: false,
+                    child: Wrap(
+                      children: [
+                        for (var i = 0; i < destinations.length; i++)
+                          SizedBox(
+                            width: bounds.maxWidth /
+                                (destinations.length > 4
+                                    ? (destinations.length + 1) ~/ 2
+                                    : destinations.length),
+                            child: Semantics(
+                              key: destinations[i].key,
+                              button: true,
+                              selected: i == selectedIndex,
+                              child: Material(
+                                color: i == selectedIndex
+                                    ? SectionTone.circle.strongTint(context)
+                                    : Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => onDestinationSelected(i),
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(minHeight: 48),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 5),
+                                      child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            destinations[i].icon,
+                                            Text(destinations[i].label,
+                                                textAlign: TextAlign.center,
+                                                style: theme
+                                                    .textTheme.labelMedium
+                                                    ?.copyWith(
+                                                        fontSize: 12.5,
+                                                        height: 1.24,
+                                                        fontWeight: i ==
+                                                                selectedIndex
+                                                            ? FontWeight.w800
+                                                            : FontWeight.w600)),
+                                          ]),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    )),
           );
         },
       );
@@ -962,7 +1087,7 @@ class _NavEmoji extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           style: const TextStyle(
               fontSize: 21,
-              height: 1.1,
+              height: 1.24,
               fontFamilyFallback: ['Segoe UI Emoji']),
         ),
       );
@@ -974,6 +1099,7 @@ class CircleHome extends StatelessWidget {
   final bool elder;
   final bool family;
   final bool caregiver;
+  final bool doctor;
   final bool compact;
   final bool showCaregivers;
   final bool manageWearable;
@@ -991,6 +1117,7 @@ class CircleHome extends StatelessWidget {
     this.family = false,
     this.manageWearable = false,
     this.caregiver = false,
+    this.doctor = false,
     this.compact = false,
     required this.showCaregivers,
     required this.onSelect,
@@ -1022,13 +1149,14 @@ class CircleHome extends StatelessWidget {
     final colors = theme.colorScheme;
     final suiteRole = family || caregiver;
     final actions = [
-      (
-        '💬',
-        'Chat del círculo',
-        'Mensajes y novedades',
-        'home-chat',
-        () => onSelect(1),
-      ),
+      if (!doctor)
+        (
+          '💬',
+          'Chat del círculo',
+          'Mensajes y novedades',
+          'home-chat',
+          () => onSelect(1),
+        ),
       if (suiteRole)
         (
           '📅',
@@ -1081,6 +1209,9 @@ class CircleHome extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 12),
+              if (doctor && onVitals != null)
+                CircleVitalsPreview(
+                    patientId: patientId, onTap: onVitals!, doctor: true),
               if (suiteRole) ...[
                 PhoneNoticeSummary(patient: patientId, circleName: name),
                 const PhonePushSettings(onlyPrompt: true),

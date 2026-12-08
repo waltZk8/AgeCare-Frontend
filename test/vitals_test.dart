@@ -70,7 +70,10 @@ void main() {
         findsOneWidget);
     expect(find.text('Origen: simulador. Sin verificación clínica.'),
         findsNothing);
-    expect(find.textContaining('Entradas manuales o de dispositivo'),
+    expect(find.text('Origen: reloj. Sin verificación clínica.'), findsNothing);
+    expect(
+        find.textContaining(
+            'Entradas manuales o de reloj sin validación clínica'),
         findsOneWidget);
   });
   testWidgets('reintento conserva UUID y muestras exactas sin duplicar lote',

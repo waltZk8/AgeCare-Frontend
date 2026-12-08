@@ -43,7 +43,7 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
       initialDate: DateTime(now.year - 75, now.month, now.day),
       firstDate: DateTime(now.year - 120),
       lastDate: now,
-      helpText: 'Fecha de nacimiento',
+      helpText: 'Nacimiento',
     );
     if (mounted && picked != null) setState(() => _birthDate = picked);
   }
@@ -162,7 +162,7 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                   onTap: _pickBirthDate,
                   child: InputDecorator(
                     decoration: InputDecoration(
-                      labelText: 'Fecha de nacimiento',
+                      labelText: 'Nacimiento',
                       errorText: fieldError('birth_date'),
                     ),
                     child: Text(
@@ -192,9 +192,10 @@ class _CreatePatientScreenState extends ConsumerState<CreatePatientScreen> {
                 TextFormField(
                   controller: _conditionsController,
                   decoration: const InputDecoration(
-                    labelText: 'Padecimientos (opcional)',
+                    labelText: 'Padecimientos',
                     hintText: 'Hipertensión, Artrosis',
-                    helperText: 'Sepáralos con comas',
+                    helperText: 'Opcional. Sepáralos con comas.',
+                    helperMaxLines: 3,
                   ),
                 ),
                 const SizedBox(height: 16),

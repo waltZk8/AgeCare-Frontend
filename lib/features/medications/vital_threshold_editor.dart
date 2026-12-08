@@ -1,3 +1,4 @@
+import '../../core/theme/labeled_field.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -108,14 +109,19 @@ class _ThresholdState extends State<VitalThresholdEditor> {
               ('heart_max', 'Pulso máximo (bpm)'),
               ('spo2_min', 'Saturación mínima (%)'),
               ('spo2_max', 'Saturación máxima (%)')
-            ])
-              TextField(
+            ]) ...[
+              const SizedBox(height: 12),
+              LabeledField(
+                label: label,
+                child: TextField(
                   key: Key(key),
                   controller: _fields[key],
                   enabled: !_busy && _editable,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: label)),
+                ),
+              ),
+            ],
           ]),
           actions: [
             TextButton(

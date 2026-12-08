@@ -139,7 +139,9 @@ void main() {
     await t.enterText(find.byKey(const Key('photo-caption')), 'Clínica QA');
     final link = find.text('Vincular a un control (opcional)');
     await t.ensureVisible(link);
-    await t.tap(link);
+    await t.pumpAndSettle();
+    expect(link.hitTestable(), findsOneWidget);
+    await t.tap(link.hitTestable());
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Control ficticio'));
     await t.pumpAndSettle();

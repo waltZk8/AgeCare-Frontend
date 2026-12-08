@@ -39,15 +39,9 @@ class ClinicalFileCache {
         _open = open ?? ((path, type) => OpenFilex.open(path, type: type)),
         _pick = pick ??
             (() => FilePicker.platform.pickFiles(
-                type: FileType.custom,
-                allowedExtensions: [
-                  'jpg',
-                  'jpeg',
-                  'png',
-                  'webp',
-                  'pdf',
-                  'docx'
-                ],
+                // Some Android providers report application/octet-stream or
+                // no size. Read bounded bytes and let the server verify structure.
+                type: FileType.any,
                 withReadStream: true,
                 withData: false)),
         _clearPicker = clearPicker ??
@@ -171,7 +165,15 @@ class ClinicalFileCache {
       if (result == null) {
         return null;
       }
+      if (result.files.length != 1) {
+        throw const FormatException('Selecciona un solo archivo.');
+      }
       final file = result.files.single;
+      if (!RegExp(r'\.(jpe?g|png|webp|pdf|docx)$', caseSensitive: false)
+          .hasMatch(file.name)) {
+        throw const FormatException(
+            'Elige JPG, PNG, WebP, PDF sin clave o DOCX sin macros.');
+      }
       if (file.size > maxClinicalFile) {
         throw const FormatException('Selecciona un archivo de hasta 5 MB.');
       }
@@ -198,9 +200,22 @@ class ClinicalFileCache {
         throw const FormatException('El archivo está vacío.');
       }
       return ChosenClinicalFile(file.name, output.takeBytes());
+    } on FormatException {
+      rethrow;
+    } on StateError {
+      rethrow;
+    } catch (_) {
+      throw const FormatException(
+          'No pudimos leer lo seleccionado. Usa otro proveedor o copia el archivo a Descargas.');
     } finally {
-      _picking = false;
-      await _clearPicker();
+      try {
+        await _clearPicker();
+      } catch (_) {
+        throw const FormatException(
+            'No pudimos limpiar el archivo temporal. Vuelve a intentar la selección.');
+      } finally {
+        _picking = false;
+      }
     }
   }
 

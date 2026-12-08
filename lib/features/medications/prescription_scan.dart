@@ -1,3 +1,4 @@
+import '../../core/theme/action_feedback_layout.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -246,51 +247,54 @@ class _ScanState extends ConsumerState<PrescriptionScanScreen>
                     onPressed: _leave,
                     icon: const Icon(Icons.arrow_back),
                     tooltip: 'Volver a medicamentos')),
-            body: ListView(padding: const EdgeInsets.all(20), children: [
-              const Text('Sugerencia automática, revisar con el médico',
-                  style: TextStyle(fontSize: 22)),
-              const Text('Lectura orientativa, sin validación clínica.'),
-              const Text(
-                  'La imagen se procesa en este dispositivo. No se envía al servidor. Nada se guarda hasta revisar y confirmar el formulario de medicamentos.'),
-              FilledButton.icon(
-                  onPressed: _busy ? null : _scan,
-                  icon: const Icon(Icons.camera_alt),
-                  label: const Text('Fotografiar receta')),
-              if (_busy) const LinearProgressIndicator(),
-              if (_error != null) Text(_error!),
-              if (_raw.isNotEmpty) ...[
-                const Text('Texto reconocido (puede contener errores):'),
-                SelectableText(_raw),
-                if (_suggestions.isNotEmpty)
-                  DropdownButtonFormField<int>(
-                      isExpanded: true,
-                      initialValue: _selected,
-                      decoration: const InputDecoration(
-                          labelText: 'Medicamento para revisar'),
-                      items: [
-                        for (var i = 0; i < _suggestions.length; i++)
-                          DropdownMenuItem(
-                              value: i,
-                              child: Text(
-                                  '${i + 1}: ${_suggestions[i]['name']}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis))
-                      ],
-                      onChanged:
-                          _busy ? null : (v) => setState(() => _selected = v)),
-                if (_suggestions.isEmpty)
+            body: ActionFeedbackLayout(
+                message: _error,
+                body: ListView(padding: const EdgeInsets.all(20), children: [
+                  const Text('Sugerencia automática, revisar con el médico',
+                      style: TextStyle(fontSize: 22)),
+                  const Text('Lectura orientativa, sin validación clínica.'),
                   const Text(
-                      'No se pudo identificar una indicación explícita. Completa los campos manualmente; no se deducen dosis ni horarios.'),
-                FilledButton(
-                    onPressed:
-                        _busy || _selected == null ? null : () => _review(),
-                    child: const Text('Revisar medicamento seleccionado')),
-              ],
-              OutlinedButton(
-                  onPressed: _busy ? null : () => _review(manual: true),
-                  child: const Text('Completar manualmente')),
-              const Text(
-                  'Si hay varios medicamentos, revisa y guarda uno por vez. La lectura no decide la duración ni los días de tratamiento.'),
-            ])),
+                      'La imagen se procesa en este dispositivo. No se envía al servidor. Nada se guarda hasta revisar y confirmar el formulario de medicamentos.'),
+                  FilledButton.icon(
+                      onPressed: _busy ? null : _scan,
+                      icon: const Icon(Icons.camera_alt),
+                      label: const Text('Fotografiar receta')),
+                  if (_busy) const LinearProgressIndicator(),
+                  if (_raw.isNotEmpty) ...[
+                    const Text('Texto reconocido (puede contener errores):'),
+                    SelectableText(_raw),
+                    const SizedBox(height: 12),
+                    if (_suggestions.isNotEmpty)
+                      DropdownButtonFormField<int>(
+                          isExpanded: true,
+                          initialValue: _selected,
+                          decoration:
+                              const InputDecoration(labelText: 'Medicamento'),
+                          items: [
+                            for (var i = 0; i < _suggestions.length; i++)
+                              DropdownMenuItem(
+                                  value: i,
+                                  child: Text(
+                                      '${i + 1}: ${_suggestions[i]['name']}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis))
+                          ],
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(() => _selected = v)),
+                    if (_suggestions.isEmpty)
+                      const Text(
+                          'No se pudo identificar una indicación explícita. Completa los campos manualmente; no se deducen dosis ni horarios.'),
+                    FilledButton(
+                        onPressed:
+                            _busy || _selected == null ? null : () => _review(),
+                        child: const Text('Revisar medicamento seleccionado')),
+                  ],
+                  OutlinedButton(
+                      onPressed: _busy ? null : () => _review(manual: true),
+                      child: const Text('Completar manualmente')),
+                  const Text(
+                      'Si hay varios medicamentos, revisa y guarda uno por vez. La lectura no decide la duración ni los días de tratamiento.'),
+                ]))),
       );
 }

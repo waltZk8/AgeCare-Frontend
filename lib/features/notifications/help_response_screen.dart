@@ -1,3 +1,4 @@
+import '../../core/theme/action_feedback_layout.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -143,28 +144,30 @@ class _HelpResponseState extends ConsumerState<HelpResponseScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Pedido de ayuda')),
         body: SafeArea(
-            child: ListView(padding: const EdgeInsets.all(24), children: [
-          if (_state?.simulation == true)
-            const Text(
-                'SIMULACIÓN de caída. No hay un dispositivo real validado.'),
-          if (_message != null)
-            Semantics(liveRegion: true, child: Text(_message!)),
-          if (_loading) const Text('Consultando el pedido…'),
-          if (_state == null && !_loading && !_unavailable)
-            OutlinedButton(
-                onPressed: _load, child: const Text('Reintentar consulta')),
-          if (!_loading &&
-              !_unavailable &&
-              _state?.state == 'pending' &&
-              _state?.canRespond == true)
-            FilledButton(
-                onPressed: _busy ? null : _attend,
-                child: Text(_busy ? 'Confirmando…' : 'Voy a atender')),
-          OutlinedButton(
-              onPressed: _loading || _busy ? null : _openCircle,
-              child: const Text('Abrir mensajes del círculo')),
-          const Text('AgeCare no es un servicio de emergencias.'),
-          CallActions(key: ValueKey(_patient), patient: _patient),
-        ])),
+            child: ActionFeedbackLayout(
+                message: _message,
+                body: ListView(padding: const EdgeInsets.all(24), children: [
+                  if (_state?.simulation == true)
+                    const Text(
+                        'SIMULACIÓN de caída. No hay un dispositivo real validado.'),
+                  if (_loading) const Text('Consultando el pedido…'),
+                  if (_state == null && !_loading && !_unavailable)
+                    OutlinedButton(
+                        onPressed: _load,
+                        child: const Text('Reintentar consulta')),
+                  if (!_loading &&
+                      !_unavailable &&
+                      _state?.state == 'pending' &&
+                      _state?.canRespond == true)
+                    FilledButton(
+                        onPressed: _busy ? null : _attend,
+                        child: Text(_busy ? 'Confirmando…' : 'Voy a atender')),
+                  OutlinedButton(
+                      onPressed: _loading || _busy ? null : _openCircle,
+                      child: const Text('Abrir mensajes del círculo')),
+                  const Text('AgeCare no es un servicio de emergencias.'),
+                  const SizedBox(height: 8),
+                  CallActions(key: ValueKey(_patient), patient: _patient),
+                ]))),
       );
 }

@@ -1,9 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:agecare_app/core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agecare_app/features/notifications/call_actions.dart';
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('el rótulo de emergencia no se superpone a escala $scale',
+        (t) async {
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!),
+            home: const Scaffold(
+                body: SingleChildScrollView(
+                    padding: EdgeInsets.all(20),
+                    child: CallActions(country: 'CL')))),
+      ));
+      await t.pumpAndSettle();
+      final instruction = find
+          .text('Abre el marcador; debes confirmar la llamada en el teléfono.');
+      final label = find.text('Servicio de emergencia');
+      final field = find.byType(DropdownButtonFormField<String>);
+      expect(t.getRect(label).top - t.getRect(instruction).bottom,
+          greaterThanOrEqualTo(12));
+      expect(t.getRect(field).top - t.getRect(label).bottom,
+          greaterThanOrEqualTo(6));
+      expect(t.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
+      expect(field.hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('L4 solo abre tel al tocar, cuidadora y Chile 133 por defecto',
       (t) async {
     final dialed = <Uri>[];

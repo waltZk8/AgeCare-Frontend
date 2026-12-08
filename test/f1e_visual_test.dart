@@ -1,8 +1,11 @@
+import 'vitals_test.dart' show VitalsFake;
+import 'package:agecare_app/features/vitals/vitals_panel.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:agecare_app/core/domain/enums.dart';
+import 'package:agecare_app/core/network/api_client.dart';
 import 'package:agecare_app/core/providers/core_providers.dart';
 import 'package:agecare_app/core/theme/app_colors.dart';
 import 'package:agecare_app/core/theme/app_theme.dart';
@@ -13,7 +16,12 @@ import 'package:agecare_app/features/auth/presentation/screens/login_screen.dart
 import 'package:agecare_app/features/chat/data/chat_media_repository.dart';
 import 'package:agecare_app/features/chat/data/chat_repository.dart';
 import 'package:agecare_app/features/chat/presentation/chat_panel.dart';
+import 'package:agecare_app/features/chat/presentation/members_panel.dart';
+import 'package:agecare_app/features/controls/data/clinical_file_cache.dart';
 import 'package:agecare_app/features/controls/presentation/controls_panel.dart';
+import 'package:agecare_app/features/controls/presentation/documents_screen.dart';
+import 'package:agecare_app/features/settings/terms_gate.dart';
+import 'package:agecare_app/features/settings/terms_screen.dart';
 import 'package:agecare_app/features/photos/photos_panel.dart';
 import 'photos_test.dart' show PhotosFake;
 import 'package:agecare_app/features/marketplace/market_controller.dart';
@@ -37,6 +45,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_test.dart' show FakeChat;
+import 'clinical_files_panel_test.dart' show WidgetFilesCache;
 import 'controls_test.dart' show FakeControls;
 import 'marketplace_test.dart' show FakeMarket;
 import 'routine_test.dart' show FakeRoutine;
@@ -168,6 +177,8 @@ Future<void> _show(
   bool hasCircle = true,
   bool photo = false,
   Widget? home,
+  ApiClient? api,
+  List<Override> overrides = const [],
 }) async {
   final patient = PatientModel(
     id: _patientId,
@@ -199,7 +210,10 @@ Future<void> _show(
     key: _captureKey,
     child: ProviderScope(
       overrides: [
-        apiClientProvider.overrideWith((_) => throw StateError('Red en QA')),
+        if (api == null)
+          apiClientProvider.overrideWith((_) => throw StateError('Red en QA'))
+        else
+          apiClientProvider.overrideWithValue(api),
         sessionProvider.overrideWith(() => _VisualSession(role)),
         patientDetailProvider(_patientId).overrideWith((_) async => patient),
         myPatientsProvider.overrideWith((_) async => [if (hasCircle) patient]),
@@ -215,6 +229,7 @@ Future<void> _show(
             }),
         circleVitalsPreviewProvider(_patientId)
             .overrideWith((_) async => {'items': []}),
+        vitalsRepositoryProvider.overrideWithValue(VitalsFake()),
         noticesFeedProvider.overrideWith((_) async => {
               'unread': 1,
               'items': [
@@ -250,6 +265,7 @@ Future<void> _show(
               },
             ],
           }),
+        ...overrides,
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -307,7 +323,7 @@ Future<void> _open(WidgetTester t, String key) async {
 
 void _chatGeometry(WidgetTester t,
     {required bool keyboard, bool expandedComposer = false}) {
-  final bar = find.byType(NavigationBar);
+  final bar = find.byKey(const Key('workspace-bottom-navigation'));
   final messages = t.getRect(find.byKey(_list));
   final send = t.getRect(find.byKey(_send));
   final field = t.getRect(find.byKey(_draft));
@@ -332,7 +348,7 @@ void _chatGeometry(WidgetTester t,
 Future<void> _agendaGeometry(WidgetTester t, {required bool canChange}) async {
   final region = find.byKey(const Key('agenda-content'));
   final card = find.byKey(const Key('activity-qa-paseo'));
-  final nav = find.byType(NavigationBar);
+  final nav = find.byKey(const Key('workspace-bottom-navigation'));
   expect(t.getRect(region).bottom, t.getRect(nav).top);
   await t.scrollUntilVisible(card, 160,
       scrollable:
@@ -405,6 +421,25 @@ void main() {
   });
 
   for (final role in _roles.keys) {
+    testWidgets(
+        'Inicio y Salud apaisados a 640×360 con texto al 200% ${role.name}',
+        (t) async {
+      _viewport(t, const Size(640, 360));
+      await _show(t, role, 2);
+      expect(t.takeException(), isNull);
+      if (role == RoleType.caregiver) {
+        await _open(t, 'circle-tab-register');
+      } else {
+        await _open(t, 'circle-tab-health');
+        await _open(t, 'health-controls');
+        expect(find.byKey(const Key('controls-refresh')).hitTestable(),
+            findsOneWidget);
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final role in _roles.keys) {
     for (final size in _sizes) {
       for (final scale in [1.0, 1.3, 2.0]) {
         testWidgets('${_roles[role]} ${size.width} × ${size.height} al $scale',
@@ -419,9 +454,14 @@ void main() {
             await _capture(t, '${name}_inicio_360x800_200_claro');
           }
 
-          await _open(t, 'circle-tab-chat');
-          _chatGeometry(t, keyboard: false);
-          if (capture) await _capture(t, '${name}_chat_claro');
+          if (role == RoleType.doctor) {
+            expect(find.byKey(const Key('circle-tab-chat')), findsNothing);
+            expect(find.text('Últimos signos vitales'), findsOneWidget);
+          } else {
+            await _open(t, 'circle-tab-chat');
+            _chatGeometry(t, keyboard: false);
+            if (capture) await _capture(t, '${name}_chat_claro');
+          }
 
           await _open(t, 'circle-tab-record');
           if (role == RoleType.caregiver) {
@@ -437,8 +477,14 @@ void main() {
             await _tap(t, controlTile);
           } else {
             await _open(t, 'circle-tab-health');
+            if (role == RoleType.doctor) {
+              expect(find.byType(VitalsPanel), findsOneWidget);
+              expect(find.byKey(const Key('vitals-simulate')), findsNothing);
+              await _open(t, 'health-controls');
+            }
           }
           expect(find.byKey(const Key('controls-list')), findsOneWidget);
+          expect(t.takeException(), isNull);
           if (capture && role == RoleType.family) {
             await _capture(t, 'familia_salud_claro');
           }
@@ -469,7 +515,10 @@ void main() {
           }
           await _tap(t, find.text('Mi círculo'));
           final members = find.text('Integrantes del círculo');
-          await t.scrollUntilVisible(members, 150);
+          await t.scrollUntilVisible(members, 150,
+              scrollable: find.descendant(
+                  of: find.byType(MembersPanel),
+                  matching: find.byType(Scrollable)));
           await Scrollable.ensureVisible(t.element(members), alignment: .4);
           await t.pumpAndSettle();
           expect(members.hitTestable(), findsOneWidget);
@@ -481,11 +530,25 @@ void main() {
       }
     }
 
-    testWidgets('${_roles[role]} oscuro con chat y controles', (t) async {
+    testWidgets(
+        '${_roles[role]} oscuro: ${role == RoleType.doctor ? 'signos y controles sin chat' : 'chat y controles'}',
+        (t) async {
       _viewport(t, _phone);
       await _show(t, role, 1, dark: true, photo: role == RoleType.family);
       final name = _roles[role];
       await _capture(t, '${name}_inicio_oscuro');
+      if (role == RoleType.doctor) {
+        expect(find.byKey(const Key('circle-tab-chat')), findsNothing);
+        expect(find.byType(ChatPanel), findsNothing);
+        await _open(t, 'circle-tab-health');
+        expect(find.byType(VitalsPanel), findsOneWidget);
+        await _capture(t, 'medico_signos_oscuro');
+        await _open(t, 'health-controls');
+        expect(find.byKey(const Key('controls-list')), findsOneWidget);
+        await _capture(t, 'medico_controles_oscuro');
+        expect(t.takeException(), isNull);
+        return;
+      }
       await _open(t, 'circle-tab-chat');
       _chatGeometry(t, keyboard: false);
       if (role == RoleType.family) {
@@ -622,6 +685,116 @@ void main() {
     expect(find.text('1800/2000'), findsOneWidget);
     expect(find.byKey(_send).hitTestable(), findsOneWidget);
   });
+
+  testWidgets('captura la puerta de términos con una aceptación pendiente',
+      (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1,
+        home: const TermsScreen(requiredGate: true),
+        overrides: [
+          termsDecisionProvider.overrideWith((_, __) async => (
+                pending: true,
+                data: {
+                  'configured': true,
+                  'version': 'qa-1',
+                  'requires_acceptance': true,
+                  'documents': [
+                    {
+                      'document': 'terms',
+                      'version': 'QA',
+                      'content':
+                          'AgeCare ayuda a la familia a coordinar cuidados.'
+                    },
+                    {
+                      'document': 'privacy',
+                      'version': 'QA',
+                      'content':
+                          'Tu rol determina qué puedes ver en el círculo.'
+                    },
+                  ],
+                },
+              )),
+        ]);
+    expect(
+        find
+            .text(
+                'Para continuar, acepta los términos de uso y la política de privacidad.')
+            .hitTestable(),
+        findsOneWidget);
+    expect(find.text('Aceptar y continuar').hitTestable(), findsOneWidget);
+    expect(find.text('Cerrar sesión').hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await _capture(t, 'puerta_terminos_claro');
+  }, skip: !_captureEnabled);
+
+  testWidgets('captura Documentos vacío y con un PDF elegido', (t) async {
+    _viewport(t, _phone);
+    final dio = Dio()
+      ..interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+        if (request.method != 'GET' ||
+            request.path != '/patients/$_patientId/controls') {
+          throw StateError('Solicitud inesperada en QA: ${request.path}');
+        }
+        handler
+            .resolve(Response(requestOptions: request, statusCode: 200, data: {
+          'can_edit': true,
+          'items': [],
+          'document_request_id_supported': true,
+        }));
+      }));
+    final api = ApiClient(dioClient: dio);
+    addTearDown(api.dispose);
+    await _show(t, RoleType.family, 1, api: api, overrides: [
+      clinicalFileCacheProvider.overrideWithValue(WidgetFilesCache()),
+    ], home: Consumer(builder: (_, ref, __) {
+      if (ref.watch(sessionProvider).valueOrNull == null) {
+        return const SizedBox.shrink();
+      }
+      return const DocumentsScreen(patient: _patientId);
+    }));
+    expect(
+        find.text('No hay documentos cargados.').hitTestable(), findsOneWidget);
+    expect(
+        find.byKey(const Key('documents-pick')).hitTestable(), findsOneWidget);
+    expect(
+        find.byKey(const Key('documents-photo')).hitTestable(), findsOneWidget);
+    await _capture(t, 'documentos_vacio_claro');
+
+    await _open(t, 'documents-pick');
+    expect(find.textContaining('Seleccionado: qa.pdf').hitTestable(),
+        findsOneWidget);
+    expect(
+        find.byKey(const Key('documents-title')).hitTestable(), findsOneWidget);
+    expect(
+        find.byKey(const Key('documents-send')).hitTestable(), findsOneWidget);
+    await _capture(t, 'documentos_archivo_elegido_claro');
+  }, skip: !_captureEnabled);
+
+  testWidgets('captura Fotografías clínicas al elegir y previsualizar',
+      (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1, overrides: [
+      photoPickerProvider
+          .overrideWithValue(({destination}) async => _testPhoto),
+    ]);
+    await _open(t, 'circle-tab-health');
+    final documents = find.byKey(const Key('health-documents'));
+    expect(t.widget<ActionChip>(documents).avatar, isA<Icon>());
+    expect(t.getSize(documents).height, greaterThanOrEqualTo(48));
+    await _open(t, 'health-photos');
+    expect(find.text('Para PDF o Word, abre Documentos').hitTestable(),
+        findsOneWidget);
+    expect(find.byKey(const Key('photos-pick')).hitTestable(), findsOneWidget);
+    await _capture(t, 'fotografias_clinicas_subir_claro');
+
+    await _open(t, 'photos-pick');
+    expect(find.text('Foto seleccionada').hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('photos-share')).hitTestable(), findsOneWidget);
+    await t.runAsync(() => precacheImage(
+        MemoryImage(_testPhoto), t.element(find.byType(PhotosPanel))));
+    await t.pumpAndSettle();
+    await _capture(t, 'fotografias_clinicas_vista_previa_claro');
+  }, skip: !_captureEnabled);
 
   for (final (size, scale, dark) in [
     for (final size in _sizes)

@@ -1,4 +1,6 @@
 import '../../core/theme/section_widgets.dart';
+import '../../core/domain/enums.dart';
+import '../auth/presentation/providers/session_provider.dart';
 import '../../core/router/section_back_scope.dart';
 import 'dart:async';
 import '../assistant/ask_about_button.dart';
@@ -51,6 +53,21 @@ class ApiVitalsRepository implements VitalsRepository {
             .get('/patients/$p', cancelToken: c);
       });
 }
+
+String vitalLabel(String kind) => switch (kind) {
+      'heart_rate' => 'Ritmo cardíaco',
+      'spo2' => 'Saturación de oxígeno',
+      'steps' => 'Pasos',
+      'sleep' || 'sleep_duration' => 'Sueño',
+      _ => 'Medición ($kind)',
+    };
+
+String vitalSourceLabel(Object? source) => switch (source) {
+      'manual' => 'Origen: entrada manual',
+      'wearable' => 'Origen: reloj',
+      'simulator' => 'Origen: simulador',
+      _ => 'Origen sin informar',
+    };
 
 class VitalsPanel extends ConsumerStatefulWidget {
   final String patientId;
@@ -209,12 +226,6 @@ class _VitalsState extends ConsumerState<VitalsPanel>
     await _load();
   }
 
-  String label(String kind) => switch (kind) {
-        'heart_rate' => 'Ritmo cardíaco',
-        'spo2' => 'Saturación de oxígeno',
-        'steps' => 'Pasos',
-        _ => 'Medición'
-      };
   @override
   Widget build(BuildContext context) {
     final items = (_data?['items'] as List?) ?? [];
@@ -234,6 +245,8 @@ class _VitalsState extends ConsumerState<VitalsPanel>
       }
     }
     final local = MaterialLocalizations.of(context);
+    final doctor =
+        ref.watch(sessionProvider).valueOrNull?.profile == RoleType.doctor;
     return SectionBackHandler(
         enabled: _views.isNotEmpty,
         onBack: _backHistory,
@@ -241,7 +254,7 @@ class _VitalsState extends ConsumerState<VitalsPanel>
           Row(children: [
             Expanded(
                 child: SectionHeading(
-                    title: 'Monitoreo de prueba',
+                    title: doctor ? 'Signos vitales' : 'Monitoreo de prueba',
                     icon: Icons.monitor_heart_outlined,
                     tone: SectionTone.health,
                     compact: true)),
@@ -254,8 +267,10 @@ class _VitalsState extends ConsumerState<VitalsPanel>
           Text(
               items.any((row) =>
                       row['source'] != null && row['source'] != 'simulator')
-                  ? 'Entradas manuales o de dispositivo sin validación clínica. Los avisos son orientativos; no hay un dispositivo real validado.'
-                  : 'SIMULACIÓN — No hay un wearable real conectado a Spike. Estos datos no describen la salud de una persona ni generan un semáforo clínico.',
+                  ? 'Entradas manuales o de reloj sin validación clínica. Los avisos son orientativos.'
+                  : items.isEmpty && doctor
+                      ? 'Las lecturas que lleguen mostrarán su origen.'
+                      : 'SIMULACIÓN — No hay un wearable real conectado a Spike. Estos datos no describen la salud de una persona ni generan un semáforo clínico.',
               key: const Key('vitals-provenance')),
           Wrap(spacing: 12, children: [
             TextButton(
@@ -273,14 +288,16 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                     : () {
                         _selectHistory(true);
                       },
-                child: const Text('Historial de prueba'))
+                child: Text(doctor
+                    ? 'Historial de signos vitales'
+                    : 'Historial de prueba'))
           ]),
           if (_busy) const LinearProgressIndicator(),
           if (_message != null)
             Text(_message!, key: const Key('vitals-feedback')),
           if (_data == null && !_busy)
             TextButton(onPressed: _load, child: const Text('Reintentar')),
-          if (_canSimulate)
+          if (_canSimulate && !doctor)
             ElevatedButton(
                 key: const Key('vitals-simulate'),
                 onPressed: _busy ? null : _send,
@@ -288,12 +305,20 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                     ? 'Generar muestras de prueba'
                     : 'Reintentar el mismo lote')),
           if (_data != null && items.isEmpty && !_busy)
-            const Text('Todavía no hay muestras.', key: Key('vitals-empty')),
+            Text(
+                doctor
+                    ? 'Aún no hay lecturas del reloj.'
+                    : 'Todavía no hay muestras.',
+                key: const Key('vitals-empty'))
+          else if (doctor &&
+              _data != null &&
+              !items.any((row) => row['source'] == 'wearable'))
+            const Text('Aún no hay lecturas del reloj.'),
           for (final MapEntry(key: (kind, unit), value: newestFirst)
               in samplesByType.entries)
             if (newestFirst.length >= 2)
               _SampleBars(
-                title: label(kind),
+                title: vitalLabel(kind),
                 unit: unit,
                 values: newestFirst.reversed.toList(),
               ),
@@ -305,23 +330,25 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(label(raw['type'] as String),
+                            Text(vitalLabel(raw['type'] as String),
                                 style: Theme.of(context).textTheme.titleLarge),
                             Text('${raw['value']} ${raw['unit']}',
                                 style:
                                     Theme.of(context).textTheme.headlineSmall),
-                            Text(raw['source'] == 'manual'
-                                ? 'Origen: entrada manual. Sin verificación clínica.'
-                                : raw['source'] == 'wearable'
-                                    ? 'Origen: dispositivo. Sin verificación clínica.'
-                                    : 'Origen: simulador. Sin verificación clínica.'),
+                            Text(
+                                '${vitalSourceLabel(raw['source'])}. Sin verificación clínica.'),
+                            if (raw['out_of_range'] == true)
+                              Text('Fuera de rango',
+                                  style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error)),
                             Text(
                                 'Hora del teléfono: ${local.formatFullDate(DateTime.parse(raw['measured_at'] as String).toLocal())} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(raw['measured_at'] as String).toLocal()), alwaysUse24HourFormat: true)}'),
                             AskAboutButton(
                                 patientId: widget.patientId,
                                 kind: 'vital',
                                 id: raw['reading_id'],
-                                label: label(raw['type'] as String))
+                                label: vitalLabel(raw['type'] as String))
                           ]))),
           if (_history &&
               _data != null &&

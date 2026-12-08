@@ -1,3 +1,4 @@
+import '../../core/theme/action_feedback_layout.dart';
 import '../../core/theme/section_widgets.dart';
 import '../../core/router/section_back_scope.dart';
 import 'prescription_scan.dart';
@@ -413,207 +414,214 @@ class _MedicationState extends ConsumerState<MedicationsPanel>
               retry: _pending != null));
     }
     final items = (_data?['items'] as List?) ?? [];
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Row(children: [
-        Expanded(
-            child: SectionHeading(
-                title: 'Medicamentos',
-                icon: Icons.medication_outlined,
-                tone: SectionTone.health,
-                compact: true)),
-        IconButton(
-            key: const Key('med-refresh'),
-            tooltip: 'Actualizar medicamentos',
-            onPressed: _busy ? null : _load,
-            icon: const Icon(Icons.refresh))
-      ]),
-      const Text(
-          'Transcribe únicamente indicaciones existentes. AgeCare no prescribe ni calcula dosis. Horarios de Santiago de Chile.'),
-      const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-              'Los avisos locales recuerdan revisar la agenda. No son alarmas clínicas ni alertas críticas.',
-              key: Key('med-reminders-status'))),
-      Wrap(spacing: 12, children: [
-        ChoiceChip(
-            key: const Key('med-plan-tab'),
-            label: const Text('Plan'),
-            selected: !_doses,
-            onSelected: _busy ? null : (_) => _switch(false)),
-        ChoiceChip(
-            key: const Key('med-doses-tab'),
-            label: const Text('Tomas del día'),
-            selected: _doses,
-            onSelected: _busy ? null : (_) => _switch(true))
-      ]),
-      if (ref.watch(sessionProvider).valueOrNull?.profile != RoleType.doctor)
-        ReminderSettings(widget.patientId,
-            keyPrefix: 'med',
-            medicationReminders:
-                (_data?['can_receive_medication_reminders'] as bool?) ??
-                    (_data?['can_record_doses'] as bool?) ??
-                    widget.medicationReminders),
-      if (_reminderMessage != null) Text(_reminderMessage!),
-      if (_busy) const LinearProgressIndicator(),
-      if (_message != null) Text(_message!, key: const Key('med-feedback')),
-      if (_data == null && !_busy)
-        TextButton(onPressed: _load, child: const Text('Reintentar')),
-      if (!_doses && _data?['can_edit'] == true)
-        ElevatedButton.icon(
-            key: const Key('med-create'),
-            onPressed: _busy
-                ? null
-                : () {
-                    setState(() {
-                      _original = null;
-                      _prescription = null;
-                      _pending = null;
-                      _review = false;
-                      _form = true;
-                      _message = null;
-                    });
-                  },
-            icon: const Icon(Icons.add),
-            label: const Text('Registrar medicamento')),
-      if (!_doses && _data?['can_edit'] == true)
-        OutlinedButton.icon(
-            key: const Key('med-scan'),
-            onPressed: _busy ? null : _scanPrescription,
-            icon: const Icon(Icons.document_scanner),
-            label: const Text('Digitalizar receta con cámara')),
-      if (_doses && _date != null)
+    return ActionFeedbackLayout(
+      message: _message,
+      messageKey: const Key('med-feedback'),
+      detail: _reminderMessage,
+      body: ListView(padding: const EdgeInsets.all(20), children: [
         Row(children: [
-          IconButton(
-              key: const Key('med-day-before'),
-              tooltip: 'Día anterior',
-              onPressed: _busy ? null : () => _move(-1),
-              icon: const Icon(Icons.chevron_left)),
           Expanded(
-              child: Text(
-                  MaterialLocalizations.of(context)
-                      .formatFullDate(DateTime.parse(_date!)),
-                  textAlign: TextAlign.center)),
+              child: SectionHeading(
+                  title: 'Medicamentos',
+                  icon: Icons.medication_outlined,
+                  tone: SectionTone.health,
+                  compact: true)),
           IconButton(
-              key: const Key('med-day-after'),
-              tooltip: 'Día siguiente',
-              onPressed: _busy ? null : () => _move(1),
-              icon: const Icon(Icons.chevron_right))
+              key: const Key('med-refresh'),
+              tooltip: 'Actualizar medicamentos',
+              onPressed: _busy ? null : _load,
+              icon: const Icon(Icons.refresh))
         ]),
-      if (_data != null && items.isEmpty && !_busy)
-        Text(
-            _doses
-                ? 'No hay tomas programadas para esta fecha.'
-                : 'No hay medicamentos registrados.',
-            key: const Key('med-empty')),
-      for (final raw in items)
-        if (raw is Map<String, dynamic>)
-          Card(
-              key: Key('med-${raw[_doses ? 'dose_id' : 'medication_id']}'),
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(raw['name'] as String,
-                            style: Theme.of(context).textTheme.titleLarge),
-                        Text('Dosis indicada: ${raw['dose']}'),
-                        if ((raw['instructions'] as String).isNotEmpty)
-                          Text(raw['instructions'] as String),
-                        AskAboutButton(
-                            patientId: widget.patientId,
-                            kind: 'medication',
-                            id: raw[_doses ? 'dose_id' : 'medication_id'],
-                            label: raw['name'] as String),
-                        if (_doses) ...[
-                          if (_date != null &&
-                              ['pending', 'taken'].contains(raw['status']))
-                            CareTiming(
-                                date: _date!,
-                                time: raw['time'],
-                                medication: true,
-                                done: raw['status'] == 'taken'),
-                          Text('${raw['time']} — ${switch (raw['status']) {
-                            'taken' => 'Administrada',
-                            'omitted' => 'Omitida',
-                            _ => 'Pendiente'
-                          }}'),
-                          if ((raw['reason'] as String).isNotEmpty)
-                            Text('Motivo: ${raw['reason']}'),
-                          if (raw['can_log'] == true)
-                            Wrap(spacing: 12, children: [
-                              ElevatedButton(
-                                  key: Key('dose-taken-${raw['dose_id']}'),
-                                  onPressed:
-                                      _busy ? null : () => _log(raw, 'taken'),
-                                  child: const Text('Registrar administrada')),
-                              OutlinedButton(
-                                  key: Key('dose-omitted-${raw['dose_id']}'),
-                                  onPressed:
-                                      _busy ? null : () => _log(raw, 'omitted'),
-                                  child: const Text('Registrar omitida'))
-                            ])
-                        ] else ...[
-                          Text(
-                              'Horarios: ${(raw['times'] as List).join(', ')}'),
-                          Text(
-                              'Vigencia: ${raw['start_date']} — ${raw['end_date'] ?? 'Sin fecha final'}'),
-                          Text(
-                              'Días: ${(raw['days_of_week'] as List).map((d) => [
-                                    'Lun',
-                                    'Mar',
-                                    'Mié',
-                                    'Jue',
-                                    'Vie',
-                                    'Sáb',
-                                    'Dom'
-                                  ][d as int]).join(', ')}'),
-                          if (raw['discontinued'] == true)
-                            const Text('Descontinuado; historial conservado.'),
-                          if (_data?['can_edit'] == true &&
-                              raw['discontinued'] != true)
-                            Wrap(spacing: 12, children: [
-                              TextButton(
-                                  key: Key('med-edit-${raw['medication_id']}'),
-                                  onPressed: _busy
-                                      ? null
-                                      : () {
-                                          setState(() {
-                                            _original = raw;
-                                            _pending = null;
-                                            _review = false;
-                                            _form = true;
-                                            _message = null;
-                                          });
-                                        },
-                                  child: const Text('Editar medicamento')),
-                              TextButton(
-                                  onPressed: _busy ? null : () => _stop(raw),
-                                  child: const Text('Descontinuar registro'))
-                            ])
-                        ]
-                      ]))),
-      if (_data != null && (_page > 1 || _data!['has_more'] == true))
+        const Text(
+            'Transcribe únicamente indicaciones existentes. AgeCare no prescribe ni calcula dosis. Horarios de Santiago de Chile.'),
         Wrap(spacing: 12, children: [
-          TextButton(
-              onPressed: _busy || _page == 1
-                  ? null
-                  : () {
-                      _page--;
-                      _load();
-                    },
-              child: const Text('Anterior')),
-          Text('Página $_page'),
-          TextButton(
-              key: const Key('med-page-next'),
-              onPressed: _busy || _data!['has_more'] != true
-                  ? null
-                  : () {
-                      _page++;
-                      _load();
-                    },
-              child: const Text('Siguiente'))
+          ChoiceChip(
+              key: const Key('med-plan-tab'),
+              label: const Text('Plan'),
+              selected: !_doses,
+              onSelected: _busy ? null : (_) => _switch(false)),
+          ChoiceChip(
+              key: const Key('med-doses-tab'),
+              label: const Text('Tomas del día'),
+              selected: _doses,
+              onSelected: _busy ? null : (_) => _switch(true))
         ]),
-    ]);
+        if (_busy) const LinearProgressIndicator(),
+        if (_data == null && !_busy)
+          TextButton(onPressed: _load, child: const Text('Reintentar')),
+        if (!_doses && _data?['can_edit'] == true)
+          ElevatedButton.icon(
+              key: const Key('med-create'),
+              onPressed: _busy
+                  ? null
+                  : () {
+                      setState(() {
+                        _original = null;
+                        _prescription = null;
+                        _pending = null;
+                        _review = false;
+                        _form = true;
+                        _message = null;
+                      });
+                    },
+              icon: const Icon(Icons.add),
+              label: const Text('Registrar medicamento')),
+        if (!_doses && _data?['can_edit'] == true)
+          OutlinedButton.icon(
+              key: const Key('med-scan'),
+              onPressed: _busy ? null : _scanPrescription,
+              icon: const Icon(Icons.document_scanner),
+              label: const Text('Digitalizar receta con cámara')),
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+                'Los avisos locales recuerdan revisar la agenda. No son alarmas clínicas ni alertas críticas.',
+                key: Key('med-reminders-status'))),
+        if (ref.watch(sessionProvider).valueOrNull?.profile != RoleType.doctor)
+          ReminderSettings(widget.patientId,
+              keyPrefix: 'med',
+              medicationReminders:
+                  (_data?['can_receive_medication_reminders'] as bool?) ??
+                      (_data?['can_record_doses'] as bool?) ??
+                      widget.medicationReminders),
+        if (_doses && _date != null)
+          Row(children: [
+            IconButton(
+                key: const Key('med-day-before'),
+                tooltip: 'Día anterior',
+                onPressed: _busy ? null : () => _move(-1),
+                icon: const Icon(Icons.chevron_left)),
+            Expanded(
+                child: Text(
+                    MaterialLocalizations.of(context)
+                        .formatFullDate(DateTime.parse(_date!)),
+                    textAlign: TextAlign.center)),
+            IconButton(
+                key: const Key('med-day-after'),
+                tooltip: 'Día siguiente',
+                onPressed: _busy ? null : () => _move(1),
+                icon: const Icon(Icons.chevron_right))
+          ]),
+        if (_data != null && items.isEmpty && !_busy)
+          Text(
+              _doses
+                  ? 'No hay tomas programadas para esta fecha.'
+                  : 'No hay medicamentos registrados.',
+              key: const Key('med-empty')),
+        for (final raw in items)
+          if (raw is Map<String, dynamic>)
+            Card(
+                key: Key('med-${raw[_doses ? 'dose_id' : 'medication_id']}'),
+                child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(raw['name'] as String,
+                              style: Theme.of(context).textTheme.titleLarge),
+                          Text('Dosis indicada: ${raw['dose']}'),
+                          if ((raw['instructions'] as String).isNotEmpty)
+                            Text(raw['instructions'] as String),
+                          AskAboutButton(
+                              patientId: widget.patientId,
+                              kind: 'medication',
+                              id: raw[_doses ? 'dose_id' : 'medication_id'],
+                              label: raw['name'] as String),
+                          if (_doses) ...[
+                            if (_date != null &&
+                                ['pending', 'taken'].contains(raw['status']))
+                              CareTiming(
+                                  date: _date!,
+                                  time: raw['time'],
+                                  medication: true,
+                                  done: raw['status'] == 'taken'),
+                            Text('${raw['time']} — ${switch (raw['status']) {
+                              'taken' => 'Administrada',
+                              'omitted' => 'Omitida',
+                              _ => 'Pendiente'
+                            }}'),
+                            if ((raw['reason'] as String).isNotEmpty)
+                              Text('Motivo: ${raw['reason']}'),
+                            if (raw['can_log'] == true)
+                              Wrap(spacing: 12, children: [
+                                ElevatedButton(
+                                    key: Key('dose-taken-${raw['dose_id']}'),
+                                    onPressed:
+                                        _busy ? null : () => _log(raw, 'taken'),
+                                    child:
+                                        const Text('Registrar administrada')),
+                                OutlinedButton(
+                                    key: Key('dose-omitted-${raw['dose_id']}'),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _log(raw, 'omitted'),
+                                    child: const Text('Registrar omitida'))
+                              ])
+                          ] else ...[
+                            Text(
+                                'Horarios: ${(raw['times'] as List).join(', ')}'),
+                            Text(
+                                'Vigencia: ${raw['start_date']} — ${raw['end_date'] ?? 'Sin fecha final'}'),
+                            Text(
+                                'Días: ${(raw['days_of_week'] as List).map((d) => [
+                                      'Lun',
+                                      'Mar',
+                                      'Mié',
+                                      'Jue',
+                                      'Vie',
+                                      'Sáb',
+                                      'Dom'
+                                    ][d as int]).join(', ')}'),
+                            if (raw['discontinued'] == true)
+                              const Text(
+                                  'Descontinuado; historial conservado.'),
+                            if (_data?['can_edit'] == true &&
+                                raw['discontinued'] != true)
+                              Wrap(spacing: 12, children: [
+                                TextButton(
+                                    key:
+                                        Key('med-edit-${raw['medication_id']}'),
+                                    onPressed: _busy
+                                        ? null
+                                        : () {
+                                            setState(() {
+                                              _original = raw;
+                                              _pending = null;
+                                              _review = false;
+                                              _form = true;
+                                              _message = null;
+                                            });
+                                          },
+                                    child: const Text('Editar medicamento')),
+                                TextButton(
+                                    onPressed: _busy ? null : () => _stop(raw),
+                                    child: const Text('Descontinuar registro'))
+                              ])
+                          ]
+                        ]))),
+        if (_data != null && (_page > 1 || _data!['has_more'] == true))
+          Wrap(spacing: 12, children: [
+            TextButton(
+                onPressed: _busy || _page == 1
+                    ? null
+                    : () {
+                        _page--;
+                        _load();
+                      },
+                child: const Text('Anterior')),
+            Text('Página $_page'),
+            TextButton(
+                key: const Key('med-page-next'),
+                onPressed: _busy || _data!['has_more'] != true
+                    ? null
+                    : () {
+                        _page++;
+                        _load();
+                      },
+                child: const Text('Siguiente'))
+          ]),
+      ]),
+    );
   }
 
   void _move(int days) {
@@ -728,14 +736,15 @@ class _MedicationFormState extends State<MedicationForm> {
   }
 
   Widget field(String key, String label, TextEditingController c, int max,
-          {int lines = 1}) =>
+          {int lines = 1, String? help}) =>
       TextField(
           key: Key(key),
           controller: c,
           readOnly: widget.locked,
           maxLength: max,
           maxLines: lines,
-          decoration: InputDecoration(labelText: label),
+          decoration: InputDecoration(
+              labelText: label, helperText: help, helperMaxLines: 4),
           onChanged: (_) => widget.onDirty());
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -759,11 +768,15 @@ class _MedicationFormState extends State<MedicationForm> {
                 'Revisa nombre, dosis y horarios. Selecciona días y fechas; no se deducen del texto. Solo Guardar plan creará el medicamento.'),
             SelectableText(widget.reviewText!),
           ],
-          field('med-name', 'Nombre del medicamento', name, 120),
-          field('med-dose', 'Dosis indicada en la receta', dose, 120),
-          field('med-notes', 'Indicaciones adicionales', notes, 1200, lines: 3),
-          field('med-times', 'Horarios de 24 horas, separados por coma', times,
-              55),
+          const SizedBox(height: 12),
+          field('med-name', 'Medicamento', name, 120),
+          const SizedBox(height: 12),
+          field('med-dose', 'Dosis de la receta', dose, 120),
+          const SizedBox(height: 12),
+          field('med-notes', 'Indicaciones', notes, 1200, lines: 3),
+          const SizedBox(height: 12),
+          field('med-times', 'Horarios', times, 55,
+              help: 'Formato de 24 horas. Sepáralos con comas.'),
           Wrap(spacing: 6, children: [
             for (int i = 0; i < 7; i++)
               FilterChip(
@@ -849,13 +862,14 @@ class _DoseDialogState extends State<_DoseDialog> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(
                 '${widget.dose['name']} — ${widget.dose['dose']}\nRegistra solo lo que realmente ocurrió. Este registro no se modificará desde esta pantalla.'),
+            if (widget.status == 'omitted') const SizedBox(height: 12),
             if (widget.status == 'omitted')
               TextField(
                   key: const Key('dose-reason'),
                   controller: reason,
                   maxLength: 500,
                   decoration: InputDecoration(
-                      labelText: 'Motivo de la omisión',
+                      labelText: 'Motivo',
                       errorText: invalid ? 'Indica un motivo.' : null)),
           ])),
           actions: [

@@ -33,6 +33,14 @@ class HealthPanel extends StatefulWidget {
 class _HealthState extends State<HealthPanel> {
   late int section = widget.initialSection;
   bool dirty = false;
+  final _tabs = ScrollController();
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
   Future<void> select(int next) async {
     if (next == section) return;
     if (widget.onNavigate != null) {
@@ -66,95 +74,146 @@ class _HealthState extends State<HealthPanel> {
   @override
   Widget build(BuildContext context) => Material(
       color: SectionTone.health.background(context),
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final (index, key, label, icon) in const [
-                (0, 'health-controls', 'Controles', Icons.assignment_outlined),
-                (
-                  1,
-                  'health-photos',
-                  'Fotografías clínicas',
-                  Icons.photo_outlined
-                ),
-                (
-                  2,
-                  'health-medications',
-                  'Medicamentos',
-                  Icons.medication_outlined
-                ),
-                (3, 'health-vitals', 'Monitoreo', Icons.monitor_heart_outlined),
-              ])
-                ChoiceChip(
-                  key: Key(key),
-                  avatar: Icon(icon, size: 18),
-                  label: Text(label),
-                  selected: section == index,
-                  selectedColor: SectionTone.health.strongTint(context),
-                  onSelected: (_) => select(index),
-                ),
-              if (widget.role != null && widget.role != RoleType.elder)
-                PopupMenuButton<String>(
-                  key: const Key('health-care-actions'),
-                  tooltip: 'Alertas, incidentes y relevo',
-                  onSelected: (view) =>
-                      context.push('/patients/${widget.patientId}/$view'),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                        value: 'dose-alerts',
-                        child: Text('Alertas de cuidado')),
-                    PopupMenuItem(
-                        value: 'care-notes',
-                        child: Text('Incidentes y relevo')),
-                  ],
-                  child: const Chip(
-                      label: Text('Alertas y relevo'),
-                      avatar: Icon(Icons.more_horiz, size: 18)),
-                ),
-            ],
+      child: LayoutBuilder(builder: (context, constraints) {
+        final compact = constraints.maxWidth < 480;
+        void documents() =>
+            context.push('/patients/${widget.patientId}/documents');
+        final shortLandscape = constraints.maxHeight < 260 &&
+            constraints.maxWidth > constraints.maxHeight;
+        final actions = <Widget>[
+          for (final (index, key, label, icon) in const [
+            (0, 'health-controls', 'Controles', Icons.assignment_outlined),
+            (1, 'health-photos', 'Fotografías clínicas', Icons.photo_outlined),
+            (
+              2,
+              'health-medications',
+              'Medicamentos',
+              Icons.medication_outlined
+            ),
+            (3, 'health-vitals', 'Monitoreo', Icons.monitor_heart_outlined),
+          ])
+            ChoiceChip(
+              key: Key(key),
+              avatar: compact ? null : Icon(icon, size: 18),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text(label),
+              selected: section == index,
+              selectedColor: SectionTone.health.strongTint(context),
+              onSelected: (_) => select(index),
+            ),
+          if (widget.role != null && widget.role != RoleType.elder)
+            PopupMenuButton<String>(
+              key: const Key('health-care-actions'),
+              tooltip: 'Alertas, incidentes y relevo',
+              onSelected: (view) =>
+                  context.push('/patients/${widget.patientId}/$view'),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'dose-alerts', child: Text('Alertas de cuidado')),
+                PopupMenuItem(
+                    value: 'care-notes', child: Text('Incidentes y relevo')),
+              ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Chip(
+                    label: const Text('Alertas y relevo'),
+                    avatar: compact
+                        ? null
+                        : const Icon(Icons.more_horiz, size: 18)),
+              ),
+            ),
+          if (widget.role != null && widget.role != RoleType.elder)
+            ActionChip(
+              key: const Key('health-documents'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              avatar: const Icon(Icons.description_outlined, size: 18),
+              label: const Text('Documentos'),
+              onPressed: () async {
+                if (dirty) {
+                  final proceed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                            title: const Text('Hay cambios sin guardar'),
+                            content: const Text(
+                                'Guarda tus cambios antes de abrir Documentos.'),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(dialog, false),
+                                  child: const Text('Volver'))
+                            ],
+                          ));
+                  if (proceed != true) return;
+                }
+                if (context.mounted) documents();
+              },
+            ),
+        ];
+        return Column(children: [
+          Padding(
+            padding: shortLandscape
+                ? const EdgeInsets.fromLTRB(12, 4, 12, 4)
+                : const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: shortLandscape
+                ? Scrollbar(
+                    controller: _tabs,
+                    thumbVisibility: true,
+                    child: SingleChildScrollView(
+                      key: PageStorageKey('health-tabs-${widget.patientId}'),
+                      controller: _tabs,
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(children: [
+                        for (final action in actions)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: action,
+                          ),
+                      ]),
+                    ),
+                  )
+                : Wrap(spacing: 8, runSpacing: 3, children: actions),
           ),
-        ),
-        Expanded(
-            child: section == 3
-                ? VitalsPanel(
-                    patientId: widget.patientId,
-                    onAccessLost: widget.onAccessLost,
-                    onDraftChanged: (v) {
-                      dirty = v;
-                      widget.onDraftChanged(v);
-                    })
-                : section == 2
-                    ? MedicationsPanel(
-                        patientId: widget.patientId,
-                        openDoses: widget.showDoseList,
-                        onDosesChanged: widget.onNavigate == null
-                            ? null
-                            : (v) => widget.onNavigate!(2, v),
-                        medicationReminders: widget.medicationReminders,
-                        onAccessLost: widget.onAccessLost,
-                        onDraftChanged: (v) {
-                          dirty = v;
-                          widget.onDraftChanged(v);
-                        })
-                    : section == 1
-                        ? PhotosPanel(
-                            category: 'clinical',
-                            patientId: widget.patientId,
-                            onAccessLost: widget.onAccessLost,
-                            onDraftChanged: (v) {
-                              dirty = v;
-                              widget.onDraftChanged(v);
-                            })
-                        : ControlsPanel(
-                            patientId: widget.patientId,
-                            onAccessLost: widget.onAccessLost,
-                            onDraftChanged: (v) {
-                              dirty = v;
-                              widget.onDraftChanged(v);
-                            }))
-      ]));
+          Expanded(
+              child: section == 3
+                  ? VitalsPanel(
+                      patientId: widget.patientId,
+                      onAccessLost: widget.onAccessLost,
+                      onDraftChanged: (v) {
+                        dirty = v;
+                        widget.onDraftChanged(v);
+                      })
+                  : section == 2
+                      ? MedicationsPanel(
+                          patientId: widget.patientId,
+                          openDoses: widget.showDoseList,
+                          onDosesChanged: widget.onNavigate == null
+                              ? null
+                              : (v) => widget.onNavigate!(2, v),
+                          medicationReminders: widget.medicationReminders,
+                          onAccessLost: widget.onAccessLost,
+                          onDraftChanged: (v) {
+                            dirty = v;
+                            widget.onDraftChanged(v);
+                          })
+                      : section == 1
+                          ? PhotosPanel(
+                              category: 'clinical',
+                              onOpenDocuments: widget.role != RoleType.elder
+                                  ? documents
+                                  : null,
+                              patientId: widget.patientId,
+                              onAccessLost: widget.onAccessLost,
+                              onDraftChanged: (v) {
+                                dirty = v;
+                                widget.onDraftChanged(v);
+                              })
+                          : ControlsPanel(
+                              patientId: widget.patientId,
+                              onAccessLost: widget.onAccessLost,
+                              onDraftChanged: (v) {
+                                dirty = v;
+                                widget.onDraftChanged(v);
+                              }))
+        ]);
+      }));
 }

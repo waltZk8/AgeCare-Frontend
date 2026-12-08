@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/action_feedback_layout.dart';
 import '../../../core/utils/request_id.dart';
 import '../../auth/presentation/providers/session_provider.dart';
 import '../data/clinical_file_cache.dart';
+import 'clinical_file_labels.dart';
 import '../data/clinical_files_repository.dart';
 
 class ClinicalFilesPanel extends ConsumerStatefulWidget {
@@ -89,7 +91,10 @@ class _ClinicalFilesState extends ConsumerState<ClinicalFilesPanel> {
   }
 
   Future<void> _pick() async {
-    setState(() => _acting = true);
+    setState(() {
+      _acting = true;
+      _message = null;
+    });
     try {
       final lease = await _lease();
       final file = await _cache.pick(lease);
@@ -110,7 +115,10 @@ class _ClinicalFilesState extends ConsumerState<ClinicalFilesPanel> {
 
   Future<void> _send() async {
     if (_selected == null || _acting || !_canEdit) return;
-    setState(() => _acting = true);
+    setState(() {
+      _acting = true;
+      _message = null;
+    });
     try {
       if (_selectedLease == null || !_cache.valid(_selectedLease!)) {
         throw StateError('El acceso cambió. Selecciona nuevamente el archivo.');
@@ -151,7 +159,10 @@ class _ClinicalFilesState extends ConsumerState<ClinicalFilesPanel> {
                   ]));
       if (!mounted || yes != true) return;
     }
-    setState(() => _acting = true);
+    setState(() {
+      _acting = true;
+      _message = null;
+    });
     try {
       final lease = await _lease();
       // Every open performs a new authenticated download, even if a cache file exists.
@@ -189,10 +200,14 @@ class _ClinicalFilesState extends ConsumerState<ClinicalFilesPanel> {
                       child: const Text('Eliminar'))
                 ]));
     if (!mounted || yes != true) return;
-    setState(() => _acting = true);
+    setState(() {
+      _acting = true;
+      _message = null;
+    });
     try {
       await _repo.delete(widget.patient, widget.record,
           row['attachment_id'] as String, _version, _cancel);
+      if (mounted) setState(() => _message = 'Archivo eliminado.');
     } catch (e) {
       await _error(e);
     } finally {
@@ -243,54 +258,101 @@ class _ClinicalFilesState extends ConsumerState<ClinicalFilesPanel> {
                     tooltip: 'Volver',
                     onPressed: _close,
                     icon: const Icon(Icons.arrow_back))),
-            body: ListView(padding: const EdgeInsets.all(20), children: [
-              const Text(
-                  'Hasta 5 archivos por registro, 5 MB por archivo. Se comparten con los integrantes autorizados del círculo.'),
-              if (_loading || _acting) const LinearProgressIndicator(),
-              if (_message != null)
-                Text(_message!, key: const Key('files-feedback')),
-              OutlinedButton(
-                  onPressed: _loading || _acting ? null : _load,
-                  child: const Text('Actualizar adjuntos')),
-              if (_canEdit)
-                OutlinedButton(
-                    key: const Key('files-pick'),
-                    onPressed: _acting || _loading || _items.length >= 5
-                        ? null
-                        : _pick,
-                    child: const Text('Seleccionar archivo')),
-              if (_selected != null) ...[
-                Text('Seleccionado: ${_selected!.name}'),
-                FilledButton(
-                    key: const Key('files-upload'),
-                    onPressed: _acting || _loading || !_canEdit ? null : _send,
-                    child: const Text('Adjuntar al registro')),
-                TextButton(
-                    onPressed: _acting
-                        ? null
-                        : () => setState(() {
-                              _selected = null;
-                              _selectedLease = null;
-                            }),
-                    child: const Text('Descartar selección')),
-              ],
-              if (!_loading && _items.isEmpty)
-                const Text('Este registro todavía no tiene adjuntos.'),
-              for (final row in _items)
-                Card(
-                    child: Column(children: [
-                  ListTile(
-                      title: Text(row['filename'] as String),
-                      subtitle: Text('${row['byte_size']} bytes'),
-                      trailing: IconButton(
-                          tooltip: 'Abrir archivo',
-                          onPressed: _acting ? null : () => _open(row),
-                          icon: const Icon(Icons.open_in_new))),
-                  if (_canEdit)
-                    TextButton(
-                        onPressed: _acting ? null : () => _delete(row),
-                        child: const Text('Eliminar adjunto'))
-                ])),
-            ])));
+            body: SafeArea(
+              child: ActionFeedbackLayout(
+                message: _message,
+                messageKey: const Key('files-feedback'),
+                body: ListView(padding: const EdgeInsets.all(20), children: [
+                  const Text(
+                      'Hasta 5 archivos por registro, 5 MB por archivo. Se comparten con los integrantes autorizados del círculo.'),
+                  if (_loading || _acting) const LinearProgressIndicator(),
+                  const SizedBox(height: 12),
+                  Card(
+                      child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(clinicalFormats),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _loading || _acting ? null : _load,
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Actualizar adjuntos'),
+                                ),
+                                if (_canEdit) ...[
+                                  const SizedBox(height: 12),
+                                  OutlinedButton.icon(
+                                    key: const Key('files-pick'),
+                                    onPressed: _acting ||
+                                            _loading ||
+                                            _items.length >= 5
+                                        ? null
+                                        : _pick,
+                                    icon:
+                                        const Icon(Icons.upload_file_outlined),
+                                    label: const Text('Seleccionar archivo'),
+                                  ),
+                                ],
+                              ]))),
+                  if (_selected != null) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                        child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text('Seleccionado: ${_selected!.name}'),
+                                  const SizedBox(height: 12),
+                                  FilledButton.icon(
+                                    key: const Key('files-upload'),
+                                    onPressed: _acting || _loading || !_canEdit
+                                        ? null
+                                        : _send,
+                                    icon: const Icon(Icons.attach_file),
+                                    label: const Text('Adjuntar al registro'),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextButton(
+                                    onPressed: _acting
+                                        ? null
+                                        : () => setState(() {
+                                              _selected = null;
+                                              _selectedLease = null;
+                                            }),
+                                    child: const Text('Descartar selección'),
+                                  ),
+                                ]))),
+                  ],
+                  const SizedBox(height: 16),
+                  if (_items.isNotEmpty) const Text('Archivos subidos'),
+                  if (!_loading && _items.isEmpty)
+                    const Text('Este registro todavía no tiene adjuntos.'),
+                  for (final row in _items)
+                    Card(
+                        child: Column(children: [
+                      ListTile(
+                          title: Text(row['filename'] as String),
+                          leading: Icon(clinicalIcon(row['media_type'])),
+                          subtitle: Text([
+                            clinicalSize(row['byte_size']),
+                            if (DateTime.tryParse(row['created_at'].toString())
+                                case final date?)
+                              MaterialLocalizations.of(context)
+                                  .formatCompactDate(date.toLocal()),
+                          ].join(' · ')),
+                          trailing: IconButton(
+                              tooltip: 'Abrir archivo',
+                              onPressed: _acting ? null : () => _open(row),
+                              icon: const Icon(Icons.open_in_new))),
+                      if (_canEdit)
+                        TextButton(
+                            onPressed: _acting ? null : () => _delete(row),
+                            child: const Text('Eliminar adjunto'))
+                    ])),
+                ]),
+              ),
+            )));
   }
 }

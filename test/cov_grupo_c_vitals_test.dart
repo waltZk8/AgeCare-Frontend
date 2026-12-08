@@ -253,17 +253,19 @@ void main() {
       expect(find.text('Ritmo cardíaco'), findsOneWidget);
       expect(find.text('Saturación de oxígeno'), findsOneWidget);
       expect(find.text('Pasos'), findsOneWidget);
-      expect(find.text('Medición'), findsOneWidget);
+      expect(find.text('Medición (temperature)'), findsOneWidget);
       expect(find.text('72 bpm'), findsOneWidget);
       expect(find.text('1200 pasos'), findsOneWidget);
-      expect(find.text('Origen: dispositivo. Sin verificación clínica.'),
+      expect(find.text('Origen: reloj. Sin verificación clínica.'),
           findsOneWidget);
       expect(find.text('Origen: entrada manual. Sin verificación clínica.'),
           findsOneWidget);
       expect(find.text('Origen: simulador. Sin verificación clínica.'),
           findsNWidgets(2));
       expect(find.textContaining('Hora del teléfono:'), findsNWidgets(4));
-      expect(find.textContaining('Entradas manuales o de dispositivo'),
+      expect(
+          find.textContaining(
+              'Entradas manuales o de reloj sin validación clínica'),
           findsOneWidget);
       expect(find.textContaining('SIMULACIÓN'), findsNothing);
       expect(key('vitals-empty'), findsNothing);

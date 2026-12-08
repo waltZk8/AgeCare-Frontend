@@ -10,6 +10,7 @@ import 'package:agecare_app/core/domain/enums.dart';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agecare_app/features/photos/photos_panel.dart';
@@ -161,13 +162,19 @@ void main() {
   });
 
   Future<void> mount(WidgetTester t, PhotosFake repo,
-      {VoidCallback? lost}) async {
+      {VoidCallback? lost, double? scale}) async {
     await t.pumpWidget(ProviderScope(
         overrides: [
           photoRepositoryProvider.overrideWithValue(repo),
           photoPickerProvider.overrideWithValue(({destination}) async => png)
         ],
         child: MaterialApp(
+            builder: scale == null
+                ? null
+                : (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!),
             home: Scaffold(
                 body: PhotosPanel(
                     patientId: 'fictional',
@@ -205,6 +212,34 @@ void main() {
     expect(find.byKey(const Key('photos-share')), findsNothing);
     expect(repo.writes, 0);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('descripción de foto completa a 360 px y escala $scale',
+        (t) async {
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await mount(t, PhotosFake(), scale: scale);
+      final pick = find.byKey(const Key('photos-pick'));
+      await t.scrollUntilVisible(pick, 100,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      await t.tap(pick.hitTestable());
+      await t.pumpAndSettle();
+      final label = find.text('Descripción obligatoria');
+      final field = find.byKey(const Key('photo-caption'));
+      await t.scrollUntilVisible(label, 100,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      expect(label.hitTestable(), findsOneWidget);
+      expect(field.hitTestable(), findsOneWidget);
+      expect(t.getRect(field).top - t.getRect(label).bottom,
+          greaterThanOrEqualTo(6));
+      final paragraph = t.renderObject<RenderParagraph>(label);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('solo lectores no seleccionan ni suben fotos', (t) async {
     final repo = PhotosFake()..writer = false;
@@ -263,6 +298,8 @@ void main() {
     await t.tap(find.text('Compartir foto').last);
     await t.pumpAndSettle();
     expect(repo.writes, 1);
+    expect(find.textContaining('No pudimos confirmar la carga.').hitTestable(),
+        findsOneWidget);
     expect(
         t
             .widget<ElevatedButton>(find.byKey(const Key('photos-share')))
@@ -276,8 +313,11 @@ void main() {
     await t.tap(find.byKey(const Key('photos-pick')));
     await t.pumpAndSettle();
     expect(find.byType(Image), findsOneWidget);
-    await t.ensureVisible(find.text('Cancelar'));
-    await t.tap(find.text('Cancelar'));
+    final cancel = find.text('Cancelar');
+    await t.ensureVisible(cancel);
+    await t.pumpAndSettle();
+    expect(cancel.hitTestable(), findsOneWidget);
+    await t.tap(cancel.hitTestable());
     await t.pumpAndSettle();
     expect(find.byKey(const Key('photos-share')), findsNothing);
     expect(repo.writes, 0);
@@ -290,7 +330,7 @@ void main() {
     await t.tap(find.text('Compartir foto'));
     await t.pumpAndSettle();
     expect(repo.writes, 1);
-    expect(find.text('Foto compartida.'), findsOneWidget);
+    expect(find.text('Foto compartida.').hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('photos-share')), findsNothing);
   });
 

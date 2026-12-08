@@ -70,6 +70,7 @@ class _WellbeingTodayState extends ConsumerState<WellbeingToday>
                   style: Theme.of(context).textTheme.titleLarge),
               const Text(
                   'Orientativo, sin validación clínica; no reemplaza atención médica.'),
+              if (widget.patients.length > 1) const SizedBox(height: 12),
               if (widget.patients.length > 1)
                 DropdownButtonFormField<String>(
                     key: ValueKey(id),

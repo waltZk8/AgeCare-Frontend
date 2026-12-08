@@ -389,8 +389,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                             maxLines: 2,
                                             maxLength: 2000,
                                             decoration: const InputDecoration(
-                                                labelText:
-                                                    '¿Qué quieres consultar?'),
+                                                labelText: 'Tu pregunta'),
                                             validator: (v) => v == null ||
                                                     v.trim().isEmpty
                                                 ? 'Escribe una pregunta.'

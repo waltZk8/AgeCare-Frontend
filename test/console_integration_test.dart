@@ -13,6 +13,7 @@ import 'package:agecare_app/features/marketplace/market_screen.dart';
 import 'package:agecare_app/features/moderation/report_action.dart';
 import 'package:agecare_app/features/news/news_speaker.dart';
 import 'package:agecare_app/features/settings/terms_screen.dart';
+import 'package:agecare_app/features/settings/terms_gate.dart';
 import 'package:agecare_app/features/support/support_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -263,6 +264,7 @@ void main() {
   testWidgets('terms published by the console are readable and accepted',
       (t) async {
     Map? accepted;
+    final saved = <bool>[];
     await mount(t, const TermsScreen(), (request) {
       if (request.method == 'POST') {
         accepted = request.data as Map;
@@ -282,7 +284,12 @@ void main() {
           },
         ],
       };
-    });
+    }, overrides: [
+      termsReadPending.overrideWithValue((_) async => null),
+      termsWritePending.overrideWithValue((_, pending) async {
+        saved.add(pending);
+      }),
+    ]);
     expect(find.text('Términos de uso · versión 1.0.0'), findsOneWidget);
     expect(find.text('Política de privacidad · versión 1.0.0'), findsOneWidget);
     expect(find.text('Texto legal A'), findsOneWidget);
@@ -294,6 +301,8 @@ void main() {
     await t.tap(find.text('Aceptar términos'));
     await t.pumpAndSettle();
     expect(accepted, {'version': 'privacy@1.0.0+terms@1.0.0'});
+    expect(find.text('Ya aceptaste esta versión.'), findsOneWidget);
+    expect(saved, [true, false]);
   });
 
   testWidgets('console content is hidden when there is nothing published',

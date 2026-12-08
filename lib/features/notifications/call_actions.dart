@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/providers/core_providers.dart';
+import '../../core/theme/labeled_field.dart';
 
 final dialNumberProvider = Provider<Future<bool> Function(Uri)>(
     (_) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -99,24 +100,29 @@ class _CallsState extends ConsumerState<CallActions> {
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text(
             'Abre el marcador; debes confirmar la llamada en el teléfono.'),
-        for (final entry in _contacts)
+        for (final entry in _contacts) ...[
+          const SizedBox(height: 8),
           FilledButton.tonal(
               onPressed: _busy ? null : () => _dial(entry['phone'] as String),
               child: Text('Llamar a la cuidadora: ${entry['name']}')),
+        ],
+        const SizedBox(height: 12),
         if (_numbers.isNotEmpty) ...[
-          DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _number,
-              decoration:
-                  const InputDecoration(labelText: 'Servicio de emergencia'),
-              items: [
-                for (final e in _numbers.entries)
-                  DropdownMenuItem(
-                      value: e.key,
-                      child: Text('${e.key} · ${e.value}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis))
-              ],
-              onChanged: _busy ? null : (v) => setState(() => _number = v)),
+          LabeledField(
+            label: 'Servicio de emergencia',
+            child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                isDense: false,
+                itemHeight: null,
+                initialValue: _number,
+                items: [
+                  for (final e in _numbers.entries)
+                    DropdownMenuItem(
+                        value: e.key, child: Text('${e.key} · ${e.value}'))
+                ],
+                onChanged: _busy ? null : (v) => setState(() => _number = v)),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
               onPressed:
                   _busy || _number == null ? null : () => _dial(_number!),

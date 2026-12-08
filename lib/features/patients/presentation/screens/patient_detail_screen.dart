@@ -117,13 +117,11 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                   ?.call(value.isNotEmpty || _role != RoleType.caregiver),
               enabled: !_busy,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                  labelText: 'Correo de la persona invitada')),
+              decoration: const InputDecoration(labelText: 'Correo invitado')),
           const SizedBox(height: 12),
           DropdownButtonFormField<RoleType>(
               initialValue: _role,
-              decoration:
-                  const InputDecoration(labelText: 'Perfil de la invitación'),
+              decoration: const InputDecoration(labelText: 'Perfil invitado'),
               items: RoleType.values
                   .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
                   .toList(),

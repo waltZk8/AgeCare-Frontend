@@ -360,12 +360,18 @@ class _ChatPanelState extends ConsumerState<ChatPanel>
       final tight = limits.maxHeight < 340;
       const note =
           'Visible para los integrantes autorizados. Se actualiza cada 15 segundos mientras estás aquí.';
+      final stackedTabs = widget.sectionSwitch != null &&
+          !tight &&
+          limits.maxWidth < 420 &&
+          MediaQuery.textScalerOf(context).scale(16) > 21;
       return Column(children: [
+        if (stackedTabs)
+          Align(alignment: Alignment.centerLeft, child: widget.sectionSwitch!),
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
             child: Row(children: [
               Expanded(
-                child: widget.sectionSwitch ??
+                child: (stackedTabs ? null : widget.sectionSwitch) ??
                     SectionHeading(
                       title: tight ? 'Chat' : 'Chat del círculo',
                       icon: Icons.chat_outlined,

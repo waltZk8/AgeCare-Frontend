@@ -1,3 +1,4 @@
+import '../../../../core/theme/action_feedback_layout.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,127 +91,127 @@ class _RecoveryState extends ConsumerState<PasswordRecoveryScreen> {
             child: Center(
                 child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(padding: const EdgeInsets.all(24), children: [
-            const Text('Recupera el acceso a tu cuenta',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            const Text(
-                'No compartas el código ni tu contraseña. AgeCare no te pedirá que envíes tus credenciales por chat.'),
-            if (_message != null)
-              Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Semantics(
-                      liveRegion: true,
-                      child:
-                          Text(_message!, key: const Key('recovery-message')))),
-            if (!_done) ...[
-              if (!_hasCode)
-                Form(
-                    key: _requestForm,
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 16),
-                          TextFormField(
-                              key: const Key('recovery-email'),
-                              controller: _email,
-                              enabled: !_busy,
-                              keyboardType: TextInputType.emailAddress,
-                              maxLength: 255,
-                              decoration: const InputDecoration(
-                                  labelText: 'Correo de tu cuenta'),
-                              validator: (v) =>
-                                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                          .hasMatch(v?.trim() ?? '')
-                                      ? null
-                                      : 'Ingresa un correo válido'),
-                          ElevatedButton(
-                              key: const Key('recovery-request'),
-                              onPressed: _busy ? null : () => _submit(false),
-                              child: Text(
-                                  _busy ? 'Solicitando…' : 'Solicitar código')),
-                        ])),
+          child: ActionFeedbackLayout(
+            message: _message,
+            messageKey: const Key('recovery-message'),
+            body: ListView(padding: const EdgeInsets.all(24), children: [
+              const Text('Recupera el acceso a tu cuenta',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              const Text(
+                  'No compartas el código ni tu contraseña. AgeCare no te pedirá que envíes tus credenciales por chat.'),
+              if (!_done) ...[
+                if (!_hasCode)
+                  Form(
+                      key: _requestForm,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 16),
+                            TextFormField(
+                                key: const Key('recovery-email'),
+                                controller: _email,
+                                enabled: !_busy,
+                                keyboardType: TextInputType.emailAddress,
+                                maxLength: 255,
+                                decoration: const InputDecoration(
+                                    labelText: 'Correo de tu cuenta'),
+                                validator: (v) =>
+                                    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                            .hasMatch(v?.trim() ?? '')
+                                        ? null
+                                        : 'Ingresa un correo válido'),
+                            ElevatedButton(
+                                key: const Key('recovery-request'),
+                                onPressed: _busy ? null : () => _submit(false),
+                                child: Text(_busy
+                                    ? 'Solicitando…'
+                                    : 'Solicitar código')),
+                          ])),
+                TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                              _hasCode = !_hasCode;
+                              _message = null;
+                            }),
+                    child: Text(_hasCode
+                        ? 'Solicitar otro código'
+                        : 'Ya tengo un código')),
+                if (_hasCode)
+                  Form(
+                      key: _resetForm,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextFormField(
+                                key: const Key('recovery-token'),
+                                controller: _token,
+                                enabled: !_busy,
+                                obscureText: true,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                maxLength: 128,
+                                decoration: const InputDecoration(
+                                    labelText: 'Código del correo'),
+                                validator: (v) => RegExp(
+                                            r'^[A-Za-z0-9_-]{32,128}$')
+                                        .hasMatch(v?.trim() ?? '')
+                                    ? null
+                                    : 'Copia el código completo del correo'),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                                key: const Key('recovery-password'),
+                                controller: _password,
+                                enabled: !_busy,
+                                obscureText: true,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                maxLength: 128,
+                                autofillHints: const [
+                                  AutofillHints.newPassword
+                                ],
+                                decoration: const InputDecoration(
+                                    labelText: 'Nueva contraseña',
+                                    helperText:
+                                        'Mínimo 8 caracteres, una letra y un número',
+                                    helperMaxLines: 3),
+                                validator: (v) => v == null ||
+                                        v.length < 8 ||
+                                        !RegExp('[A-Za-z]').hasMatch(v) ||
+                                        !RegExp('[0-9]').hasMatch(v)
+                                    ? 'Usa al menos 8 caracteres, una letra y un número'
+                                    : null),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                                key: const Key('recovery-confirm'),
+                                controller: _confirm,
+                                enabled: !_busy,
+                                obscureText: true,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                maxLength: 128,
+                                decoration: const InputDecoration(
+                                    labelText: 'Confirmación'),
+                                validator: (v) => v == _password.text
+                                    ? null
+                                    : 'Las contraseñas no coinciden'),
+                            const Text(
+                                'El cambio cerrará todas las sesiones de esta cuenta.'),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                                key: const Key('recovery-reset'),
+                                onPressed: _busy ? null : () => _submit(true),
+                                child: Text(_busy
+                                    ? 'Actualizando…'
+                                    : 'Guardar nueva contraseña')),
+                          ])),
+              ],
               TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                            _hasCode = !_hasCode;
-                            _message = null;
-                          }),
-                  child: Text(_hasCode
-                      ? 'Solicitar otro código'
-                      : 'Ya tengo un código')),
-              if (_hasCode)
-                Form(
-                    key: _resetForm,
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextFormField(
-                              key: const Key('recovery-token'),
-                              controller: _token,
-                              enabled: !_busy,
-                              obscureText: true,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              maxLength: 128,
-                              decoration: const InputDecoration(
-                                  labelText: 'Código completo del correo'),
-                              validator: (v) =>
-                                  RegExp(r'^[A-Za-z0-9_-]{32,128}$')
-                                          .hasMatch(v?.trim() ?? '')
-                                      ? null
-                                      : 'Copia el código completo del correo'),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                              key: const Key('recovery-password'),
-                              controller: _password,
-                              enabled: !_busy,
-                              obscureText: true,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              maxLength: 128,
-                              autofillHints: const [AutofillHints.newPassword],
-                              decoration: const InputDecoration(
-                                  labelText: 'Nueva contraseña',
-                                  helperText:
-                                      'Mínimo 8 caracteres, una letra y un número',
-                                  helperMaxLines: 3),
-                              validator: (v) => v == null ||
-                                      v.length < 8 ||
-                                      !RegExp('[A-Za-z]').hasMatch(v) ||
-                                      !RegExp('[0-9]').hasMatch(v)
-                                  ? 'Usa al menos 8 caracteres, una letra y un número'
-                                  : null),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                              key: const Key('recovery-confirm'),
-                              controller: _confirm,
-                              enabled: !_busy,
-                              obscureText: true,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              maxLength: 128,
-                              decoration: const InputDecoration(
-                                  labelText: 'Repite la nueva contraseña'),
-                              validator: (v) => v == _password.text
-                                  ? null
-                                  : 'Las contraseñas no coinciden'),
-                          const Text(
-                              'El cambio cerrará todas las sesiones de esta cuenta.'),
-                          const SizedBox(height: 12),
-                          ElevatedButton(
-                              key: const Key('recovery-reset'),
-                              onPressed: _busy ? null : () => _submit(true),
-                              child: Text(_busy
-                                  ? 'Actualizando…'
-                                  : 'Guardar nueva contraseña')),
-                        ])),
-            ],
-            TextButton(
-                onPressed: _busy ? null : () => context.go('/login'),
-                child: const Text('Volver a iniciar sesión')),
-          ]),
+                  onPressed: _busy ? null : () => context.go('/login'),
+                  child: const Text('Volver a iniciar sesión')),
+            ]),
+          ),
         ))),
       );
 }

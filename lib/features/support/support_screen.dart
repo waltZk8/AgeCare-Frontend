@@ -147,6 +147,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen>
           child: Column(children: [
             const Text(
                 'Describe el problema sin incluir datos médicos ni contraseñas.'),
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
                 initialValue: _category,
                 isExpanded: true,
@@ -158,6 +159,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen>
                 ],
                 onChanged:
                     _busy ? null : (v) => setState(() => _category = v!)),
+            const SizedBox(height: 12),
             TextFormField(
                 focusNode: _subjectFocus,
                 controller: _subject,
@@ -166,6 +168,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen>
                 decoration: const InputDecoration(labelText: 'Asunto'),
                 validator: (value) =>
                     value!.trim().isEmpty ? 'Escribe un asunto.' : null),
+            const SizedBox(height: 12),
             TextFormField(
                 controller: _message,
                 maxLength: 2000,

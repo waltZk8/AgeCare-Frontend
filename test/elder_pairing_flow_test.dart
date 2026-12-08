@@ -1,3 +1,4 @@
+import 'package:agecare_app/features/settings/terms_gate.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:agecare_app/features/patients/data/patients_repository.dart';
 import 'package:agecare_app/features/patients/domain/patient_model.dart';
@@ -193,6 +194,7 @@ Future<ProviderContainer> _mount(
   Size size = const Size(800, 1280),
   PatientsRepository? patients,
   bool withRouter = false,
+  bool requiresTerms = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -201,6 +203,14 @@ Future<ProviderContainer> _mount(
   final api = ApiClient();
   addTearDown(api.dispose);
   final container = ProviderContainer(overrides: [
+    termsDecisionProvider.overrideWith((_, __) async => (
+          pending: requiresTerms,
+          data: {
+            'configured': true,
+            'version': 'qr-qa',
+            'requires_acceptance': requiresTerms
+          }
+        )),
     apiClientProvider.overrideWithValue(api),
     authRepositoryProvider.overrideWithValue(_FakeAuth(api, initial: user)),
     pairingRepositoryProvider.overrideWithValue(repo),
@@ -338,8 +348,7 @@ void main() {
       await _tap(tester, 'Toca para seleccionar');
       await _tap(tester, 'Aceptar');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Padecimientos (opcional)'),
-          'Ejemplo');
+          find.widgetWithText(TextFormField, 'Padecimientos'), 'Ejemplo');
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Notas (opcional)'), 'Nota QA');
       repo.claiming = Completer<void>();
@@ -591,6 +600,22 @@ void main() {
     expect(find.textContaining('Ya hay un adulto mayor'), findsOneWidget);
     expect(find.text('Quitar al adulto mayor'), findsNothing);
     expect(find.byType(QrImageView), findsNothing);
+  });
+
+  testWidgets('pedir aceptación también bloquea la entrada por QR',
+      (tester) async {
+    final repo = _FakePairing();
+    final container = await _mount(tester, const SizedBox.shrink(), repo,
+        withRouter: true, requiresTerms: true);
+    await _tap(tester, 'Soy adulto mayor: entrar con código QR');
+    await _tap(tester, 'Prefiero escribir el código');
+    await tester.enterText(find.byKey(const Key('pairing-code-field')), _short);
+    await _tap(tester, 'Entrar');
+    expect(container.read(sessionProvider).valueOrNull?.isAssisted, isTrue);
+    expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/accept-terms');
+    expect(find.text('Aceptar y continuar'), findsOneWidget);
   });
 
   testWidgets(
