@@ -58,7 +58,9 @@ final noticesFeedProvider =
   final data = await ref.watch(noticesRepositoryProvider).load(cancel);
   final doctor = session.valueOrNull?.profile == RoleType.doctor;
   final rows = (data['items'] as List? ?? []).where((item) {
-    if (item is! Map || item['view'] != 'chat') return true;
+    if (item is! Map || item['view'] != 'chat' || _helpKey(item['key'])) {
+      return true;
+    }
     final context = item['patient_context'];
     return !doctor && !(context is Map && context['role'] == 'doctor');
   }).toList();
@@ -70,16 +72,14 @@ final noticesFeedProvider =
   };
 });
 
+bool _helpKey(Object? key) =>
+    key is String && RegExp(r'^help:[0-9a-f-]{36}$').hasMatch(key);
+
 /// Only known internal destinations are allowed; server never supplies a URL.
 String? noticeDestination(Map<String, dynamic> item) {
   final member = item['patient_context'];
-  if (item['view'] == 'chat' && member is Map && member['role'] == 'doctor') {
-    return null;
-  }
   final key = item['key'];
-  if (item['help_response'] == true &&
-      key is String &&
-      RegExp(r'^help:[0-9a-f-]{36}$').hasMatch(key)) {
+  if (item['help_response'] == true && key is String && _helpKey(key)) {
     final context = item['patient_context'];
     final patient = context is Map ? context['patient_id'] : null;
     return Uri(
@@ -89,6 +89,9 @@ String? noticeDestination(Map<String, dynamic> item) {
                 ? {'circle': patient}
                 : null)
         .toString();
+  }
+  if (item['view'] == 'chat' && member is Map && member['role'] == 'doctor') {
+    return null;
   }
   final context = item['patient_context'];
   if (context is Map) {

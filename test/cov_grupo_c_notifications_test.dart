@@ -122,6 +122,26 @@ void main() {
           '/help/respond/$_helpId?circle=$_patient');
     });
 
+    test('Médico puede responder a ayuda sin obtener acceso al chat', () {
+      final context = {'patient_id': _patient, 'role': 'doctor'};
+      for (final view in ['chat', 'help']) {
+        expect(
+          noticeDestination({
+            ..._notice(_helpKey, view: view, help: true),
+            'patient_context': context,
+          }),
+          '/help/respond/$_helpId?circle=$_patient',
+        );
+      }
+      expect(
+        noticeDestination({
+          ..._notice('chat:$_helpId', view: 'chat'),
+          'patient_context': context,
+        }),
+        isNull,
+      );
+    });
+
     test('sin círculo válido la ayuda no agrega consulta', () {
       expect(noticeDestination(_notice(_helpKey, help: true)),
           '/help/respond/$_helpId');
