@@ -295,10 +295,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                 'El asistente no reemplaza a un profesional de salud',
                                 style: TextStyle(fontWeight: FontWeight.w700)),
                             const Text(
-                                'Responde con lo que está registrado y puede equivocarse: comprueba los registros antes de actuar. No diagnostica ni prescribe.'),
-                            const SizedBox(height: 8),
-                            const Text(
-                                'Las consultas sobre tomas y registros se responden dentro de AgeCare. En preguntas abiertas puede enviar a NVIDIA datos del círculo, sin los nombres de la ficha ni de sus integrantes. Evita escribir datos de contacto.'),
+                                'Puede equivocarse: comprueba los registros antes de actuar. No envíes datos privados al asistente.'),
                             const SizedBox(height: 12),
                             if (_past != null) ...[
                               Text('Conversaciones anteriores',

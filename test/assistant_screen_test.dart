@@ -46,6 +46,22 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('el encabezado muestra el aviso breve sin nombrar al proveedor',
+      (t) async {
+    await mount(t, (p, q, c) async => {});
+    final heading =
+        find.text('El asistente no reemplaza a un profesional de salud');
+    expect(heading.hitTestable(), findsOneWidget);
+    expect(t.widget<Text>(heading).style?.fontWeight, FontWeight.w700);
+    expect(
+        find
+            .text(
+                'Puede equivocarse: comprueba los registros antes de actuar. No envíes datos privados al asistente.')
+            .hitTestable(),
+        findsOneWidget);
+    expect(find.textContaining('NVIDIA'), findsNothing);
+  });
+
   testWidgets('sin acceso no muestra formulario ni consulta al proveedor',
       (t) async {
     var calls = 0;
