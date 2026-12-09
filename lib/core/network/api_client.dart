@@ -11,7 +11,7 @@ class ApiClient {
   final Dio dio;
   final Dio _refreshDio;
   final TokenStorage _tokenStorage;
-  final _expired = StreamController<void>.broadcast();
+  final _expired = StreamController<String?>.broadcast();
   final _careChanges = StreamController<String>.broadcast();
   final _circleDenied = StreamController<String>.broadcast();
   static final _careMutation =
@@ -106,7 +106,11 @@ class ApiClient {
             !_isPublic(request.path) &&
             request.extra['agecare_retried'] != true &&
             generation == _generation) {
-          final renewed = await _refreshOnce();
+          final code = _errorCode(error);
+          if (code == 'SESSION_SUPERSEDED') {
+            await expireSession(code: code);
+          }
+          final renewed = code != 'SESSION_SUPERSEDED' && await _refreshOnce();
           if (renewed && generation == _generation) {
             request.extra['agecare_retried'] = true;
             try {
@@ -136,8 +140,15 @@ class ApiClient {
     ));
   }
 
+  String? _errorCode(DioException error) {
+    final body = error.response?.data;
+    final detail = body is Map ? body['error'] : null;
+    final code = detail is Map ? detail['code'] : null;
+    return code is String ? code : null;
+  }
+
   bool _isPublic(String path) => _public.contains(Uri.parse(path).path);
-  Stream<void> get sessionExpired => _expired.stream;
+  Stream<String?> get sessionExpired => _expired.stream;
   Stream<String> get careChanges => _careChanges.stream;
   Stream<String> get circleDenied => _circleDenied.stream;
 
@@ -149,9 +160,9 @@ class ApiClient {
     await _tokenStorage.clear();
   }
 
-  Future<void> expireSession() async {
+  Future<void> expireSession({String? code}) async {
     await clearLocalSession();
-    if (!_expired.isClosed) _expired.add(null);
+    if (!_expired.isClosed) _expired.add(code);
   }
 
   Future<bool> _refreshOnce() => _refreshing ??= _rotate().whenComplete(() {
@@ -175,7 +186,7 @@ class ApiClient {
         if (generation == _generation &&
             (error.response?.statusCode == 401 ||
                 error.response?.statusCode == 403)) {
-          await expireSession();
+          await expireSession(code: _errorCode(error));
         }
         return false;
       }

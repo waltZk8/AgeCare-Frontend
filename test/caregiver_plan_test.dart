@@ -8,12 +8,7 @@ import 'caregiver_reviews_test.dart' show ReviewSession;
 
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
-  const features = [
-    'family_photos',
-    'job_offers',
-    'featured_profile',
-    'extended_reports'
-  ];
+  const features = ['job_offers', 'featured_profile', 'extended_reports'];
   testWidgets(
       'L6 gratis conserva cuidado y ofrece premium sin activar ni cobrar',
       (t) async {

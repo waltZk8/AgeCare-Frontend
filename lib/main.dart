@@ -273,6 +273,9 @@ class _AgeCareAppState extends ConsumerState<AgeCareApp>
       return;
     }
     final owner = session.valueOrNull?.id;
+    if (owner != null) {
+      unawaited(ref.read(sessionProvider.notifier).verifyOnResume());
+    }
     _syncReminders(owner);
     unawaited(_push.bind(owner, refresh: true));
     _openCareAlarm();

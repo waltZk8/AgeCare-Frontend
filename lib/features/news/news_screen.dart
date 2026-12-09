@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/install_voice.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import '../console/console_content.dart';
 import 'news_feed.dart';
@@ -76,10 +77,9 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
     if (!mounted) return;
     setState(() {
       _available = ready;
-      if (!ready) {
-        _voiceMessage =
-            'La voz en español no está disponible en este dispositivo.';
-      }
+      _voiceMessage = ready
+          ? null
+          : 'La voz en español no está disponible en este dispositivo.';
     });
   }
 
@@ -118,6 +118,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
       _foreground = foreground;
       if (!foreground) _cancelVoice();
     });
+    if (foreground && !_available) unawaited(_voiceQueue.run(_initialize));
   }
 
   @override
@@ -167,6 +168,10 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
     required bool continuous,
     int? from,
   }) {
+    if (!_available) {
+      unawaited(showInstallVoice(context));
+      return;
+    }
     _command((generation) async {
       if (from != null && _reading != from) return;
       _utterance++;
@@ -306,7 +311,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
     final reading = _reading;
     final readingLabel = _paused ? 'En pausa' : 'En lectura';
     final voiceEnabled = _foreground && !_busy;
-    final canListenAll = _available && _speaker is NewsSpeechCompletion;
+    final canListenAll = !_available || _speaker is NewsSpeechCompletion;
     return ColoredBox(
       color: SectionTone.news.background(context),
       child: Align(
@@ -358,7 +363,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
                   expanded: _expanded.contains(index),
                   readingLabel: reading == index ? readingLabel : null,
                   onSelect: () => _select(index, split: false),
-                  showVoice: _available,
+                  showVoice: true,
                   onListen: voiceEnabled
                       ? () => _play(items, index, continuous: false)
                       : null,
@@ -435,7 +440,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen>
                             featured: index == 0,
                             readingLabel:
                                 reading == index ? readingLabel : null,
-                            showVoice: _available,
+                            showVoice: true,
                             onListen: voiceEnabled
                                 ? () => _play(data, index, continuous: false)
                                 : null,

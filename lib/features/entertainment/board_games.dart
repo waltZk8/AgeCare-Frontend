@@ -18,7 +18,8 @@ class _DotsGameState extends ConsumerState<_DotsGame> {
         final won = next == drawing.points.length;
         final dimension = min(500.0, max(320.0, width));
         final size = Size.square(dimension);
-        final path = _DotPath(drawing.points, next, won);
+        final path = _DotPath(drawing.points, next, won,
+            Theme.of(context).colorScheme.onSecondaryContainer);
         return [
           const _LeisureHeading('Conecta los puntos'),
           Text(
@@ -41,7 +42,8 @@ class _DotsGameState extends ConsumerState<_DotsGame> {
               size: size,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                    color: _paleTeal, borderRadius: BorderRadius.circular(24)),
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(24)),
                 child: Stack(children: [
                   Positioned.fill(
                       child: IgnorePointer(child: CustomPaint(painter: path))),
@@ -182,7 +184,9 @@ class _PuzzleGameState extends ConsumerState<_PuzzleGame> {
                             'Ilustración completa de ${_puzzleScenes[scene]}',
                         image: true,
                         child: CustomPaint(
-                            painter: _Landscape(scene, size.rows, size.cols)))
+                            painter: _Landscape(scene, size.rows, size.cols,
+                                dark: Theme.of(context).brightness ==
+                                    Brightness.dark)))
                     : GridView.count(
                         crossAxisCount: size.cols,
                         primary: false,
@@ -205,14 +209,23 @@ class _PuzzleGameState extends ConsumerState<_PuzzleGame> {
                                           : null,
                                   child: Stack(fit: StackFit.expand, children: [
                                     CustomPaint(
-                                        painter: _Landscape(scene, size.rows,
-                                            size.cols, piece)),
+                                        painter: _Landscape(
+                                            scene, size.rows, size.cols,
+                                            piece: piece,
+                                            dark:
+                                                Theme.of(context).brightness ==
+                                                    Brightness.dark)),
                                     IgnorePointer(
                                         child: DecoratedBox(
                                       decoration: BoxDecoration(
                                           border: Border.all(
-                                        color:
-                                            selected == index ? _ink : _white,
+                                        color: selected == index
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .outline,
                                         width: selected == index ? 4 : 1,
                                       )),
                                     )),
@@ -221,7 +234,9 @@ class _PuzzleGameState extends ConsumerState<_PuzzleGame> {
                                       child: ExcludeSemantics(
                                           child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                            color: _white,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .surface,
                                             borderRadius:
                                                 BorderRadius.circular(20)),
                                         child: Padding(
@@ -494,9 +509,12 @@ class _DifferencesGameState extends ConsumerState<_DifferencesGame> {
 
   Widget _scenePanel(bool changed, List<_Prop> items) => DecoratedBox(
         decoration: BoxDecoration(
-            color: changed ? _paleTeal : _white,
+            color: changed
+                ? Theme.of(context).colorScheme.secondaryContainer
+                : Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _border)),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant)),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(

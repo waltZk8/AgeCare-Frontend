@@ -31,9 +31,10 @@ class _RiddlesGameState extends ConsumerState<_RiddlesGame>
           const SizedBox(height: 12),
           DecoratedBox(
             decoration: BoxDecoration(
-                color: _white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: _border)),
+                border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant)),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Text(riddle.question,
@@ -41,15 +42,16 @@ class _RiddlesGameState extends ConsumerState<_RiddlesGame>
                       _leisureText(context, size: 24, weight: FontWeight.w700)),
             ),
           ),
-          if (narrator.status == JokeVoiceStatus.ready)
-            _controls([
-              _LeisureButton(
-                  'Léemela',
-                  foreground && !narrator.playing
-                      ? () => unawaited(narrator.readQuestion(riddle.question))
-                      : null),
-            ])
-          else if (narrator.status == JokeVoiceStatus.unavailable)
+          _controls([
+            _LeisureButton(
+                'Léemela',
+                foreground && !narrator.playing
+                    ? () => unawaited(narrator.status == JokeVoiceStatus.ready
+                        ? narrator.readQuestion(riddle.question).then((_) {})
+                        : showInstallVoice(context))
+                    : null),
+          ]),
+          if (narrator.status == JokeVoiceStatus.unavailable)
             const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: _LiveText(_spanishVoiceHelp)),
@@ -164,7 +166,9 @@ class _WordGameState extends ConsumerState<_WordGame> {
   @override
   Widget build(BuildContext context) =>
       _LeisureViewport(builder: (context, width) {
-        final side = max(64.0, min(80.0, width / size));
+        final textSize = MediaQuery.textScalerOf(context).scale(20);
+        final minimum = max(44.0, textSize + 4);
+        final side = max(minimum, min(80.0, width / size));
         final needsScroll = side * size > width + .01;
         final won = found.length == grid.positions.length;
         return [

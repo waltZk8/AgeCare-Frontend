@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../console/console_flags.dart';
@@ -6,6 +8,7 @@ import '../../core/domain/enums.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/core_providers.dart';
+import '../../core/reminders/mobile_push.dart';
 import '../../core/network/api_exception.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import 'phone_push_settings.dart';
@@ -13,6 +16,7 @@ import 'phone_push_settings.dart';
 abstract interface class NoticesRepository {
   Future<Map<String, dynamic>> load(CancelToken cancel);
   Future<void> markRead(String key, CancelToken cancel);
+  Future<void> markAll(CancelToken cancel);
 }
 
 class ApiNoticesRepository implements NoticesRepository {
@@ -25,6 +29,14 @@ class ApiNoticesRepository implements NoticesRepository {
               .dio
               .get<Map<String, dynamic>>('/notifications', cancelToken: cancel))
           .data!);
+  @override
+  Future<void> markAll(CancelToken cancel) => guardApiCall(() async {
+        await ref
+            .read(apiClientProvider)
+            .dio
+            .post('/notifications/read-all', cancelToken: cancel);
+      });
+
   @override
   Future<void> markRead(String key, CancelToken cancel) =>
       guardApiCall(() async {
@@ -89,6 +101,7 @@ String? noticeDestination(Map<String, dynamic> item) {
       'chat' => 'chat',
       'calendar' => 'health',
       'routine' => 'agenda',
+      'photos' => 'photos',
       _ => 'record'
     };
     return '/patients/$id?section=$section';
@@ -129,6 +142,45 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(noticesFeedProvider);
     }
+  }
+
+  Future<void> _markAll() async {
+    if (_busy != null) return;
+    final user = ref.read(sessionProvider).valueOrNull?.id;
+    setState(() {
+      _busy = 'all';
+      _error = null;
+    });
+    try {
+      await ref.read(noticesRepositoryProvider).markAll(_cancel);
+      if (!mounted || user != ref.read(sessionProvider).valueOrNull?.id) return;
+      ref.invalidate(noticesFeedProvider);
+      // Quitar los avisos del teléfono es secundario: ya quedaron leídos.
+      unawaited(ref
+          .read(mobilePushProvider)
+          .clearSystemInbox()
+          .catchError((Object _) {}));
+    } catch (_) {
+      if (mounted && user == ref.read(sessionProvider).valueOrNull?.id) {
+        _error = 'No pudimos marcar tus avisos. Inténtalo de nuevo.';
+      }
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  String _details(BuildContext context, Map<String, dynamic> item) {
+    final date = DateTime.tryParse('${item['created_at']}')?.toLocal();
+    final local = MaterialLocalizations.of(context);
+    final patient = item['patient_context'];
+    return [
+      if (item['body'] case final String body when body.isNotEmpty) body,
+      if (patient is Map && patient['full_name'] is String)
+        patient['full_name'],
+      if (date != null)
+        '${local.formatCompactDate(date)} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+      item['read'] == true ? 'Leído' : 'Sin leer',
+    ].join('\n');
   }
 
   Future<void> _open(Map<String, dynamic> item) async {
@@ -204,6 +256,9 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
               const PhonePushSettings(),
               const SizedBox(height: 12),
               Text(data['scope'] as String? ?? ''),
+              OutlinedButton(
+                  onPressed: _busy != null ? null : _markAll,
+                  child: const Text('Marcar todas como leídas')),
               if (_error != null)
                 Semantics(liveRegion: true, child: Text(_error!)),
               if (items.isEmpty)
@@ -222,9 +277,7 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
                           : Icons.mark_email_unread_outlined),
                       title: Text(
                           item['title'] as String? ?? 'Novedad en AgeCare'),
-                      subtitle: Text(
-                          '${item['patient_context'] is Map ? item['patient_context']['full_name'] ?? '' : ''}\n${item['read'] == true ? 'Leído' : 'Sin leer'}'),
-                      isThreeLine: true,
+                      subtitle: Text(_details(context, item)),
                       trailing: _busy == item['key']
                           ? const SizedBox(
                               width: 24,

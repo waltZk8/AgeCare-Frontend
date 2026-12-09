@@ -295,14 +295,14 @@ void main() {
     expect(c.denied, true);
   });
   testWidgets(
-      'M3 comparativa contiene exactamente cinco funciones gratis y cuatro premium',
+      'M3 comparativa contiene exactamente cinco funciones gratis y tres funciones Pro',
       (t) async {
     await t.pumpWidget(const MaterialApp(
         home: Scaffold(body: SingleChildScrollView(child: PlanComparison()))));
-    expect(PlanComparison.rows.length, 9);
+    expect(PlanComparison.rows.length, 8);
     expect(find.text('Gratis: Incluido'), findsNWidgets(5));
-    expect(find.text('Gratis: No incluido'), findsNWidgets(4));
-    expect(find.text('Pro: Incluido'), findsNWidgets(9));
+    expect(find.text('Gratis: No incluido'), findsNWidgets(3));
+    expect(find.text('Pro: Incluido'), findsNWidgets(8));
   });
   testWidgets(
       'M3 denegación premium confirmada retira resultados y avisa en contexto',

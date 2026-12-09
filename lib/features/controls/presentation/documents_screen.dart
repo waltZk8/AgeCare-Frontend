@@ -83,7 +83,9 @@ class _DocumentsState extends ConsumerState<DocumentsScreen> {
         _rows = (data['items'] as List? ?? [])
             .whereType<Map<String, dynamic>>()
             .toList();
-        _editable = data['can_edit'] == true;
+        _editable = data['can_edit'] == true &&
+            ref.read(sessionProvider).valueOrNull?.profile !=
+                RoleType.caregiver;
         _hasMore = data['has_more'] == true;
         _modern = data['document_request_id_supported'] == true;
         _page = target;

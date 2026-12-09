@@ -1,3 +1,4 @@
+import '../../../core/domain/enums.dart';
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -66,10 +67,15 @@ class _ClinicalFilesState extends ConsumerState<ClinicalFilesPanel> {
     try {
       final data = await _repo.list(widget.patient, widget.record, _cancel);
       if (!mounted) return;
+      // Esperar la sesión: sin perfil cargado no se puede decidir quién adjunta.
+      final user = await ref.read(sessionProvider.future);
+      if (!mounted) return;
       setState(() {
         _items = (data['items'] as List).cast<Map<String, dynamic>>();
         _version = data['version'] as int;
-        _canEdit = data['can_edit'] == true;
+        _canEdit = data['can_edit'] == true &&
+            user != null &&
+            user.profile != RoleType.caregiver;
       });
     } catch (e) {
       await _error(e);

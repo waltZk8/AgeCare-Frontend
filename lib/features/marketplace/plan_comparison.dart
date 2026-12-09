@@ -13,7 +13,6 @@ class PlanComparison extends StatelessWidget {
     (label: 'Alarma de medicamentos', free: true),
     (label: 'Chat de texto y voz con la familia', free: true),
     (label: 'Emergencia / SOS', free: true),
-    (label: 'Enviar fotos al grupo familiar', free: false),
     (label: 'Ofertas de trabajo', free: false),
     (label: 'Perfil profesional destacado', free: false),
     (label: 'Historial y reportes extendidos', free: false),

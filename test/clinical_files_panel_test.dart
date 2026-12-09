@@ -91,13 +91,12 @@ void main() {
   tearDown(() async {
     await cache.clear();
   });
-  Future<void> show(WidgetTester t) async {
+  Future<void> show(WidgetTester t, {RoleType role = RoleType.family}) async {
     await t.pumpWidget(ProviderScope(
         overrides: [
           clinicalFilesRepositoryProvider.overrideWithValue(repo),
           clinicalFileCacheProvider.overrideWithValue(cache),
-          sessionProvider
-              .overrideWith(() => NavigationSession(RoleType.family)),
+          sessionProvider.overrideWith(() => NavigationSession(role)),
         ],
         child: MaterialApp(
             home: Builder(
@@ -151,6 +150,14 @@ void main() {
     expect(repo.clients[0], repo.clients[1]);
     expect(find.text('Archivo adjuntado.').hitTestable(), findsOneWidget);
   });
+  testWidgets('Cuidadora lee adjuntos aunque la API anterior permita editar',
+      (t) async {
+    await show(t, role: RoleType.caregiver);
+    expect(find.byKey(const Key('files-pick')), findsNothing);
+    expect(find.byKey(const Key('files-upload')), findsNothing);
+    expect(find.byTooltip('Abrir archivo').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('lector abre pero no selecciona ni borra', (t) async {
     repo.writer = false;
     await show(t);

@@ -1,3 +1,4 @@
+import 'package:agecare_app/core/reminders/local_notices.dart';
 import 'package:agecare_app/features/settings/terms_gate.dart';
 import 'package:agecare_app/features/notifications/call_actions.dart';
 import 'dart:async';
@@ -48,7 +49,7 @@ class _PushPort implements MobilePushPort {
   _PushPort(this.events);
   final List<String> events;
   final registration = StreamController<String>.broadcast();
-  final messages = StreamController<String>.broadcast();
+  final messages = StreamController<PhoneNotice>.broadcast();
   final opened = StreamController<void>.broadcast();
   String current = 'first-device';
   Completer<String?>? pendingToken;
@@ -86,13 +87,14 @@ class _PushPort implements MobilePushPort {
   @override
   Stream<String> get refreshes => registration.stream;
   @override
-  Stream<String> get foreground => messages.stream;
+  Stream<PhoneNotice> get foreground => messages.stream;
   @override
   Stream<void> get taps => opened.stream;
   @override
   Future<bool> openedInitially() async => true;
   @override
-  Future<void> show(String category) async => events.add('show:$category');
+  Future<void> show(PhoneNotice notice) async =>
+      events.add('show:${notice.category}');
   @override
   Future<void> clear() async => events.add('clear');
 }
@@ -214,7 +216,7 @@ void main() {
     final binding = service.bind('qa');
     try {
       await Future<void>.delayed(Duration.zero);
-      port.messages.add('help');
+      port.messages.add(const PhoneNotice('help'));
       await Future<void>.delayed(Duration.zero);
       expect(events, ['show:help']);
     } finally {
@@ -223,7 +225,7 @@ void main() {
     }
     expect(service.active, false);
     expect(service.preferred, true);
-    port.messages.add('update');
+    port.messages.add(const PhoneNotice('update'));
     await Future<void>.delayed(Duration.zero);
     expect(events, ['show:help', 'show:update']);
     offline = false;
@@ -978,7 +980,7 @@ void main() {
     expect(events, ['permission', 'register:first-device']);
     port.current = 'fresh-device';
     port.registration.add(port.current);
-    port.messages.add('help');
+    port.messages.add(const PhoneNotice('help'));
     await Future<void>.delayed(Duration.zero);
     await service.bind('fictional-owner', refresh: true);
     expect(events,

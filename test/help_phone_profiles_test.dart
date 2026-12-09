@@ -1,3 +1,4 @@
+import 'package:agecare_app/core/reminders/local_notices.dart';
 import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/reminders/care_alarm.dart';
 import 'package:agecare_app/core/reminders/incoming_help.dart';
@@ -42,13 +43,13 @@ class _Push implements MobilePushPort {
   @override
   Stream<String> get refreshes => const Stream.empty();
   @override
-  Stream<String> get foreground => const Stream.empty();
+  Stream<PhoneNotice> get foreground => const Stream.empty();
   @override
   Stream<void> get taps => const Stream.empty();
   @override
   Future<bool> openedInitially() async => false;
   @override
-  Future<void> show(String category) async {}
+  Future<void> show(PhoneNotice notice) async {}
   @override
   Future<void> clear() async {}
 }

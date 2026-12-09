@@ -161,8 +161,6 @@ class _PlanState extends ConsumerState<CaregiverPlanScreen> {
                 OutlinedButton(
                     onPressed: _busy ? null : () => _read(''),
                     child: const Text('Actualizar plan')),
-                const Text(
-                    'Fotos al grupo familiar: disponible con el plan Pro; se envían desde Chat o Recuerdos.'),
                 OutlinedButton(
                     onPressed:
                         _busy ? null : () => _open('job_offers', '/offers'),

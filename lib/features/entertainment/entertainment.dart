@@ -1,3 +1,4 @@
+import '../../core/utils/install_voice.dart';
 import '../../core/theme/section_widgets.dart';
 import 'dart:async';
 import 'dart:math';
@@ -19,21 +20,12 @@ part 'game_art.dart';
 part 'word_games.dart';
 part 'jokes_view.dart';
 
-const _cream = Color(0xfff7f4ee);
-const _white = Colors.white;
-const _ink = Color(0xff12283f);
-const _muted = Color(0xff5b6573);
-const _teal = Color(0xff0e7c7b);
-const _paleTeal = Color(0xffd9eceb);
-const _gold = Color(0xfff8ebbf);
-const _border = Color(0xffe3ded4);
-
 TextStyle _leisureText(BuildContext context,
-        {double size = 20, FontWeight? weight, Color color = _ink}) =>
+        {double size = 20, FontWeight? weight, Color? color}) =>
     (Theme.of(context).textTheme.bodyLarge ?? const TextStyle()).copyWith(
       fontSize: size,
       fontWeight: weight,
-      color: color,
+      color: color ?? Theme.of(context).colorScheme.onSurface,
       height: 1.3,
     );
 
@@ -51,80 +43,78 @@ class EntertainmentHub extends ConsumerWidget {
         Activity.values[dailyIndex(DateTime.now(), Activity.values.length)];
 
     void openGame(Activity activity) => _open(context, _ActivityPage(activity));
-    return _LeisureViewport(
-        themed: true,
-        builder: (context, width) {
-          final statusColor = SectionTone.readableOn(
-            Theme.of(context).colorScheme.onSurface,
-            SectionTone.joy.background(context),
-          );
-          final cards = [
-            _ActivityCard(
-              title: 'Chistes',
-              description: 'Escucha o lee un chiste con Don Chispa.',
-              emoji: '🎤',
-              onTap: () => _open(context, const _JokesPage()),
-            ),
-            for (final activity in Activity.values)
-              _ActivityCard(
-                title: activity.title,
-                description: activity.description,
-                emoji: activity.emoji,
-                difficulty: activity.difficulty,
-                onTap: () => openGame(activity),
+    return _LeisureViewport(builder: (context, width) {
+      final statusColor = SectionTone.readableOn(
+        Theme.of(context).colorScheme.onSurface,
+        SectionTone.joy.background(context),
+      );
+      final cards = [
+        _ActivityCard(
+          title: 'Chistes',
+          description: 'Escucha o lee un chiste con Don Chispa.',
+          emoji: '🎤',
+          onTap: () => _open(context, const _JokesPage()),
+        ),
+        for (final activity in Activity.values)
+          _ActivityCard(
+            title: activity.title,
+            description: activity.description,
+            emoji: activity.emoji,
+            difficulty: activity.difficulty,
+            onTap: () => openGame(activity),
+          ),
+      ];
+      return [
+        const SectionHeading(
+            title: 'Juegos',
+            icon: Icons.sports_esports_outlined,
+            tone: SectionTone.joy,
+            compact: true),
+        const Text('Elige una actividad y juega a tu ritmo.'),
+        const SizedBox(height: 8),
+        _LiveText(
+          progress.loading
+              ? 'Cargando estrellas…'
+              : 'Estrellas: ${progress.stars} ⭐',
+          color: statusColor,
+        ),
+        if (progress.storageFailed)
+          Text('No pudimos guardar el progreso en este dispositivo.',
+              style: TextStyle(color: statusColor)),
+        const SizedBox(height: 16),
+        _ActivityCard(
+          title: 'Juego del día',
+          description: '${daily.emoji} ${daily.title}',
+          emoji: '⭐',
+          difficulty: daily.difficulty,
+          featured: true,
+          onTap: () => openGame(daily),
+        ),
+        const SizedBox(height: 14),
+        if (width >= 700)
+          for (var i = 0; i < cards.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 14),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cards[i]),
+                  const SizedBox(width: 14),
+                  Expanded(
+                      child: i + 1 < cards.length
+                          ? cards[i + 1]
+                          : const SizedBox.shrink()),
+                ],
               ),
-          ];
-          return [
-            const SectionHeading(
-                title: 'Juegos',
-                icon: Icons.sports_esports_outlined,
-                tone: SectionTone.joy,
-                compact: true),
-            const Text('Elige una actividad y juega a tu ritmo.'),
-            const SizedBox(height: 8),
-            _LiveText(
-              progress.loading
-                  ? 'Cargando estrellas…'
-                  : 'Estrellas: ${progress.stars} ⭐',
-              color: statusColor,
             ),
-            if (progress.storageFailed)
-              Text('No pudimos guardar el progreso en este dispositivo.',
-                  style: TextStyle(color: statusColor)),
-            const SizedBox(height: 16),
-            _ActivityCard(
-              title: 'Juego del día',
-              description: '${daily.emoji} ${daily.title}',
-              emoji: '⭐',
-              difficulty: daily.difficulty,
-              featured: true,
-              onTap: () => openGame(daily),
-            ),
-            const SizedBox(height: 14),
-            if (width >= 700)
-              for (var i = 0; i < cards.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 14),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: cards[i]),
-                      const SizedBox(width: 14),
-                      Expanded(
-                          child: i + 1 < cards.length
-                              ? cards[i + 1]
-                              : const SizedBox.shrink()),
-                    ],
-                  ),
-                ),
-              ]
-            else
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(height: 14),
-                cards[i],
-              ],
-          ];
-        });
+          ]
+        else
+          for (var i = 0; i < cards.length; i++) ...[
+            if (i > 0) const SizedBox(height: 14),
+            cards[i],
+          ],
+      ];
+    });
   }
 }
 
@@ -239,10 +229,16 @@ class _LeisureScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: _cream,
+        backgroundColor: SectionTone.joy.background(context),
         appBar: AppBar(
-          backgroundColor: _cream,
+          backgroundColor: SectionTone.joy.background(context),
           leadingWidth: 64,
+          leading: BackButton(
+            color: SectionTone.readableOn(
+                Theme.of(context).colorScheme.onSurface,
+                SectionTone.joy.background(context)),
+          ),
+          iconTheme: const IconThemeData(size: 32),
           toolbarHeight: 64,
           title: Text('Juegos',
               style: _leisureText(context, weight: FontWeight.w700)),
@@ -252,13 +248,12 @@ class _LeisureScaffold extends StatelessWidget {
 }
 
 class _LeisureViewport extends StatelessWidget {
-  const _LeisureViewport({required this.builder, this.themed = false});
-  final bool themed;
+  const _LeisureViewport({required this.builder});
   final List<Widget> Function(BuildContext, double) builder;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: themed ? SectionTone.joy.background(context) : _cream,
+        color: SectionTone.joy.background(context),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -266,9 +261,9 @@ class _LeisureViewport extends StatelessWidget {
             child: LayoutBuilder(builder: (context, limits) {
               return DefaultTextStyle(
                 style: _leisureText(context,
-                    color: themed
-                        ? Theme.of(context).colorScheme.onSurface
-                        : _ink),
+                    color: SectionTone.readableOn(
+                        Theme.of(context).colorScheme.onSurface,
+                        SectionTone.joy.background(context))),
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
                   children: builder(context, limits.maxWidth - 24),
@@ -306,6 +301,14 @@ class _LeisureButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final colors = Theme.of(context).colorScheme;
+    Color fill(Set<WidgetState> states) => states.contains(WidgetState.disabled)
+        ? colors.surfaceContainerHighest
+        : selected
+            ? colors.secondaryContainer
+            : primary
+                ? colors.primary
+                : colors.surface;
     final style = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size(64, 64)),
       padding: WidgetStatePropertyAll(compact
@@ -315,21 +318,17 @@ class _LeisureButton extends StatelessWidget {
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
       textStyle: WidgetStatePropertyAll(
           _leisureText(context, weight: FontWeight.w700)),
-      foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled)
-              ? _muted
-              : primary
-                  ? _white
-                  : _ink),
-      backgroundColor: WidgetStateProperty.resolveWith((states) => selected
-          ? _paleTeal
-          : states.contains(WidgetState.disabled)
-              ? _cream
-              : primary
-                  ? _teal
-                  : _white),
+      foregroundColor: WidgetStateProperty.resolveWith((states) =>
+          SectionTone.readableOn(
+              primary && !selected && !states.contains(WidgetState.disabled)
+                  ? colors.onPrimary
+                  : colors.onSurface,
+              fill(states))),
+      backgroundColor: WidgetStateProperty.resolveWith(fill),
       side: WidgetStateProperty.resolveWith((states) => BorderSide(
-          color: states.contains(WidgetState.focused) ? _ink : _teal,
+          color: states.contains(WidgetState.focused)
+              ? colors.onSurface
+              : colors.outline,
           width: states.contains(WidgetState.focused) || selected ? 3 : 1)),
       splashFactory: reduce ? NoSplash.splashFactory : null,
       animationDuration:
@@ -348,9 +347,9 @@ class _LeisureButton extends StatelessWidget {
 }
 
 class _LiveText extends StatelessWidget {
-  const _LiveText(this.text, {this.color = _ink});
+  const _LiveText(this.text, {this.color});
   final String text;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Semantics(
         liveRegion: true,

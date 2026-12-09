@@ -146,7 +146,7 @@ void main() {
           'Familia',
           'Fotos',
           'Juegos',
-          'Alegrías',
+          'Noticias',
           'Más'
         ];
         expect(t.widget<NavigationBar>(bar).selectedIndex, 0);
@@ -362,7 +362,7 @@ void main() {
     await _showWorkspace(t, RoleType.elder, 1.15, appScale: 2);
 
     _expectVisibleNavigationLabels(
-        t, const ['Inicio', 'Familia', 'Fotos', 'Juegos', 'Alegrías', 'Más']);
+        t, const ['Inicio', 'Familia', 'Fotos', 'Juegos', 'Noticias', 'Más']);
     final barContext = t.element(find.byType(NavigationBar));
     expect(MediaQuery.textScalerOf(barContext).scale(20),
         inInclusiveRange(20, 26));

@@ -1,3 +1,4 @@
+import '../../core/utils/install_voice.dart';
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -149,7 +150,24 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) unawaited(_stop());
+    if (state != AppLifecycleState.resumed) {
+      unawaited(_stop());
+    } else if (_message != null) {
+      unawaited(_checkVoice());
+    }
+  }
+
+  Future<void> _checkVoice() async {
+    final turn = _turn;
+    try {
+      final narrator = _narrator;
+      if (narrator != null) await narrator.prepare();
+      final ready = narrator?.status == JokeVoiceStatus.ready ||
+          (narrator == null && await _speaker.initialize());
+      if (mounted && ready && turn == _turn) setState(() => _message = null);
+    } catch (_) {
+      // The message stays visible until the device provides a Spanish voice.
+    }
   }
 
   @override
@@ -213,6 +231,7 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
           _message =
               'La voz en español no está disponible en este dispositivo.';
         });
+        unawaited(showInstallVoice(context));
       }
     }
   }

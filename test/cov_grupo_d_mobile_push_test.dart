@@ -23,7 +23,7 @@ class _Port implements MobilePushPort {
   _Port(this.events);
   final List<String> events;
   final refreshes0 = StreamController<String>.broadcast();
-  final messages = StreamController<String>.broadcast();
+  final messages = StreamController<PhoneNotice>.broadcast();
   final opened = StreamController<void>.broadcast();
   bool granted = true, ready = true;
   String? current = 'tok-1';
@@ -51,13 +51,14 @@ class _Port implements MobilePushPort {
   @override
   Stream<String> get refreshes => refreshes0.stream;
   @override
-  Stream<String> get foreground => messages.stream;
+  Stream<PhoneNotice> get foreground => messages.stream;
   @override
   Stream<void> get taps => opened.stream;
   @override
   Future<bool> openedInitially() async => false;
   @override
-  Future<void> show(String category) async => events.add('show:$category');
+  Future<void> show(PhoneNotice notice) async =>
+      events.add('show:${notice.category}');
   @override
   Future<void> clear() async => events.add('clear');
 }
@@ -272,7 +273,7 @@ void main() {
       await pumpEventQueue();
       expect(rig.events, contains('register:tok-2'));
 
-      rig.port.messages.add('activity_done');
+      rig.port.messages.add(const PhoneNotice('activity_done'));
       await pumpEventQueue();
       expect(rig.events, containsAllInOrder(['refresh', 'show:activity_done']));
 
@@ -481,13 +482,41 @@ void main() {
       _asAndroid();
       final native = _installNative();
       final port = AndroidMobilePush(LocalNotices());
-      await port.show('help');
-      await port.show('activity_done');
+      await port.show(const PhoneNotice('help'));
+      await port.show(const PhoneNotice('activity_done'));
       final shown = (native.args['local:show'] ?? []).cast<Map>();
       expect(shown.map((a) => a['id']), [100, 101]);
       expect(shown.map((a) => a['payload']), everyElement(inboxPayload));
       expect(shown.first['body'], contains('Pidieron ayuda'));
       expect(shown.last['body'], contains('actividad como realizada'));
+    });
+
+    test('el chat local conserva el texto FCM y reemplaza por círculo',
+        () async {
+      _asAndroid();
+      final native = _installNative();
+      final port = AndroidMobilePush(LocalNotices());
+      const first = 'chat-0123456789abcdef01234567';
+      const second = 'chat-0123456789abcdef01234568';
+      for (final (body, group) in [
+        ('hola', first),
+        ('gracias', first),
+        ('buenas', second)
+      ]) {
+        final notice = AndroidMobilePush.phoneNoticeFromRemote(RemoteMessage(
+          data: {'category': 'chat', 'group': group},
+          notification:
+              RemoteNotification(title: 'Cuidadora Camila', body: body),
+        ));
+        await port.show(notice);
+      }
+      final messages = native.args['local:show']!.cast<Map>();
+      expect(messages.map((a) => a['title']), everyElement('Cuidadora Camila'));
+      expect(messages.map((a) => a['body']), ['hola', 'gracias', 'buenas']);
+      expect(messages.map((a) => a['id']), everyElement(0));
+      expect(messages.map((a) => a['platformSpecifics']['tag']),
+          [first, first, second]);
+      expect(messages.map((a) => a['payload']), everyElement(inboxPayload));
     });
 
     test('limpiar solo cancela los avisos de ayuda y novedades de AgeCare',

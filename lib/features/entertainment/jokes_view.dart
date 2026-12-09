@@ -37,7 +37,7 @@ mixin _NarratedScreen<T extends ConsumerStatefulWidget> on ConsumerState<T>
     if (!foreground) {
       unawaited(narrator.stop());
       onNarrationInterrupted();
-    } else if (narrator.status == JokeVoiceStatus.checking) {
+    } else if (narrator.status != JokeVoiceStatus.ready) {
       unawaited(narrator.prepare());
     }
     if (mounted) setState(() {});
@@ -270,10 +270,14 @@ class _JokesPageState extends ConsumerState<_JokesPage>
           const _LiveText('Don Chispa está contando el chiste.'),
         ],
         _controls([
-          if (available)
-            _LeisureButton('Cuéntame un chiste 🎤',
-                canPlay ? () => unawaited(_tell(joke)) : null, primary: true)
-          else if (!_revealed)
+          _LeisureButton(
+              'Cuéntame un chiste 🎤',
+              canPlay
+                  ? () => unawaited(
+                      available ? _tell(joke) : showInstallVoice(context))
+                  : null,
+              primary: true),
+          if (!available && !_revealed)
             _LeisureButton('Ver el remate',
                 canPlay ? () => setState(() => _revealed = true) : null,
                 primary: true),
@@ -329,7 +333,8 @@ class _JokeMascot extends StatelessWidget {
     return Column(
       children: [
         DecoratedBox(
-          decoration: const BoxDecoration(color: _gold, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+              color: SectionTone.joy.tint(context), shape: BoxShape.circle),
           child: SizedBox.square(
             dimension: 106,
             child: Center(
@@ -367,9 +372,9 @@ class _JokeBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: _white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _border),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),

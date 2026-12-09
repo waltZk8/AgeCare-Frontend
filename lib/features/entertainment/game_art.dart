@@ -80,7 +80,8 @@ const _dotFigures = [
 ];
 
 class _DotPath extends CustomPainter {
-  const _DotPath(this.points, this.connected, this.won);
+  const _DotPath(this.points, this.connected, this.won, this.color);
+  final Color color;
   final List<Offset> points;
   final int connected;
   final bool won;
@@ -103,7 +104,7 @@ class _DotPath extends CustomPainter {
     canvas.drawPath(
         path,
         Paint()
-          ..color = _teal
+          ..color = color
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeWidth = 5);
@@ -113,7 +114,8 @@ class _DotPath extends CustomPainter {
   bool shouldRepaint(covariant _DotPath oldDelegate) =>
       points != oldDelegate.points ||
       connected != oldDelegate.connected ||
-      won != oldDelegate.won;
+      won != oldDelegate.won ||
+      color != oldDelegate.color;
 }
 
 const _puzzleScenes = [
@@ -123,7 +125,9 @@ const _puzzleScenes = [
 ];
 
 class _Landscape extends CustomPainter {
-  const _Landscape(this.scene, this.rows, this.cols, [this.piece]);
+  const _Landscape(this.scene, this.rows, this.cols,
+      {this.piece, required this.dark});
+  final bool dark;
   final int scene, rows, cols;
   final int? piece;
 
@@ -139,13 +143,17 @@ class _Landscape extends CustomPainter {
       canvas.scale(size.width, size.height);
     }
 
+    Color shade(Color color) =>
+        dark ? Color.lerp(color, const Color(0xff121823), .44)! : color;
+
     void rectangle(double x, double y, double w, double h, Color color) =>
-        canvas.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = color);
-    void oval(double x, double y, double w, double h, Color color) =>
-        canvas.drawOval(Rect.fromLTWH(x, y, w, h), Paint()..color = color);
+        canvas.drawRect(
+            Rect.fromLTWH(x, y, w, h), Paint()..color = shade(color));
+    void oval(double x, double y, double w, double h, Color color) => canvas
+        .drawOval(Rect.fromLTWH(x, y, w, h), Paint()..color = shade(color));
     void polygon(List<Offset> points, Color color) {
       final path = Path()..addPolygon(points, true);
-      canvas.drawPath(path, Paint()..color = color);
+      canvas.drawPath(path, Paint()..color = shade(color));
     }
 
     switch (scene) {
@@ -167,7 +175,7 @@ class _Landscape extends CustomPainter {
           Offset(.84, .40),
           Offset(.72, .36),
           Offset(.64, .43)
-        ], _white);
+        ], Colors.white);
         rectangle(0, .66, 1, .34, const Color(0xff369baf));
         polygon(const [
           Offset(0, .80),
@@ -185,14 +193,14 @@ class _Landscape extends CustomPainter {
           Offset(1, .67),
           Offset(1, 1)
         ], const Color(0xff92725e));
-        rectangle(.78, .32, .10, .40, _white);
+        rectangle(.78, .32, .10, .40, Colors.white);
         rectangle(.78, .49, .10, .10, const Color(0xffb44447));
         polygon(const [Offset(.74, .32), Offset(.83, .19), Offset(.92, .32)],
             const Color(0xffb44447));
         polygon(const [Offset(.76, .35), Offset(.21, .22), Offset(.21, .46)],
             const Color(0xfffff0c9));
-        oval(.16, .73, .26, .025, _white);
-        oval(.27, .86, .17, .025, _white);
+        oval(.16, .73, .26, .025, Colors.white);
+        oval(.27, .86, .17, .025, Colors.white);
       default:
         rectangle(0, 0, 1, 1, const Color(0xffcde9dd));
         rectangle(0, .52, 1, .48, const Color(0xff568d68));
@@ -221,7 +229,8 @@ class _Landscape extends CustomPainter {
       scene != oldDelegate.scene ||
       rows != oldDelegate.rows ||
       cols != oldDelegate.cols ||
-      piece != oldDelegate.piece;
+      piece != oldDelegate.piece ||
+      dark != oldDelegate.dark;
 }
 
 typedef _Prop = ({String name, String before, String? after});

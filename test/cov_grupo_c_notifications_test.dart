@@ -50,6 +50,10 @@ class _Repo implements NoticesRepository {
   Future<void> Function(String key)? onRead;
   int loads = 0;
   final reads = <String>[];
+  int bulkReads = 0;
+
+  @override
+  Future<void> markAll(CancelToken cancel) async => bulkReads++;
 
   @override
   Future<Map<String, dynamic>> load(CancelToken cancel) async {
@@ -290,6 +294,18 @@ void main() {
     setUp(() => repo = _Repo());
 
     Finder notice(String key) => find.byKey(Key('notice-$key'));
+
+    testWidgets('marcar todos usa la operación masiva y recarga la bandeja',
+        (t) async {
+      repo.items = [_notice('a'), _notice('b')];
+      await mount(t);
+      final loads = repo.loads;
+      await t.tap(find.text('Marcar todas como leídas').hitTestable());
+      await t.pumpAndSettle();
+      expect(repo.bulkReads, 1);
+      expect(repo.reads, isEmpty);
+      expect(repo.loads, greaterThan(loads));
+    });
 
     testWidgets('lista avisos con título, círculo y estado de lectura',
         (t) async {

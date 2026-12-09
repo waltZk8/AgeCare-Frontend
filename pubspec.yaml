@@ -51,6 +51,7 @@ flutter:
     - assets/mobile/game-lake.jpg
     - assets/mobile/game-mountains.jpg
     - assets/audio/agecare_help_alarm.wav
+    - assets/articulos/
   fonts:
     - family: NunitoSans
       fonts:

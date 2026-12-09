@@ -1,3 +1,5 @@
+import 'package:agecare_app/features/news/news_screen.dart';
+import 'news_screen_test.dart' show FakeSpeaker;
 import 'package:agecare_app/features/console/console_catalog.dart';
 import 'package:agecare_app/features/console/console_content.dart';
 import 'package:agecare_app/features/entertainment/entertainment.dart';
@@ -247,7 +249,9 @@ Future<void> _show(
               'items': [
                 {
                   'key': 'ficticio',
-                  'title': 'Hay nuevos mensajes en el círculo',
+                  'title': 'Cuidadora Camila',
+                  'body': 'El paseo estuvo tranquilo.',
+                  'created_at': '2026-12-08T20:00:00Z',
                   'read': false,
                   'patient_context': {'full_name': 'Elena de Prueba'},
                 },
@@ -563,6 +567,11 @@ void main() {
       }
       await _open(t, 'circle-tab-chat');
       _chatGeometry(t, keyboard: false);
+      if (role == RoleType.caregiver) {
+        expect(find.byKey(const Key('chat-photo')), findsNothing);
+        expect(find.byKey(const Key('chat-voice')), findsOneWidget);
+        expect(find.byKey(_send).hitTestable(), findsOneWidget);
+      }
       if (role == RoleType.family) {
         final image = find.bySemanticsLabel('Foto adjunta del círculo');
         expect(image, findsOneWidget);
@@ -815,6 +824,7 @@ void main() {
       consoleFeedProvider(consoleProductsQuery).overrideWith((_) async => [
             {
               'name': 'Artículo ficticio',
+              'image_url': 'https://tienda.example/articulo.jpg',
               'category': 'Apoyo',
               'price_clp': 1000
             }
@@ -828,11 +838,16 @@ void main() {
     expect(find.text('Artículo ficticio').hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('listing-cuidadora-ficticia')), findsNothing);
     await _capture(t, 'marketplace_articulos_claro');
+    await _tap(t, find.text('Artículo ficticio'));
+    expect(find.text('Me interesa'), findsOneWidget);
+    await _capture(t, 'marketplace_articulo_detalle_claro');
+    await _tap(t, find.byType(BackButton));
     await _tap(t, find.text('Cuidadoras'));
     expect(find.byKey(const Key('listing-cuidadora-ficticia')), findsOneWidget);
   });
 
-  testWidgets('Marketplace conserva ambas secciones a 320 px y texto al 200 %',
+  testWidgets(
+      'Marketplace de Cuidadora conserva las consultas y oculta Artículos',
       (t) async {
     _viewport(t, const Size(320, 800));
     await _show(t, RoleType.caregiver, 2,
@@ -842,11 +857,8 @@ void main() {
               .overrideWith((_) async => []),
         ]);
     expect(find.text('Mis consultas').hitTestable(), findsOneWidget);
-    await _tap(t, find.text('Artículos'));
-    expect(find.text('Aún no hay artículos publicados.').hitTestable(),
-        findsOneWidget);
-    await _tap(t, find.text('Cuidadoras'));
-    expect(find.text('Mis consultas').hitTestable(), findsOneWidget);
+    expect(find.text('Artículos'), findsNothing);
+    expect(find.text('Cuidadoras'), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -870,6 +882,118 @@ void main() {
     expect(find.text('Conecta los puntos').hitTestable(), findsOneWidget);
     expect(t.takeException(), isNull);
     await _capture(t, 'juegos_dos_columnas_oscuro');
+  }, skip: !_captureEnabled);
+
+  for (final (size, label) in [
+    (_phone, 'celular'),
+    (const Size(1280, 800), 'tablet'),
+    (const Size(1920, 1080), 'bluestacks'),
+  ]) {
+    testWidgets('captura Juegos y Chistes en oscuro: $label', (t) async {
+      _viewport(t, size);
+      await _show(t, RoleType.elder, 1.3,
+          dark: true,
+          home: const Scaffold(body: EntertainmentHub()),
+          overrides: [
+            entertainmentStorageProvider
+                .overrideWithValue(_VisualGamesStorage()),
+          ]);
+      await _capture(t, 'juegos_${label}_oscuro');
+      await _tap(t, find.text('Chistes'));
+      await t.scrollUntilVisible(find.text('Cuéntame un chiste 🎤'), 180,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      expect(find.text('Cuéntame un chiste 🎤').hitTestable(), findsOneWidget);
+      await _capture(t, 'chistes_${label}_oscuro');
+    }, skip: !_captureEnabled);
+  }
+
+  for (final (title, file) in [
+    ('Conecta los puntos', 'puntos'),
+    ('Rompecabezas', 'rompecabezas'),
+    ('Encuentra las diferencias', 'diferencias'),
+    ('Memoria de parejas', 'memoria'),
+    ('Adivinanzas', 'adivinanzas'),
+    ('Sopa de letras sencilla', 'sopa'),
+  ]) {
+    testWidgets('captura en oscuro cada juego: $file', (t) async {
+      _viewport(t, _phone);
+      await _show(t, RoleType.elder, 1.3,
+          dark: true,
+          home: const Scaffold(body: EntertainmentHub()),
+          overrides: [
+            entertainmentStorageProvider
+                .overrideWithValue(_VisualGamesStorage()),
+          ]);
+      final card = find.byKey(ValueKey('activity-card-$title'));
+      await t.scrollUntilVisible(card, 200,
+          scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(t.element(card), alignment: .5);
+      await t.pumpAndSettle();
+      await _tap(t, card);
+      await _capture(t, 'juego_${file}_oscuro');
+      if (file == 'sopa') {
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -520));
+        await t.pumpAndSettle();
+        await _capture(t, 'juego_sopa_tablero_oscuro');
+      }
+    }, skip: !_captureEnabled);
+  }
+
+  testWidgets('captura las fotos del catálogo propio', (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1,
+        home: const ProductsScreen(),
+        overrides: [
+          consoleFeedProvider(consoleProductsQuery)
+              .overrideWith((_) async => []),
+        ]);
+    await t.runAsync(() async {
+      for (final element in find.byType(Image).evaluate().toList()) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
+    await t.pumpAndSettle();
+    await _capture(t, 'catalogo_propio_claro');
+    await _tap(t, find.text('Andador plegable con asiento'));
+    await t.runAsync(() async {
+      for (final element in find.byType(Image).evaluate().toList()) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
+    await t.pumpAndSettle();
+    await _capture(t, 'catalogo_propio_detalle_claro');
+  }, skip: !_captureEnabled);
+
+  testWidgets('captura Noticias tablet sin cortar la noticia destacada',
+      (t) async {
+    _viewport(t, const Size(1920, 1080));
+    await _show(t, RoleType.elder, 1.3,
+        dark: true,
+        home: const Scaffold(body: NewsScreen()),
+        overrides: [
+          newsSpeakerProvider.overrideWithValue(FakeSpeaker()),
+          newsImageSourceProvider
+              .overrideWithValue((_, __) => MemoryImage(_testPhoto)),
+          newsFeedProvider.overrideWith((_) async => [
+                NewsItem(
+                  id: 'noticia-qa',
+                  title: 'Un observatorio abre sus puertas',
+                  summary: 'Una jornada para conocer el cielo local.',
+                  sourceName: 'Fuente ficticia',
+                  sourceUrl: Uri.parse('https://noticias.example/ciencia'),
+                  publishedAt: DateTime(2026, 12, 8),
+                  category: 'ciencia',
+                  imageUrl: Uri.parse('https://noticias.example/ciencia.jpg'),
+                  imageCredit: 'Imagen: Archivo QA',
+                ),
+              ]),
+        ]);
+    expect(find.text('Un observatorio abre sus puertas').hitTestable(),
+        findsWidgets);
+    expect(find.text('Escuchar todas 🔊').hitTestable(), findsOneWidget);
+    expect(find.text('Imagen: Imagen: Archivo QA'), findsNothing);
+    await _capture(t, 'noticias_tablet_oscuro');
   }, skip: !_captureEnabled);
 
   for (final (size, scale, dark) in [

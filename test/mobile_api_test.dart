@@ -407,6 +407,29 @@ void main() {
     expect(await storage.refreshToken, 'refresh');
   });
 
+  test('otra sesión elimina credenciales sin intentar renovar', () async {
+    final storage = TokenStorage();
+    await storage.saveTokens(accessToken: 'old', refreshToken: 'old-refresh');
+    var renewals = 0;
+    final refresh = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    refresh.httpClientAdapter = _Adapter((_) async {
+      renewals++;
+      return jsonReply(401, {});
+    });
+    final http = Dio(BaseOptions(baseUrl: 'https://qa.invalid'));
+    http.httpClientAdapter = _Adapter((_) async => jsonReply(401, {
+          'error': {'code': 'SESSION_SUPERSEDED'}
+        }));
+    final client = ApiClient(
+        tokenStorage: storage, dioClient: http, refreshClient: refresh);
+    addTearDown(client.dispose);
+    final expired = client.sessionExpired.first;
+    await expectLater(http.get('/users/me'), throwsA(isA<DioException>()));
+    expect(await expired, 'SESSION_SUPERSEDED');
+    expect(await storage.readTokens(), isNull);
+    expect(renewals, 0);
+  });
+
   test('un refresh rechazado elimina la sesión y avisa una sola vez', () async {
     final storage = TokenStorage();
     await storage.saveTokens(accessToken: 'old', refreshToken: 'invalid');

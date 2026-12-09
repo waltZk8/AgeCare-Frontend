@@ -538,7 +538,7 @@ class _MarketState extends State<_MarketContent> with WidgetsBindingObserver {
   }
 
   Widget _withSectionSwitcher(Widget body) {
-    if (_listingId != null || _inConversation) return body;
+    if (widget.caregiver || _listingId != null || _inConversation) return body;
     return Column(children: [
       SafeArea(
           top: false,

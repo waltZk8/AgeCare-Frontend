@@ -75,7 +75,7 @@ class ElderHome extends StatelessWidget {
           ),
           (
             'elder-news',
-            'Alegrías 📰',
+            'Noticias 📰',
             'Buenas noticias para tu día',
             Icons.newspaper_outlined,
             11,

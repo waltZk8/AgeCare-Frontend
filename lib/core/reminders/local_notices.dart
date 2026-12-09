@@ -10,6 +10,22 @@ const updatesChannel = 'agecare_updates_v1';
 const inboxPayload = 'agecare-inbox';
 const _alarmSound = RawResourceAndroidNotificationSound('agecare_help_alarm');
 
+class PhoneNotice {
+  const PhoneNotice(this.category, {this.title, this.body, this.group});
+
+  final String category;
+  final String? title, body, group;
+
+  String? get chatTag {
+    final value = group;
+    return category == 'chat' &&
+            value != null &&
+            RegExp(r'^chat-[0-9a-f]{24}$').hasMatch(value)
+        ? value
+        : null;
+  }
+}
+
 class LocalNotices {
   final plugin = FlutterLocalNotificationsPlugin();
   final _taps = StreamController<void>.broadcast();
@@ -68,19 +84,33 @@ class LocalNotices {
         launch?.notificationResponse?.payload == inboxPayload;
   }
 
-  Future<void> showInbox(String category) async {
+  Future<void> showInbox(PhoneNotice notice) async {
     await init();
     if (!android) return;
-    final help = category == 'help';
-    final body = switch (category) {
-      'help' => 'Pidieron ayuda en tu círculo. Abre AgeCare para consultar.',
-      'activity_done' =>
-        'Se marcó una actividad como realizada. Abre AgeCare para consultar.',
-      _ => 'Tienes novedades. Abre AgeCare para consultar.',
-    };
+    final help = notice.category == 'help';
+    final tag = notice.chatTag;
+    final body = notice.body ??
+        switch (notice.category) {
+          'help' =>
+            'Pidieron ayuda en tu círculo. Abre AgeCare para consultar.',
+          'activity_done' =>
+            'Se marcó una actividad como realizada. Abre AgeCare para consultar.',
+          'chat' => 'Recibiste un mensaje en el chat de tu círculo.',
+          'memory' => 'Subieron una foto a Recuerdos.',
+          'clinical_photo' => 'Subieron una foto clínica.',
+          'document' => 'Agregaron un documento de salud.',
+          'control' => 'Actualizaron un registro de la bitácora.',
+          'routine' => 'Actualizaron una actividad de tu rutina.',
+          'dose' => 'Hay una toma de medicamento por revisar.',
+          'vital' => 'Hay una alerta de signo vital.',
+          'fall' => 'Hay un aviso de caída.',
+          'inquiry' => 'Hay una novedad en tus consultas del Marketplace.',
+          _ => 'Tienes novedades. Abre AgeCare para consultar.',
+        };
     await plugin.show(
-      id: help ? 100 : 101,
-      title: 'AgeCare',
+      // FCM uses Android's notification ID 0 with a server-specified chat tag.
+      id: tag != null ? 0 : (help ? 100 : 101),
+      title: notice.title ?? 'AgeCare',
       body: body,
       payload: inboxPayload,
       notificationDetails: NotificationDetails(
@@ -94,6 +124,7 @@ class LocalNotices {
               ? AudioAttributesUsage.alarm
               : AudioAttributesUsage.notification,
           visibility: NotificationVisibility.private,
+          tag: tag,
         ),
       ),
     );

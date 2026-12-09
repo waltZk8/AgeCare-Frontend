@@ -271,6 +271,49 @@ void main() {
     }
   });
 
+  for (final (card, heading) in [
+    ('Conecta los puntos', 'Conecta los puntos'),
+    ('Rompecabezas', 'Rompecabezas'),
+    ('Encuentra las diferencias', 'Encuentra las diferencias'),
+    ('Memoria de parejas', 'Memoria de parejas'),
+    ('Adivinanzas', 'Adivinanzas'),
+    ('Sopa de letras sencilla', 'Sopa de letras sencilla'),
+    ('Chistes', 'Chistes'),
+  ]) {
+    testWidgets('contraste oscuro en $card', (t) async {
+      await _showGames(t, dark: true);
+      await _tap(t, card);
+      final visibleHeading = find.text(heading).hitTestable();
+      expect(visibleHeading, findsOneWidget);
+      final paragraph =
+          find.descendant(of: visibleHeading, matching: find.byType(RichText));
+      final ink = t.widget<RichText>(paragraph).text.style!.color!;
+      final background = SectionTone.joy.background(t.element(visibleHeading));
+      final light = ink.computeLuminance();
+      final dark = background.computeLuminance();
+      expect((light + .05) / (dark + .05), greaterThanOrEqualTo(4.5));
+    });
+  }
+
+  testWidgets('sopa de 6 × 6 cabe sin desplazar a 320 px y 200 %', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 800);
+    addTearDown(t.view.reset);
+    await _showGames(t, scale: 2);
+    await _tap(t, 'Sopa de letras sencilla');
+    final board = find.byWidgetPredicate((widget) =>
+        widget is SingleChildScrollView &&
+        widget.scrollDirection == Axis.horizontal);
+    final vertical = find.byWidgetPredicate((widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down);
+    await t.scrollUntilVisible(board, 180, scrollable: vertical.first);
+    final scroll =
+        find.descendant(of: board, matching: find.byType(Scrollable));
+    expect(t.state<ScrollableState>(scroll).position.maxScrollExtent,
+        closeTo(0, .01));
+    expect(t.takeException(), isNull);
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('las tarjetas anchas de cada fila igualan su alto a $scale',
         (t) async {
@@ -337,8 +380,11 @@ void main() {
     expect(find.text('Chiste del día'), findsOneWidget);
     expect(find.text(daily.setup), findsOneWidget);
     expect(find.text(daily.punchline), findsNothing);
-    expect(find.text('Cuéntame un chiste 🎤'), findsNothing);
+    expect(find.text('Cuéntame un chiste 🎤'), findsOneWidget);
     expect(find.textContaining('instala una voz en español'), findsOneWidget);
+    await _tap(t, 'Cuéntame un chiste 🎤');
+    expect(find.text('Falta una voz en español'), findsOneWidget);
+    await _tap(t, 'Entendido');
     await _tap(t, 'Ver el remate');
     expect(find.text(daily.punchline), findsOneWidget);
     await _tap(t, '¡Me hizo reír! 😂');
@@ -347,7 +393,7 @@ void main() {
     expect(find.text(daily.punchline), findsNothing);
   });
 
-  testWidgets('un error de voz revela el texto y oculta el control de audio',
+  testWidgets('un error de voz revela el texto y conserva el control de audio',
       (t) async {
     final voice = _PageVoice(available: true, fail: true);
     await _showGames(t, voice: voice);
@@ -357,7 +403,7 @@ void main() {
     expect(voice.spoken, [daily.setup]);
     expect(find.text(daily.punchline), findsOneWidget);
     expect(find.textContaining('instala una voz en español'), findsOneWidget);
-    expect(find.text('Cuéntame un chiste 🎤'), findsNothing);
+    expect(find.text('Cuéntame un chiste 🎤'), findsOneWidget);
   });
 
   testWidgets('la adivinanza usa el narrador y deja reintentar sin castigo',

@@ -243,7 +243,11 @@ class _PhotosState extends ConsumerState<PhotosPanel>
               (!_clinical && row['category'] == null))
           .toList();
       _listed = true;
-      _canUpload = j['can_upload'] == true;
+      final profile = ref.read(sessionProvider).valueOrNull?.profile;
+      final roleCanUpload = profile == null ||
+          profile == RoleType.family ||
+          (_clinical && profile == RoleType.doctor);
+      _canUpload = j['can_upload'] == true && roleCanUpload;
       if (!_canUpload && _selected != null) {
         _evict(_selected);
         _selected = null;
@@ -457,8 +461,8 @@ class _PhotosState extends ConsumerState<PhotosPanel>
             Text(_progress == 1 ? 'Esperando confirmación…' : 'Enviando foto…'),
           if (_listed && !_canUpload && !_busy && !_denied)
             Text(_clinical
-                ? 'Puedes ver las fotografías clínicas. Familiares, cuidadores y médicos pueden subirlas.'
-                : 'Puedes ver los recuerdos. Solo familiares y cuidadores pueden compartirlos aquí.'),
+                ? 'Puedes ver las fotografías clínicas. Familiares y médicos pueden subirlas.'
+                : 'Puedes ver los recuerdos. Solo familiares pueden compartirlos aquí.'),
           if (_clinical &&
               widget.onOpenDocuments != null &&
               !_denied &&

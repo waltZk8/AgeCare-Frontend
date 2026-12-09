@@ -106,6 +106,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       'chat' => 1,
       'agenda' => 3,
       'health' => 4,
+      'photos' => 5,
       _ => 0,
     };
     WidgetsBinding.instance.addObserver(this);
@@ -125,6 +126,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       'chat' => 1,
       'agenda' => 3,
       'health' => 4,
+      'photos' => 5,
       _ => 0,
     };
     if (oldWidget.patientId != widget.patientId) {
@@ -404,7 +406,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       6 => 'Más',
       7 => compactTitle ? 'Ficha' : 'Ficha de cuidado',
       10 => 'Juegos',
-      11 => 'Alegrías',
+      11 => 'Noticias',
       _ => 'Inicio',
     };
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -678,7 +680,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                     const NavigationDestination(
                       key: Key('circle-tab-news'),
                       icon: _NavEmoji('📰'),
-                      label: 'Alegrías',
+                      label: 'Noticias',
                     ),
                   const NavigationDestination(
                     key: Key('circle-tab-more'),
@@ -714,7 +716,6 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                                 : null,
                             allowPhoto: [
                               RoleType.family,
-                              RoleType.caregiver,
                               RoleType.elder,
                             ].contains(membership?.role),
                             initialDraft: _chatDraft,

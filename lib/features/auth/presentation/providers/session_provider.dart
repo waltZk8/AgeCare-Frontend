@@ -18,13 +18,17 @@ final sessionProvider = AsyncNotifierProvider<SessionController, SessionUser?>(
 class SessionController extends AsyncNotifier<SessionUser?> {
   @override
   Future<SessionUser?> build() async {
-    final subscription = ref.read(apiClientProvider).sessionExpired.listen((_) {
+    final subscription =
+        ref.read(apiClientProvider).sessionExpired.listen((code) {
       final wasAssisted = state.valueOrNull?.isAssisted == true;
       unawaited(ref.read(clinicalFileCacheProvider).clear());
       state = const AsyncData(null);
-      ref.read(logoutNoticeProvider.notifier).state = wasAssisted
-          ? assistedSessionNotice
-          : 'Tu sesión terminó. Vuelve a iniciar sesión.';
+      ref.read(logoutNoticeProvider.notifier).state =
+          code == 'SESSION_SUPERSEDED'
+              ? 'Tu cuenta se abrió en otro dispositivo'
+              : wasAssisted
+                  ? assistedSessionNotice
+                  : 'Tu sesión terminó. Vuelve a iniciar sesión.';
     });
     ref.onDispose(subscription.cancel);
     return ref.read(authRepositoryProvider).restore();
@@ -63,6 +67,14 @@ class SessionController extends AsyncNotifier<SessionUser?> {
         email: result.email,
         profile: result.profile,
         emailVerified: result.emailVerified));
+  }
+
+  Future<void> verifyOnResume() async {
+    try {
+      await ref.read(authRepositoryProvider).currentUser();
+    } catch (_) {
+      // The API session listener handles confirmed expiration. Offline keeps the session.
+    }
   }
 
   Future<void> reloadAccount() async {

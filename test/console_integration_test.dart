@@ -491,7 +491,7 @@ void main() {
                 'id': '1',
                 'name': 'Bastón',
                 'category': 'Movilidad',
-                'vendor': 'Tienda QA',
+                'image_url': 'https://tienda.example/baston.jpg',
                 'price_clp': 9990,
                 'external_url': 'https://tienda.example/baston'
               },
@@ -502,12 +502,36 @@ void main() {
               },
             ],
         overrides: [consoleLinkOpenerProvider.overrideWithValue(opener)]);
-    expect(find.text('Movilidad · Tienda QA'), findsOneWidget);
+    expect(find.text('Movilidad'), findsNWidgets(2));
+    expect(find.text('Sin enlace'), findsNothing);
+    expect(find.text('Andador plegable con asiento'), findsOneWidget);
+    expect(find.text('Oxímetro de pulso'), findsNothing);
     expect(find.text(r'$9.990'), findsOneWidget);
-    expect(find.text('Ver en la tienda'), findsOneWidget);
+    await t.tap(find.text('Bastón').hitTestable());
+    await t.pumpAndSettle();
+    expect(find.text('Me interesa'), findsOneWidget);
+    await t.ensureVisible(find.text('Ver en la tienda'));
+    await t.pumpAndSettle();
+    expect(find.text('Ver en la tienda').hitTestable(), findsOneWidget);
     await t.tap(find.text('Ver en la tienda'));
     await t.pumpAndSettle();
     expect(opener.opened, [Uri.parse('https://tienda.example/baston')]);
+  });
+
+  testWidgets('el catálogo propio muestra los tres aparatos sin recortar',
+      (t) async {
+    await mount(t, const ProductsScreen(), (_) => []);
+    for (final label in [
+      'Andador plegable con asiento',
+      'Tensiómetro digital de muñeca',
+      'Oxímetro de pulso',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text(r'$15.990'), findsOneWidget);
+    final images = t.widgetList<Image>(find.byType(Image));
+    expect(images, hasLength(3));
+    expect(images.map((image) => image.fit), everyElement(BoxFit.contain));
   });
 
   test('every review status has an explanation for the caregiver', () {

@@ -32,10 +32,10 @@ abstract interface class MobilePushPort {
   Future<String?> token();
   Future<void> deleteToken();
   Stream<String> get refreshes;
-  Stream<String> get foreground;
+  Stream<PhoneNotice> get foreground;
   Stream<void> get taps;
   Future<bool> openedInitially();
-  Future<void> show(String category);
+  Future<void> show(PhoneNotice notice);
   Future<void> clear();
 }
 
@@ -104,19 +104,28 @@ class AndroidMobilePush implements MobilePushPort {
   // ignore: deprecated_member_use
   Stream<String> get refreshes => FirebaseMessaging.instance.onTokenRefresh;
   @override
-  Stream<String> get foreground => FirebaseMessaging.onMessage.where((message) {
+  Stream<PhoneNotice> get foreground =>
+      FirebaseMessaging.onMessage.where((message) {
         final category = message.data['category'];
         if (category != _agendaChanged && category != 'help_ring') return true;
         unawaited(backgroundAgendaHint(message));
         return false;
-      }).map((message) => message.data['category'] as String? ?? 'update');
+      }).map(phoneNoticeFromRemote);
+  static PhoneNotice phoneNoticeFromRemote(RemoteMessage message) =>
+      PhoneNotice(
+        message.data['category'] as String? ?? 'update',
+        title: message.notification?.title,
+        body: message.notification?.body,
+        group: message.data['group'] as String?,
+      );
+
   @override
   Stream<void> get taps => FirebaseMessaging.onMessageOpenedApp.map((_) {});
   @override
   Future<bool> openedInitially() async =>
       await FirebaseMessaging.instance.getInitialMessage() != null;
   @override
-  Future<void> show(String category) => local.showInbox(category);
+  Future<void> show(PhoneNotice notice) => local.showInbox(notice);
   @override
   Future<void> clear() async {
     try {
@@ -210,6 +219,8 @@ class MobilePush extends ChangeNotifier {
     return result;
   }
 
+  Future<void> clearSystemInbox() => _clearInbox();
+
   Future<void> _clearInbox() => _localNotice(port.clear);
 
   void openInbox() {
@@ -231,13 +242,13 @@ class MobilePush extends ChangeNotifier {
               }
             }));
           }, onError: (Object _) {}));
-          _subscriptions.add(port.foreground.listen((category) {
+          _subscriptions.add(port.foreground.listen((notice) {
             if (!_canReceive || _owner == null) return;
             final revision = _revision;
             unawaited(_localNotice(() async {
               if (_disposed || !_canReceive || revision != _revision) return;
               refreshInbox();
-              await port.show(category).catchError((Object _) {});
+              await port.show(notice).catchError((Object _) {});
             }));
           }, onError: (Object _) {}));
           _subscriptions.add(

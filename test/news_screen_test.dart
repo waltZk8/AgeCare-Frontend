@@ -200,7 +200,7 @@ void main() {
     expect(loads, 1);
   });
 
-  const emptyMessage = 'Hoy no hay alegrías nuevas. Vuelve más tarde 🌤️';
+  const emptyMessage = 'Hoy no hay noticias nuevas. Vuelve más tarde 🌤️';
   test('parser acepta items y lista; descarta entradas inválidas', () {
     expect(
       NewsItem.parseFeed({
@@ -480,7 +480,7 @@ void main() {
     await showNews(t, feed: () => pending.future);
     expect(find.byKey(const ValueKey('news-skeleton-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('news-skeleton-1')), findsOneWidget);
-    expect(find.bySemanticsLabel('Cargando alegrías'), findsOneWidget);
+    expect(find.bySemanticsLabel('Cargando noticias'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
     pending.complete([]);
     await t.pump();
@@ -488,11 +488,11 @@ void main() {
   });
 
   for (final entry in <(Object, String)>[
-    (StateError('qa'), 'No pudimos cargar las alegrías.'),
+    (StateError('qa'), 'No pudimos cargar las noticias.'),
     (ApiException.network(), 'No hay conexión.'),
     (
       const ApiException(statusCode: 403, code: 'FORBIDDEN', message: 'qa'),
-      'Alegrías está disponible para adultos mayores y familiares.',
+      'Noticias está disponible para adultos mayores y familiares.',
     ),
   ]) {
     testWidgets('error ${entry.$2} y reintento', (t) async {
@@ -645,7 +645,8 @@ void main() {
     expect(find.text('Pausar'), findsNothing);
   });
 
-  testWidgets('un fallo tardío de voz se anuncia y oculta controles',
+  testWidgets(
+      'un fallo tardío se anuncia y permite consultar cómo instalar voz',
       (t) async {
     final speaker = FakeSpeaker();
     await showNews(t, speaker: speaker);
@@ -654,8 +655,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('No pudimos reproducir la voz'), findsOneWidget);
     expect(find.text('Pausar'), findsNothing);
-    expect(find.text('Escuchar todas 🔊'), findsNothing);
-    expect(find.text('Escuchar'), findsNothing);
+    await press(t, 'Escuchar todas 🔊');
+    expect(find.text('Falta una voz en español'), findsOneWidget);
   });
 
   testWidgets('sesión cancela feed y detiene voz', (t) async {
@@ -695,7 +696,7 @@ void main() {
       find.textContaining('La voz en español no está disponible'),
       findsOneWidget,
     );
-    expect(find.text('Escuchar'), findsNothing);
+    expect(find.text('Escuchar'), findsWidgets);
     expect(find.text('Leer la nota'), findsWidgets);
     expect(t.takeException(), isNull);
   });
@@ -708,17 +709,17 @@ void main() {
   ]) {
     final (size, grid, split) = layout;
     for (final scale in [1.0, 2.0]) {
-      testWidgets('Alegrías en $size a escala $scale', (t) async {
+      testWidgets('Noticias en $size a escala $scale', (t) async {
         setSize(t, size);
         await showNews(t, scale: scale);
         await t.pumpAndSettle();
 
-        final heading = t.widget<Text>(find.text('Alegrías 📰'));
+        final heading = t.widget<Text>(find.text('Noticias 📰'));
         expect(heading.style?.fontFamily, 'NunitoSans');
         expect(heading.style?.fontSize, 34);
         expect(find.text('Buenas noticias para tu día'), findsOneWidget);
         expect(find.text(formatNewsDate(DateTime.now())), findsOneWidget);
-        expect(find.text('Alegría del día'), findsWidgets);
+        expect(find.text('Noticia del día'), findsWidgets);
         final first = t.getRect(card(0));
         if (grid) {
           final second = t.getRect(card(1));
@@ -794,8 +795,8 @@ void main() {
     await t.pumpAndSettle();
     final detail = find.byKey(const ValueKey('news-detail-1'));
     expect(find.descendant(of: detail, matching: title), findsOneWidget);
-    expect(find.text('Alegría del día'), findsNothing);
-    expect(find.text('⭐ Alegría del día'), findsOneWidget);
+    expect(find.text('Noticia del día'), findsNothing);
+    expect(find.text('⭐ Noticia del día'), findsOneWidget);
     expect(find.byKey(const ValueKey('news-detail-0')), findsNothing);
   });
 
@@ -865,7 +866,7 @@ void main() {
             findsNothing);
       }
       final firstTop = t.getTopLeft(card(0)).dy;
-      final headingTop = t.getTopLeft(find.text('Alegrías 📰')).dy;
+      final headingTop = t.getTopLeft(find.text('Noticias 📰')).dy;
       expect(firstTop - headingTop, lessThan(104));
       expect(t.getCenter(find.text('Buenas noticias para tu día')).dy,
           t.getCenter(find.text(formatNewsDate(DateTime.now()))).dy);
@@ -874,8 +875,8 @@ void main() {
           greaterThan(
               t.getCenter(find.text('Buenas noticias para tu día')).dx));
 
-      final feature = find.text('Alegría del día');
-      final badge = find.text('⭐ Alegría del día');
+      final feature = find.text('Noticia del día');
+      final badge = find.text('⭐ Noticia del día');
       expect(feature, findsOneWidget);
       expect(find.descendant(of: card(0), matching: badge), findsOneWidget);
       expect(t.widget<Text>(feature).style!.fontSize!,
@@ -1034,7 +1035,7 @@ void main() {
       ),
     );
     await t.scrollUntilVisible(find.byKey(const Key('elder-news')), 120);
-    expect(find.text('Alegrías 📰'), findsOneWidget);
+    expect(find.text('Noticias 📰'), findsOneWidget);
     expect(find.text('Buenas noticias para tu día'), findsOneWidget);
     await t.tap(find.byKey(const Key('elder-news')));
     expect(selected, 11);

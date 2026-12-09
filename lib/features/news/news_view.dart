@@ -169,7 +169,7 @@ class _NewsHeader extends StatelessWidget {
             child: Semantics(
               header: true,
               child: Text(
-                'Alegrías 📰',
+                'Noticias 📰',
                 style: _newsText(context,
                     size: 34,
                     weight: FontWeight.w800,
@@ -194,13 +194,13 @@ class _NewsHeader extends StatelessWidget {
             'Escuchar todas 🔊',
             voiceEnabled ? onListenAll : null,
             primary: true,
-            semanticLabel: 'Escuchar todas las alegrías',
+            semanticLabel: 'Escuchar todas las noticias',
           ),
         if (onRefresh != null)
           _NewsButton(
             'Actualizar',
             onRefresh,
-            semanticLabel: 'Actualizar alegrías',
+            semanticLabel: 'Actualizar noticias',
           ),
         if (!inlineFilters && filters != null) filters!,
       ],
@@ -302,7 +302,7 @@ class _NewsList extends StatelessWidget {
     Widget item(int index) => itemBuilder?.call(index) ?? children[index];
     return RefreshIndicator.noSpinner(
       onRefresh: onRefresh,
-      semanticsLabel: 'Actualizar alegrías',
+      semanticsLabel: 'Actualizar noticias',
       child: ListView(
         key: const PageStorageKey('news-feed-scroll'),
         // Con letra grande la cabecera ocupa más de una pantalla.
@@ -355,7 +355,7 @@ class _NewsSplit extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator.noSpinner(
       onRefresh: onRefresh,
-      semanticsLabel: 'Actualizar alegrías',
+      semanticsLabel: 'Actualizar noticias',
       notificationPredicate: (notification) => notification.depth == 1,
       child: NestedScrollView(
         key: const PageStorageKey('news-split-scroll'),
@@ -418,7 +418,7 @@ class _NewsSplit extends StatelessWidget {
       ),
     _ => (
         label: name.isEmpty || name.toLowerCase() == 'otros'
-            ? 'Otras alegrías'
+            ? 'Otras noticias'
             : name,
         emoji: '✨',
         tint: _NewsColors.cream
@@ -551,7 +551,7 @@ class _NewsIndexEntry extends StatelessWidget {
                             _NewsPill(category.label, category.tint),
                             if (featured)
                               const _NewsPill(
-                                  '⭐ Alegría del día', _NewsColors.gold),
+                                  '⭐ Noticia del día', _NewsColors.gold),
                             if (readingLabel case final label?)
                               _NewsPill(label, _NewsColors.teal),
                           ],
@@ -792,21 +792,27 @@ class _NewsContent extends StatelessWidget {
     final candidate = item.imageUrl;
     final imageUrl =
         candidate != null && isNewsImageUrl(candidate) ? candidate : null;
+    final image = [
+      if (imageUrl != null) ...[
+        _NewsImage(item: item, uri: imageUrl),
+        if (item.imageCredit case final credit?) ...[
+          const SizedBox(height: 6),
+          Text(
+              'Imagen: ${credit.replaceFirst(RegExp(r'^(?:Imagen:\s*)+', caseSensitive: false), '')}',
+              style: _newsText(context, color: _newsSecondary(context))),
+        ],
+      ],
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (imageUrl != null) ...[
-          _NewsImage(item: item, uri: imageUrl),
-          if (item.imageCredit case final credit?) ...[
-            const SizedBox(height: 6),
-            Text('Imagen: $credit',
-                style: _newsText(context, color: _newsSecondary(context))),
-          ],
+        if (!large && image.isNotEmpty) ...[
+          ...image,
           const SizedBox(height: 12),
         ],
         if (featured) ...[
           Text(
-            'Alegría del día',
+            'Noticia del día',
             style:
                 _newsText(context, size: featuredSize, weight: FontWeight.w800),
           ),
@@ -847,6 +853,10 @@ class _NewsContent extends StatelessWidget {
         if (item.summary.isNotEmpty) ...[
           SizedBox(height: large ? 12 : 8),
           Text(item.summary, style: _newsText(context, size: large ? 24 : 20)),
+        ],
+        if (large && image.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ...image,
         ],
         SizedBox(height: large ? 12 : 8),
         Text(
@@ -933,7 +943,7 @@ class _NewsLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       liveRegion: true,
-      label: 'Cargando alegrías',
+      label: 'Cargando noticias',
       excludeSemantics: true,
       child: LayoutBuilder(builder: (context, limits) {
         const gap = 12.0;
@@ -994,7 +1004,7 @@ class _NewsStatus extends StatelessWidget {
 
   factory _NewsStatus.empty(VoidCallback onRefresh) => _NewsStatus(
         Icons.wb_sunny_outlined,
-        'Hoy no hay alegrías nuevas. Vuelve más tarde 🌤️',
+        'Hoy no hay noticias nuevas. Vuelve más tarde 🌤️',
         'Actualizar',
         onRefresh,
       );
@@ -1003,7 +1013,7 @@ class _NewsStatus extends StatelessWidget {
     if (error is ApiException && error.statusCode == 403) {
       return _NewsStatus(
         Icons.lock_outline,
-        'Alegrías está disponible para adultos mayores y familiares. Revisa tu perfil.',
+        'Noticias está disponible para adultos mayores y familiares. Revisa tu perfil.',
         'Reintentar',
         onRefresh,
       );
@@ -1018,7 +1028,7 @@ class _NewsStatus extends StatelessWidget {
     }
     return _NewsStatus(
       Icons.refresh,
-      'No pudimos cargar las alegrías. Inténtalo de nuevo.',
+      'No pudimos cargar las noticias. Inténtalo de nuevo.',
       'Reintentar',
       onRefresh,
     );

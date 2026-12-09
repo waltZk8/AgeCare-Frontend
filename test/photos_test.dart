@@ -208,7 +208,7 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     result.complete(png);
     await t.pumpAndSettle();
-    expect(find.textContaining('Solo familiares y cuidadores'), findsOneWidget);
+    expect(find.textContaining('Solo familiares pueden'), findsOneWidget);
     expect(find.byKey(const Key('photos-share')), findsNothing);
     expect(repo.writes, 0);
   });
