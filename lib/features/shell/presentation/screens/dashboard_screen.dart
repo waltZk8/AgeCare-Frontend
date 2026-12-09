@@ -172,7 +172,9 @@ class DashboardScreen extends ConsumerWidget {
                 ]),
           ),
           const SizedBox(height: 20),
-          if (user?.profile == RoleType.family)
+          if (user?.profile == RoleType.family &&
+              page == 1 &&
+              memberships?.isEmpty == true)
             ElevatedButton(
                 key: const Key('create-patient'),
                 onPressed: () => context.push('/patients/create'),
@@ -196,7 +198,7 @@ class DashboardScreen extends ConsumerWidget {
                 leading: Icon(Icons.volunteer_activism_outlined,
                     color: SectionTone.caregivers.accent(context,
                         on: SectionTone.caregivers.tint(context))),
-                title: const Text('Cuidadoras y cuidadores'),
+                title: const Text('Marketplace'),
                 subtitle: const Text('Buscar apoyo y ver mis consultas'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/marketplace'),

@@ -7,7 +7,6 @@ import 'accessibility_preferences.dart';
 import '../../core/domain/enums.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import '../console/console_catalog.dart';
-import '../console/console_content.dart';
 import '../console/console_flags.dart';
 import '../marketplace/caregiver_plan_screen.dart';
 
@@ -28,8 +27,6 @@ class MoreScreen extends ConsumerWidget {
     final user = ref.watch(sessionProvider).valueOrNull;
     final profile = user?.profile;
     final accountHolder = user != null && !user.isAssisted;
-    final showsArticles = accountHolder &&
-        [RoleType.family, RoleType.caregiver].contains(profile);
     final showsPlans = accountHolder && profile != RoleType.elder;
     final background = SectionTone.circle.background(context);
     final body = Material(
@@ -95,34 +92,6 @@ class MoreScreen extends ConsumerWidget {
                       title: const Text('Términos de uso'),
                       onTap: () => context.push('/terms'),
                     ),
-                    // Aparecen solo cuando la consola publicó algo.
-                    if (showsPlans &&
-                        (ref
-                                .watch(consoleFeedProvider(consolePlansQuery))
-                                .valueOrNull
-                                ?.isNotEmpty ??
-                            false))
-                      ListTile(
-                        leading: const Icon(Icons.sell_outlined),
-                        title: const Text('Planes y precios'),
-                        onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => const PlansScreen())),
-                      ),
-                    if (showsArticles &&
-                        (ref
-                                .watch(
-                                    consoleFeedProvider(consoleProductsQuery))
-                                .valueOrNull
-                                ?.isNotEmpty ??
-                            false))
-                      ListTile(
-                        leading: const Icon(Icons.shopping_bag_outlined),
-                        title: const Text('Artículos recomendados'),
-                        onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => const ProductsScreen())),
-                      ),
                     if (consoleScreensEnabled)
                       ListTile(
                         leading: const Icon(Icons.support_agent),
@@ -148,7 +117,7 @@ class MoreScreen extends ConsumerWidget {
                       ListTile(
                           leading:
                               const Icon(Icons.volunteer_activism_outlined),
-                          title: const Text('Cuidadoras y cuidadores'),
+                          title: const Text('Marketplace'),
                           subtitle:
                               const Text('Perfiles de servicios y consultas'),
                           onTap: () => context.push('/marketplace')),
@@ -156,12 +125,20 @@ class MoreScreen extends ConsumerWidget {
                       ListTile(
                           leading: const Icon(Icons.workspace_premium_outlined),
                           title: const Text('Mi plan'),
-                          subtitle: const Text(
-                              'Gratis y premium, sin cobros en la app'),
+                          subtitle:
+                              const Text('Gratis y Pro, sin cobros en la app'),
                           onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                   builder: (_) =>
                                       const CaregiverPlanScreen()))),
+                    if (showsPlans)
+                      ListTile(
+                        leading: const Icon(Icons.sell_outlined),
+                        title: const Text('Planes y precios'),
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const PlansScreen())),
+                      ),
                   ] else ...[
                     const SizedBox(height: 16),
                     Text('🎨  Apariencia',

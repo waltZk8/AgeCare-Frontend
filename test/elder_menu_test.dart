@@ -338,12 +338,12 @@ void main() {
         addTearDown(t.view.resetDevicePixelRatio);
         await _showWorkspace(t, profile, scale);
         final labels = switch (profile) {
-          RoleType.family => ['Hoy', 'Salud', 'Mensajes', 'Apoyo', 'Más'],
+          RoleType.family => ['Hoy', 'Salud', 'Mensajes', 'Marketplace', 'Más'],
           RoleType.caregiver => [
               'Hoy',
               'Registrar',
               'Familia',
-              'Trabajo',
+              'Marketplace',
               'Más'
             ],
           _ => ['Inicio', 'Círculo', 'Salud', 'Más'],

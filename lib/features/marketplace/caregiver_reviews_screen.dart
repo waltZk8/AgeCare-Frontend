@@ -189,7 +189,7 @@ class _ReviewsState extends ConsumerState<CaregiverReviewsScreen> {
         },
         child: Scaffold(
             appBar: AppBar(
-                title: const Text('Reseñas de la cuidadora'),
+                title: const Text('Reseñas'),
                 leading: IconButton(
                     tooltip: 'Volver a la vitrina',
                     onPressed: _back,
@@ -287,8 +287,11 @@ class _ReviewsState extends ConsumerState<CaregiverReviewsScreen> {
                             !_summaryStale &&
                             (_data!['items'] as List? ?? []).isEmpty)
                           const Text('No hay reseñas visibles en esta página.'),
-                        Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
                             children: [
                               TextButton(
                                   onPressed: _busy || _page == 1

@@ -1,3 +1,7 @@
+import 'package:agecare_app/features/console/console_catalog.dart';
+import 'package:agecare_app/features/console/console_content.dart';
+import 'package:agecare_app/features/entertainment/entertainment.dart';
+import 'package:agecare_app/features/entertainment/entertainment_progress.dart';
 import 'vitals_test.dart' show VitalsFake;
 import 'package:agecare_app/features/vitals/vitals_panel.dart';
 import 'dart:io';
@@ -68,6 +72,14 @@ const _send = Key('chat-send');
 const _draft = Key('chat-draft');
 
 late Uint8List _testPhoto;
+
+class _VisualGamesStorage implements EntertainmentStorage {
+  @override
+  Future<String?> read(String account) async => null;
+
+  @override
+  Future<void> write(String account, String data) async {}
+}
 
 class _VisualSession extends SessionController {
   _VisualSession(this.role);
@@ -794,6 +806,70 @@ void main() {
         MemoryImage(_testPhoto), t.element(find.byType(PhotosPanel))));
     await t.pumpAndSettle();
     await _capture(t, 'fotografias_clinicas_vista_previa_claro');
+  }, skip: !_captureEnabled);
+
+  testWidgets('Marketplace separa cuidadoras y artículos publicados',
+      (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1, home: const MarketScreen(), overrides: [
+      consoleFeedProvider(consoleProductsQuery).overrideWith((_) async => [
+            {
+              'name': 'Artículo ficticio',
+              'category': 'Apoyo',
+              'price_clp': 1000
+            }
+          ]),
+    ]);
+    expect(find.text('Marketplace'), findsOneWidget);
+    expect(find.text('Cuidadoras').hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('listing-cuidadora-ficticia')), findsOneWidget);
+    await _capture(t, 'marketplace_cuidadoras_claro');
+    await _tap(t, find.text('Artículos'));
+    expect(find.text('Artículo ficticio').hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('listing-cuidadora-ficticia')), findsNothing);
+    await _capture(t, 'marketplace_articulos_claro');
+    await _tap(t, find.text('Cuidadoras'));
+    expect(find.byKey(const Key('listing-cuidadora-ficticia')), findsOneWidget);
+  });
+
+  testWidgets('Marketplace conserva ambas secciones a 320 px y texto al 200 %',
+      (t) async {
+    _viewport(t, const Size(320, 800));
+    await _show(t, RoleType.caregiver, 2,
+        home: const MarketScreen(),
+        overrides: [
+          consoleFeedProvider(consoleProductsQuery)
+              .overrideWith((_) async => []),
+        ]);
+    expect(find.text('Mis consultas').hitTestable(), findsOneWidget);
+    await _tap(t, find.text('Artículos'));
+    expect(find.text('Aún no hay artículos publicados.').hitTestable(),
+        findsOneWidget);
+    await _tap(t, find.text('Cuidadoras'));
+    expect(find.text('Mis consultas').hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('captura Planes y la cuadrícula ancha de Juegos', (t) async {
+    _viewport(t, _phone);
+    await _show(t, RoleType.family, 1, home: const PlansScreen());
+    expect(find.text('Gratis').hitTestable(), findsOneWidget);
+    expect(find.text('Pro').hitTestable(), findsOneWidget);
+    await _capture(t, 'planes_gratis_pro_claro');
+
+    await t.pumpWidget(const SizedBox.shrink());
+    t.view.physicalSize = const Size(900, 700);
+    await _show(t, RoleType.elder, 1.3,
+        dark: true,
+        home: const Scaffold(body: EntertainmentHub()),
+        overrides: [
+          entertainmentStorageProvider.overrideWithValue(_VisualGamesStorage()),
+        ]);
+    expect(find.text('Juegos'), findsOneWidget);
+    expect(find.text('Chistes').hitTestable(), findsOneWidget);
+    expect(find.text('Conecta los puntos').hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await _capture(t, 'juegos_dos_columnas_oscuro');
   }, skip: !_captureEnabled);
 
   for (final (size, scale, dark) in [

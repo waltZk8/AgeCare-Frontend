@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/core_providers.dart';
 import '../auth/presentation/providers/session_provider.dart';
+import '../entertainment/joke_narrator.dart';
 import '../news/news_feed.dart';
 import '../news/news_speaker.dart';
 import 'console_flags.dart';
@@ -132,6 +133,7 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
     with WidgetsBindingObserver {
   late final ConsoleAudio _audio;
   late final NewsSpeaker _speaker;
+  late final JokeNarrator? _narrator;
   int _turn = 0;
   String? _playing;
   String? _message;
@@ -142,6 +144,7 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
     WidgetsBinding.instance.addObserver(this);
     _audio = ref.read(consoleAudioProvider);
     _speaker = ref.read(newsSpeakerProvider);
+    _narrator = widget.kind == 'joke' ? ref.read(jokeNarratorProvider) : null;
   }
 
   @override
@@ -158,6 +161,11 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
   }
 
   Future<void> _silence() async {
+    final narrator = _narrator;
+    if (narrator != null) {
+      await Future.wait([_audio.stop(), narrator.stop()]);
+      return;
+    }
     await _audio.stop();
     try {
       await _speaker.stop();
@@ -184,6 +192,17 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
     if (link != null && await _audio.play(link)) return;
     if (!mounted || turn != _turn) return;
     try {
+      final narrator = _narrator;
+      if (narrator != null) {
+        await narrator.prepare();
+        if (!mounted || turn != _turn) return;
+        final completed = await narrator.tellPublished(
+            '${item['title'] ?? ''}', '${item['body'] ?? ''}');
+        if (!mounted || turn != _turn) return;
+        if (!completed) throw StateError('sin voz');
+        setState(() => _playing = null);
+        return;
+      }
       if (!await _speaker.initialize()) throw StateError('sin voz');
       if (!mounted || turn != _turn) return;
       await _speaker.speak('${item['title']}. ${item['body']}');
@@ -202,6 +221,12 @@ class _ConsoleContentScreenState extends ConsumerState<ConsoleContentScreen>
   Widget build(BuildContext context) {
     ref.watch(consoleAudioProvider);
     ref.watch(newsSpeakerProvider);
+    if (_narrator != null) {
+      ref.listen(sessionProvider.select((s) => s.valueOrNull?.id),
+          (before, after) {
+        if (before != after) unawaited(_stop());
+      });
+    }
     final query = (path: 'content', kind: widget.kind);
     final feed = ref.watch(consoleFeedProvider(query));
     final items = feed.valueOrNull ?? const [];

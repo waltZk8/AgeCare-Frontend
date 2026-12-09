@@ -145,6 +145,8 @@ void main() {
     await t.enterText(
         find.byKey(const Key('market-message')), 'Consulta de prueba');
     await t.pumpAndSettle();
+    expect(find.text('Cuidadoras'), findsNothing);
+    expect(find.text('Artículos'), findsNothing);
     expect(find.byKey(const Key('market-send')).hitTestable(), findsOneWidget);
     expect(t.takeException(), isNull);
   });

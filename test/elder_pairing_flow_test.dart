@@ -267,12 +267,21 @@ const _family = SessionUser(
 const _addFamily = 'Agregar a mi familiar mayor (escanear su QR)';
 
 class _FakePatients implements PatientsRepository {
+  _FakePatients({this.hasCircles = true});
+  final bool hasCircles;
+
+  @override
+  Future<void> archive(String patientId, int version) async {
+    throw StateError('No se esperaba archivar desde la vinculación.');
+  }
+
   final created = <PatientModel>[];
   int lists = 0;
 
   @override
   Future<List<PatientModel>> listMyPatients({int page = 1}) async {
     lists++;
+    if (!hasCircles) return const [];
     return const [
       PatientModel(
           id: 'owned',
@@ -322,7 +331,7 @@ void main() {
       FlutterSecureStorage.setMockInitialValues(
           {'agecare_accessibility_v1': 'fixture'});
       final repo = _FakePairing();
-      final patients = _FakePatients();
+      final patients = _FakePatients(hasCircles: false);
       final camera = StreamController<String>.broadcast();
       addTearDown(camera.close);
       await _mount(tester, _signIn, repo,
@@ -340,7 +349,7 @@ void main() {
       camera.add(_FakePairing.deviceLink);
       await tester.pumpAndSettle();
       expect(find.text('Registrar a tu familiar'), findsOneWidget);
-      expect(patients.lists, 0);
+      expect(patients.lists, greaterThanOrEqualTo(1));
       expect(await const FlutterSecureStorage().readAll(),
           {'agecare_accessibility_v1': 'fixture'});
       await tester.enterText(
@@ -391,16 +400,15 @@ void main() {
     await _tap(tester, _addFamily);
     camera.add(_FakePairing.deviceLink);
     await tester.pumpAndSettle();
-    await tester.enterText(
-        find.widgetWithText(TextFormField, 'Nombre completo'), 'Borrador QA');
+    expect(find.text('Registrar a tu familiar'), findsNothing);
+    expect(find.text('Ana QA'), findsOneWidget);
     await tester.pump(const Duration(minutes: 15));
     await tester.pumpAndSettle();
     expect(find.textContaining('Este QR venció'), findsOneWidget);
     expect(repo.claims, isEmpty);
     camera.add(_FakePairing.deviceLink);
     await tester.pumpAndSettle();
-    expect(find.text('Borrador QA'), findsOneWidget);
-    await _tap(tester, 'Ya tengo su círculo');
+    expect(find.text('Crear círculo y conectar'), findsNothing);
     expect(find.text('Otra ficha'), findsNothing);
     await _tap(tester, 'Ana QA');
     expect(repo.claims, [('owned', _secret)]);

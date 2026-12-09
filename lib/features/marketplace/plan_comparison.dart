@@ -24,10 +24,10 @@ class PlanComparison extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Compara gratis y premium',
+            Text('Compara Gratis y Pro',
                 style: Theme.of(context).textTheme.titleLarge),
             const Text(
-                'El cuidado diario sigue siendo gratuito. Premium amplía comunicación, oportunidades y reportes. Sin cobros ni precios en la app.'),
+                'El cuidado diario sigue siendo gratuito. Pro amplía las funciones de cuidadora. La app no cobra.'),
             for (final row in rows)
               Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -40,7 +40,7 @@ class PlanComparison extends StatelessWidget {
                         Wrap(spacing: 16, runSpacing: 4, children: [
                           Text(
                               'Gratis: ${row.free ? 'Incluido' : 'No incluido'}'),
-                          const Text('Premium: Incluido')
+                          const Text('Pro: Incluido')
                         ]),
                         const Divider()
                       ])),

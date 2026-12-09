@@ -1,3 +1,4 @@
+import '../../features/patients/presentation/providers/patients_providers.dart';
 import '../../features/assistant/assistant_screen.dart';
 import '../../features/settings/more_screen.dart';
 import '../../features/console/console_flags.dart';
@@ -77,7 +78,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           (user.isAssisted && path == '/recover')) {
         return '/shell';
       }
-      if (path == '/patients/create' && user.profile != RoleType.family) {
+      final patientId = route.pathParameters['id'];
+      if (patientId != null &&
+          path.startsWith('/patients/') &&
+          ref.read(archivedPatientIdsProvider).contains(patientId)) {
+        return '/shell?circles=1';
+      }
+      if (path == '/patients/create' &&
+          (user.profile != RoleType.family ||
+              ref.read(myPatientsProvider).valueOrNull?.isNotEmpty == true)) {
         return '/shell';
       }
       if (path.startsWith('/marketplace') &&

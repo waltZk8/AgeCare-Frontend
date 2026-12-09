@@ -1,3 +1,4 @@
+import 'package:agecare_app/features/entertainment/joke_narrator.dart';
 import 'dart:io';
 
 import 'package:agecare_app/core/diagnostics/usage_events.dart';
@@ -94,6 +95,22 @@ Future<void> mount(
   await tester.pumpWidget(UncontrolledProviderScope(
       container: container, child: MaterialApp(home: Scaffold(body: screen))));
   await tester.pumpAndSettle();
+}
+
+class _TeamJokeVoice implements JokeVoice {
+  final heard = <(String, JokeDelivery)>[];
+
+  @override
+  Future<bool> prepare() async => true;
+
+  @override
+  Future<JokeSpeech> start(String text, JokeDelivery delivery) async {
+    heard.add((text, delivery));
+    return JokeSpeech(Future.value(true));
+  }
+
+  @override
+  Future<void> finish({required bool interrupt}) async {}
 }
 
 void main() {
@@ -318,9 +335,12 @@ void main() {
     expect(find.byType(OutlinedButton), findsNothing);
   });
 
-  testWidgets('published content plays its audio or reads the text', (t) async {
+  testWidgets('published jokes play their audio or use Don Chispa', (t) async {
     final speaker = _Speaker();
     final audio = _Audio();
+    final voice = _TeamJokeVoice();
+    final narrator = JokeNarrator(voice);
+    addTearDown(narrator.dispose);
     final requests = <RequestOptions>[];
     await mount(t, const ConsoleContentButton(kind: 'joke'), (request) {
       requests.add(request);
@@ -340,6 +360,7 @@ void main() {
       ];
     }, overrides: [
       newsSpeakerProvider.overrideWithValue(speaker),
+      jokeNarratorProvider.overrideWithValue(narrator),
       consoleAudioProvider.overrideWithValue(audio),
     ]);
     expect(requests.single.path, '/console-feed/content');
@@ -351,9 +372,36 @@ void main() {
     await t.pumpAndSettle();
     expect(audio.played, [Uri.parse('https://audio.example/uno.mp3')]);
     expect(speaker.spoken, isEmpty);
+    expect(voice.heard, isEmpty);
     await t.tap(find.byKey(const Key('console-listen-2')));
     await t.pumpAndSettle();
-    expect(speaker.spoken, ['Sin audio. Cuerpo dos']);
+    expect(voice.heard, [('Sin audio. Cuerpo dos', JokeDelivery.setup)]);
+    expect(speaker.spoken, isEmpty);
+    expect(audio.played, [Uri.parse('https://audio.example/uno.mp3')]);
+  });
+
+  testWidgets('a news item without audio uses the news voice', (t) async {
+    final speaker = _Speaker();
+    final audio = _Audio();
+    final voice = _TeamJokeVoice();
+    final narrator = JokeNarrator(voice);
+    addTearDown(narrator.dispose);
+    await mount(
+        t,
+        const ConsoleContentScreen(kind: 'news'),
+        (_) => [
+              {'content_id': '1', 'title': 'Noticia', 'body': 'Texto'},
+            ],
+        overrides: [
+          newsSpeakerProvider.overrideWithValue(speaker),
+          jokeNarratorProvider.overrideWithValue(narrator),
+          consoleAudioProvider.overrideWithValue(audio),
+        ]);
+    await t.tap(find.byKey(const Key('console-listen-1')).hitTestable());
+    await t.pumpAndSettle();
+    expect(speaker.spoken, ['Noticia. Texto']);
+    expect(voice.heard, isEmpty);
+    expect(audio.played, isEmpty);
   });
 
   testWidgets('a failing audio falls back to the phone voice', (t) async {
@@ -378,30 +426,58 @@ void main() {
     expect(speaker.spoken, ['Noticia. Texto']);
   });
 
-  testWidgets('plans show console prices without offering a purchase',
+  testWidgets('chiste de consola sin audio usa Don Chispa y pausa de remate',
       (t) async {
+    final voice = _TeamJokeVoice();
+    final pauses = <Duration>[];
+    final narrator = JokeNarrator(voice, pause: (duration) async {
+      pauses.add(duration);
+    });
+    addTearDown(narrator.dispose);
+    final news = _Speaker();
     await mount(
         t,
-        const PlansScreen(),
+        const ConsoleContentScreen(kind: 'joke'),
         (_) => [
               {
-                'plan': 'free',
-                'name': 'Gratis',
-                'is_paid': false,
-                'price_clp': 0
+                'content_id': 'chiste-qa',
+                'title': 'Chiste ficticio',
+                'body': '¿Qué hace un robot? Cuenta tornillos.',
               },
-              {
-                'plan': 'gold',
-                'name': 'Oro',
-                'is_paid': true,
-                'price_clp': 12990
-              },
-              {'plan': 'provider', 'name': 'Prestador', 'is_paid': true},
-            ]);
-    expect(find.text('Sin costo'), findsOneWidget);
-    expect(find.text(r'$12.990 al mes'), findsOneWidget);
-    expect(find.text('Precio por confirmar'), findsOneWidget);
-    expect(find.textContaining('todavía no cobra'), findsOneWidget);
+            ],
+        overrides: [
+          jokeNarratorProvider.overrideWithValue(narrator),
+          newsSpeakerProvider.overrideWithValue(news),
+          consoleAudioProvider.overrideWithValue(_Audio()),
+        ]);
+    await t
+        .tap(find.byKey(const Key('console-listen-chiste-qa')).hitTestable());
+    await t.pumpAndSettle();
+    expect(voice.heard, [
+      ('¿Qué hace un robot?', JokeDelivery.setup),
+      ('Cuenta tornillos.', JokeDelivery.punchline),
+    ]);
+    expect(pauses, [JokeNarrator.theatricalPause]);
+    expect(news.spoken, isEmpty);
+  });
+
+  testWidgets('planes muestran solo Gratis y Pro sin depender de consola',
+      (t) async {
+    var requests = 0;
+    await mount(t, const PlansScreen(), (_) {
+      requests++;
+      return [
+        {'plan': 'gold', 'name': 'Dorado', 'price_clp': 12990}
+      ];
+    });
+    expect(requests, 0);
+    expect(find.text('Gratis'), findsOneWidget);
+    expect(find.text(r'$0'), findsOneWidget);
+    expect(find.text('Pro'), findsOneWidget);
+    expect(
+        find.textContaining(r'$2.990 al mes o $29.990 al año'), findsOneWidget);
+    expect(find.text('Dorado'), findsNothing);
+    expect(find.textContaining('La app no cobra.'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
 

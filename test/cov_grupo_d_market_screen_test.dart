@@ -518,8 +518,8 @@ void main() {
         'items': [_ana]
       };
     await _mount(t, repo, width: 400, textScale: 2);
+    expect(find.text('Marketplace'), findsOneWidget);
     expect(find.text('Cuidadoras'), findsOneWidget);
-    expect(find.text('Cuidadoras y cuidadores'), findsNothing);
     await _tap(t, find.text('Ver perfil'));
     expect(find.text('Perfil'), findsOneWidget);
     expect(find.text('Perfil de servicios'), findsNothing);

@@ -13,6 +13,7 @@ class PatientModel {
   final String? notes;
   final RoleType? role;
   final bool isOwner;
+  final int? version;
 
   const PatientModel({
     required this.id,
@@ -24,6 +25,7 @@ class PatientModel {
     this.notes,
     this.role,
     this.isOwner = false,
+    this.version,
   });
 
   /// Responde tanto a `PatientCreateResponse` (4.1, trae menos campos)
@@ -46,6 +48,7 @@ class PatientModel {
       notes: json['notes'] as String?,
       role: RoleType.fromApiOrNull(json['role'] as String?),
       isOwner: json['is_owner'] == true,
+      version: json['version'] as int?,
     );
   }
 

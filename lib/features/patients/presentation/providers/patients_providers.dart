@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/enums.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../data/patients_repository.dart';
 import '../../domain/patient_model.dart';
@@ -18,18 +19,32 @@ final patientPageProvider = StateProvider.autoDispose<int>((ref) {
   return 1;
 });
 
+final archivedPatientIdsProvider = StateProvider<Set<String>>((ref) {
+  ref.watch(sessionProvider.select((value) => value.valueOrNull?.id));
+  return const {};
+});
+
 final myPatientsProvider =
-    FutureProvider.autoDispose<List<PatientModel>>((ref) {
+    FutureProvider.autoDispose<List<PatientModel>>((ref) async {
   final user = ref.watch(sessionProvider).valueOrNull;
   final page = ref.watch(patientPageProvider);
   if (user == null || !user.canUseCircle) return const [];
-  return ref.watch(patientsRepositoryProvider).listMyPatients(page: page);
+  final archived = ref.watch(archivedPatientIdsProvider);
+  final items =
+      await ref.watch(patientsRepositoryProvider).listMyPatients(page: page);
+  return items.where((p) => !archived.contains(p.id)).toList();
 });
 
 final patientDetailProvider =
     FutureProvider.autoDispose.family<PatientModel, String>((ref, id) {
   final user = ref.watch(sessionProvider).valueOrNull;
   if (user == null) throw StateError('Inicia sesión');
+  if (ref.watch(archivedPatientIdsProvider.select((ids) => ids.contains(id)))) {
+    throw const ApiException(
+        statusCode: 404,
+        code: 'PATIENT_ARCHIVED',
+        message: 'Esta ficha se eliminó de tus círculos activos.');
+  }
   return ref.watch(patientsRepositoryProvider).getPatient(id);
 });
 

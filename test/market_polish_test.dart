@@ -302,7 +302,7 @@ void main() {
     expect(PlanComparison.rows.length, 9);
     expect(find.text('Gratis: Incluido'), findsNWidgets(5));
     expect(find.text('Gratis: No incluido'), findsNWidgets(4));
-    expect(find.text('Premium: Incluido'), findsNWidgets(9));
+    expect(find.text('Pro: Incluido'), findsNWidgets(9));
   });
   testWidgets(
       'M3 denegación premium confirmada retira resultados y avisa en contexto',
@@ -334,10 +334,10 @@ void main() {
     expect(
         find.descendant(
             of: find.byType(SnackBar),
-            matching: find.textContaining('Disponible con el plan premium')),
+            matching: find.textContaining('Disponible con el plan Pro')),
         findsOneWidget);
     expect(find.text('Registro propio previo'), findsNothing);
-    expect(find.text('Plan premium'), findsNothing);
+    expect(find.text('Plan Pro'), findsNothing);
   });
   for (final role in [RoleType.caregiver, RoleType.family]) {
     testWidgets('M3 acceso Mi plan en Más según rol $role', (t) async {
@@ -350,7 +350,7 @@ void main() {
           ]);
       if (role == RoleType.caregiver) {
         await press(t, find.text('Mi plan'));
-        expect(find.text('Plan gratis'), findsOneWidget);
+        expect(find.text('Plan Gratis'), findsOneWidget);
       } else {
         expect(find.text('Mi plan'), findsNothing);
       }

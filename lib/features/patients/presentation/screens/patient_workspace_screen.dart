@@ -660,11 +660,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                     NavigationDestination(
                       key: const Key('circle-tab-caregivers'),
                       icon: _NavEmoji(caregiver ? '💼' : '🤝'),
-                      label: caregiver
-                          ? 'Trabajo'
-                          : viewport.width >= 420
-                              ? 'Cuidadoras'
-                              : 'Apoyo',
+                      label: 'Marketplace',
                     )
                   else if (elder)
                     const NavigationDestination(
@@ -986,9 +982,11 @@ class _WorkspaceNavigation extends StatelessWidget {
           // The content outside this bar keeps the user's text scale.
           var maxScale = compactLandscape ? 1.15 : 1.3;
           TextScaler capped(double max) => scaler.clamp(maxScaleFactor: max);
-          final fits = labelsFitAt(capped(1));
+          final minScale =
+              destinations.any((d) => d.label == 'Marketplace') ? .88 : 1.0;
+          final fits = labelsFitAt(capped(minScale));
           if (fits && !labelsFitAt(capped(maxScale))) {
-            var lower = 1.0;
+            var lower = minScale;
             for (var i = 0; i < 8; i++) {
               final candidate = (lower + maxScale) / 2;
               if (labelsFitAt(capped(candidate))) {
@@ -1176,7 +1174,7 @@ class CircleHome extends StatelessWidget {
       if (showCaregivers)
         (
           '🤝',
-          'Cuidadoras y cuidadores',
+          'Marketplace',
           'Buscar apoyo y ver mis consultas',
           'home-caregivers',
           () => context.push('/marketplace'),

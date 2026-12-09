@@ -16,7 +16,7 @@ import 'pending_family_pairing.dart';
 
 const familyConnectPath = '/family-connect';
 
-final _ownedCircles =
+final _familyCircles =
     FutureProvider.autoDispose<List<PatientModel>>((ref) async {
   final user = ref.watch(sessionProvider).valueOrNull;
   if (user?.profile != RoleType.family || user?.canUseCircle != true) return [];
@@ -24,7 +24,7 @@ final _ownedCircles =
   final owned = <PatientModel>[];
   for (var page = 1;; page++) {
     final batch = await repository.listMyPatients(page: page);
-    owned.addAll(batch.where((p) => p.isOwner && p.role == RoleType.family));
+    owned.addAll(batch);
     if (batch.length < 20) return owned;
   }
 });
@@ -137,6 +137,9 @@ class _FamilyConnectState extends ConsumerState<FamilyConnectScreen>
     final creating = ref.watch(
         createPatientControllerProvider.select((value) => value.isLoading));
     final selected = _selected;
+    final circles = _scanned && status == FamilyQrState.pending
+        ? ref.watch(_familyCircles)
+        : const AsyncData<List<PatientModel>>([]);
     void leave() => context.go('/shell');
     final waiting = _busy || creating;
     Widget? page;
@@ -181,26 +184,30 @@ class _FamilyConnectState extends ConsumerState<FamilyConnectScreen>
                       _chooseCircle = true;
                     })),
           ]);
-    } else if (_chooseCircle) {
+    } else if (_chooseCircle || circles.valueOrNull?.isEmpty != true) {
       page = PairingPage(
           title: 'Elige tu círculo',
-          onBack: () => setState(() => _chooseCircle = false),
-          children: ref.watch(_ownedCircles).when(
-                loading: () => [const PairingMessage('Buscando tus círculos…')],
-                error: (_, __) => [
-                  const PairingMessage(
-                      'No pudimos cargar tus círculos. Revisa tu conexión.'),
-                  PairingButton(
-                      'Reintentar', () => ref.invalidate(_ownedCircles))
-                ],
-                data: (items) => [
-                  PairingMessage(items.isEmpty
-                      ? 'Todavía no tienes círculos propios.'
-                      : 'Selecciona el círculo de tu familiar. Si ya usa una tablet vinculada, se cerrará la sesión anterior.'),
-                  for (final patient in items)
-                    PairingButton(patient.fullName, () => _connect(patient)),
-                ],
-              ));
+          onBack: circles.valueOrNull?.isEmpty == true
+              ? () => setState(() => _chooseCircle = false)
+              : leave,
+          children: circles.when(
+            loading: () => [const PairingMessage('Buscando tus círculos…')],
+            error: (_, __) => [
+              const PairingMessage(
+                  'No pudimos cargar tus círculos. Revisa tu conexión.'),
+              PairingButton('Reintentar', () => ref.invalidate(_familyCircles))
+            ],
+            data: (items) => [
+              PairingMessage(items.isEmpty
+                  ? 'Todavía no tienes círculos propios.'
+                  : 'Selecciona el círculo de tu familiar. Si ya usa una tablet vinculada, se cerrará la sesión anterior.'),
+              if (items.isNotEmpty && !items.any((p) => p.isOwner))
+                const PairingMessage(
+                    'Pide al familiar responsable que vincule la tablet. Una cuenta Familia solo puede tener un círculo activo.'),
+              for (final patient in items.where((p) => p.isOwner))
+                PairingButton(patient.fullName, () => _connect(patient)),
+            ],
+          ));
     }
     return PopScope(
         canPop: !waiting,

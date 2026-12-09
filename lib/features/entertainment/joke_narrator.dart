@@ -114,8 +114,8 @@ class _DeviceJokeVoice implements JokeVoice {
         : await _applyVoice(voice);
     if (!ready) throw StateError('Spanish voice unavailable');
     final punchline = delivery == JokeDelivery.punchline;
-    final rate = (_normalRate * (punchline ? 1.04 : .86)).clamp(.2, .75);
-    await _channel.invokeMethod<Object>('setPitch', punchline ? 1.12 : 1.04);
+    final rate = (_normalRate * (punchline ? .92 : .81)).clamp(.2, .75);
+    await _channel.invokeMethod<Object>('setPitch', punchline ? 1.04 : 1.0);
     await _channel.invokeMethod<Object>('setSpeechRate', rate);
     await _speaker.speak(text);
     final source = _speaker;
@@ -200,6 +200,34 @@ class JokeNarrator extends ChangeNotifier {
   Future<bool> tell(Joke joke, {required VoidCallback reveal}) =>
       _play(joke.setup, JokeDelivery.setup,
           punchline: joke.punchline, reveal: reveal);
+
+  Future<bool> tellPublished(String title, String body) {
+    final content = body.trim();
+    final parts = content
+        .split(RegExp(r'\r?\n'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.length > 1) {
+      return _play(parts.take(parts.length - 1).join('\n'), JokeDelivery.setup,
+          punchline: parts.last);
+    }
+    final question = RegExp(r'^(.+?\?)\s+(.+)$').firstMatch(content);
+    if (question != null) {
+      return _play(question[1]!, JokeDelivery.setup, punchline: question[2]);
+    }
+    if (title.trim().endsWith('?') &&
+        content.isNotEmpty &&
+        title.trim() != content) {
+      return _play(title.trim(), JokeDelivery.setup, punchline: content);
+    }
+    final headline = title.trim();
+    final text =
+        content.isEmpty || headline.isEmpty || content.startsWith(headline)
+            ? (content.isEmpty ? headline : content)
+            : '$headline. $content';
+    return _play(text, JokeDelivery.setup);
+  }
 
   Future<bool> readQuestion(String question) =>
       _play(question, JokeDelivery.question);

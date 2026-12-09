@@ -92,12 +92,12 @@ void main() {
         calls
             .where((call) => call.method == 'setSpeechRate')
             .map((call) => call.arguments),
-        [closeTo(.43, .001), closeTo(.52, .001), .5]);
+        [closeTo(.405, .001), closeTo(.46, .001), .5]);
     expect(
         calls
             .where((call) => call.method == 'setPitch')
             .map((call) => call.arguments),
-        [1.04, 1.12, 1.0]);
+        [1.0, 1.04, 1.0]);
     expect(await speaker.initialize(), isTrue);
     await speaker.speak('Noticia ficticia');
     final result = (speaker as NewsSpeechCompletion).speechResult!;

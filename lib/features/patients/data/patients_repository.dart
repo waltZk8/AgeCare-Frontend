@@ -68,6 +68,11 @@ class PatientsRepository {
     });
   }
 
+  Future<void> archive(String patientId, int version) => guardApiCall(() async {
+        await _apiClient.dio.post<void>('/patients/$patientId/archive',
+            data: {'version': version});
+      });
+
   String _formatDate(DateTime date) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${date.year}-${two(date.month)}-${two(date.day)}';

@@ -1,3 +1,5 @@
+import '../console/console_catalog.dart';
+import '../support/support_screen.dart';
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +80,7 @@ class _PlanState extends ConsumerState<CaregiverPlanScreen> {
             _view = null;
           }
           _error = e is DioException && e.response?.statusCode == 402
-              ? 'Disponible con el plan premium. Sin cobro desde la app.'
+              ? 'Disponible con el plan Pro. Sin cobro desde la app.'
               : 'No pudimos consultar el plan. Conservamos la información anterior; reintenta.';
         });
         if (mounted &&
@@ -108,7 +110,7 @@ class _PlanState extends ConsumerState<CaregiverPlanScreen> {
       ..showSnackBar(const SnackBar(
           showCloseIcon: true,
           content:
-              Text('Disponible con el plan premium. Sin cobro desde la app.')));
+              Text('Disponible con el plan Pro. Sin cobro desde la app.')));
   }
 
   Future<void> _featured() async {
@@ -149,11 +151,10 @@ class _PlanState extends ConsumerState<CaregiverPlanScreen> {
                 const Text(
                     'Check-in, tareas, registros, medicamentos, chat y SOS siguen siendo gratuitos.'),
                 if (_plan != null)
-                  Text(
-                      _plan!['plan'] == 'premium'
-                          ? 'Plan premium'
-                          : 'Plan gratis',
+                  Text(_plan!['plan'] == 'premium' ? 'Plan Pro' : 'Plan Gratis',
                       style: Theme.of(context).textTheme.headlineSmall),
+                Text('${formatClp(proMonthlyClp)} al mes o '
+                    '${formatClp(proYearlyClp)} al año.'),
                 const Text('Sin cobros ni activación de pago en la app.'),
                 if (_busy) const LinearProgressIndicator(),
                 if (_error != null) Text(_error!),
@@ -161,7 +162,7 @@ class _PlanState extends ConsumerState<CaregiverPlanScreen> {
                     onPressed: _busy ? null : () => _read(''),
                     child: const Text('Actualizar plan')),
                 const Text(
-                    'Fotos al grupo familiar: disponible con el plan premium; se envían desde Chat o Recuerdos.'),
+                    'Fotos al grupo familiar: disponible con el plan Pro; se envían desde Chat o Recuerdos.'),
                 OutlinedButton(
                     onPressed:
                         _busy ? null : () => _open('job_offers', '/offers'),
@@ -221,6 +222,14 @@ class _PlanState extends ConsumerState<CaregiverPlanScreen> {
                               : () => _read(_view!, page: _page + 1),
                           child: const Text('Siguiente'))
                   ]),
+                const Text(proActivationMessage),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const SupportScreen())),
+                  icon: const Icon(Icons.support_agent),
+                  label: const Text('Solicitar Pro por Soporte'),
+                ),
                 const PlanComparison(),
               ]));
   }

@@ -120,6 +120,36 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('reseñas conserva el título y los controles a 320 px y 200 %',
+      (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 800);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await screen(t, ReviewRepository());
+
+    final title = find.text('Reseñas');
+    expect(title.hitTestable(), findsOneWidget);
+    expect(find.text('Actualizar reseñas').hitTestable(), findsOneWidget);
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final send = find.text('Enviar reseña');
+    await t.scrollUntilVisible(send, 150, scrollable: list);
+    await t.pumpAndSettle();
+    expect(send.hitTestable(), findsOneWidget);
+
+    await t.scrollUntilVisible(find.text('Siguiente'), 150, scrollable: list);
+    await t.pumpAndSettle();
+    expect(find.text('Anterior'), findsOneWidget);
+    expect(find.text('Página 1'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
       'K respuesta perdida conserva estrellas y texto; reintenta la misma reseña',
       (t) async {

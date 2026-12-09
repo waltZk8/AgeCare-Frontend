@@ -54,7 +54,26 @@ class EntertainmentHub extends ConsumerWidget {
     return _LeisureViewport(
         themed: true,
         builder: (context, width) {
-          final cardWidth = width >= 700 ? (width - 14) / 2 : width;
+          final statusColor = SectionTone.readableOn(
+            Theme.of(context).colorScheme.onSurface,
+            SectionTone.joy.background(context),
+          );
+          final cards = [
+            _ActivityCard(
+              title: 'Chistes',
+              description: 'Escucha o lee un chiste con Don Chispa.',
+              emoji: '🎤',
+              onTap: () => _open(context, const _JokesPage()),
+            ),
+            for (final activity in Activity.values)
+              _ActivityCard(
+                title: activity.title,
+                description: activity.description,
+                emoji: activity.emoji,
+                difficulty: activity.difficulty,
+                onTap: () => openGame(activity),
+              ),
+          ];
           return [
             const SectionHeading(
                 title: 'Juegos',
@@ -63,11 +82,15 @@ class EntertainmentHub extends ConsumerWidget {
                 compact: true),
             const Text('Elige una actividad y juega a tu ritmo.'),
             const SizedBox(height: 8),
-            _LiveText(progress.loading
-                ? 'Cargando estrellas…'
-                : 'Estrellas: ${progress.stars} ⭐'),
+            _LiveText(
+              progress.loading
+                  ? 'Cargando estrellas…'
+                  : 'Estrellas: ${progress.stars} ⭐',
+              color: statusColor,
+            ),
             if (progress.storageFailed)
-              const Text('No pudimos guardar el progreso en este dispositivo.'),
+              Text('No pudimos guardar el progreso en este dispositivo.',
+                  style: TextStyle(color: statusColor)),
             const SizedBox(height: 16),
             _ActivityCard(
               title: 'Juego del día',
@@ -78,32 +101,28 @@ class EntertainmentHub extends ConsumerWidget {
               onTap: () => openGame(daily),
             ),
             const SizedBox(height: 14),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [
-                SizedBox(
-                  width: cardWidth,
-                  child: _ActivityCard(
-                    title: 'Chistes',
-                    description: 'Escucha o lee un chiste con Don Chispa.',
-                    emoji: '🎤',
-                    onTap: () => _open(context, const _JokesPage()),
+            if (width >= 700)
+              for (var i = 0; i < cards.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 14),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: cards[i]),
+                      const SizedBox(width: 14),
+                      Expanded(
+                          child: i + 1 < cards.length
+                              ? cards[i + 1]
+                              : const SizedBox.shrink()),
+                    ],
                   ),
                 ),
-                for (final activity in Activity.values)
-                  SizedBox(
-                    width: cardWidth,
-                    child: _ActivityCard(
-                      title: activity.title,
-                      description: activity.description,
-                      emoji: activity.emoji,
-                      difficulty: activity.difficulty,
-                      onTap: () => openGame(activity),
-                    ),
-                  ),
+              ]
+            else
+              for (var i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(height: 14),
+                cards[i],
               ],
-            ),
           ];
         });
   }
@@ -133,6 +152,7 @@ class _ActivityCard extends StatelessWidget {
     final ink = SectionTone.readableOn(colors.onSurface, fill);
     final secondary = SectionTone.readableOn(colors.onSurfaceVariant, fill);
     return Semantics(
+      key: ValueKey('activity-card-$title'),
       button: true,
       child: Material(
         color: fill,
@@ -328,13 +348,15 @@ class _LeisureButton extends StatelessWidget {
 }
 
 class _LiveText extends StatelessWidget {
-  const _LiveText(this.text);
+  const _LiveText(this.text, {this.color = _ink});
   final String text;
+  final Color color;
   @override
   Widget build(BuildContext context) => Semantics(
         liveRegion: true,
-        child:
-            Text(text, style: _leisureText(context, weight: FontWeight.w700)),
+        child: Text(text,
+            style:
+                _leisureText(context, weight: FontWeight.w700, color: color)),
       );
 }
 

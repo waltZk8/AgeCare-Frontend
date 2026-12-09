@@ -2,6 +2,7 @@ import 'dart:async';
 import 'approved_jokes_test.dart' show expectedCategories;
 
 import 'package:agecare_app/core/domain/enums.dart';
+import 'package:agecare_app/core/theme/app_colors.dart';
 import 'package:agecare_app/core/theme/app_theme.dart';
 import 'package:agecare_app/features/auth/domain/session_user.dart';
 import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
@@ -30,10 +31,16 @@ class _GamesSession extends SessionController {
 }
 
 class _LocalGames implements EntertainmentStorage {
+  _LocalGames({this.failRead = false});
+
+  final bool failRead;
   final data = <String, String>{};
 
   @override
-  Future<String?> read(String account) async => data[account];
+  Future<String?> read(String account) async {
+    if (failRead) throw StateError('QA storage error');
+    return data[account];
+  }
 
   @override
   Future<void> write(String account, String value) async {
@@ -81,6 +88,8 @@ class _PageVoice implements JokeVoice {
 Future<void> _showGames(
   WidgetTester t, {
   double scale = 1,
+  bool dark = false,
+  EntertainmentStorage? storage,
   _PageVoice? voice,
   _GamesSession? session,
   EntertainmentProgress? progress,
@@ -88,13 +97,13 @@ Future<void> _showGames(
   await t.pumpWidget(ProviderScope(
     overrides: [
       sessionProvider.overrideWith(() => session ?? _GamesSession()),
-      entertainmentStorageProvider.overrideWithValue(_LocalGames()),
+      entertainmentStorageProvider.overrideWithValue(storage ?? _LocalGames()),
       jokeVoiceProvider.overrideWithValue(voice ?? _PageVoice()),
       if (progress != null)
         entertainmentProgressProvider.overrideWith((_) => progress),
     ],
     child: MaterialApp(
-      theme: AppTheme.light(),
+      theme: dark ? AppTheme.dark() : AppTheme.light(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(scale),
@@ -236,6 +245,51 @@ void main() {
     expect(find.text('Pista: revisa sol.'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('el inicio de Juegos mantiene contraste AA en oscuro', (t) async {
+    await _showGames(t, dark: true, storage: _LocalGames(failRead: true));
+
+    for (final label in [
+      'Juegos',
+      'Elige una actividad y juega a tu ritmo.',
+      'Estrellas: 0 ⭐',
+      'No pudimos guardar el progreso en este dispositivo.',
+    ]) {
+      final text = find.text(label);
+      expect(text.hitTestable(), findsOneWidget);
+      final foreground = t
+          .widget<RichText>(
+              find.descendant(of: text, matching: find.byType(RichText)))
+          .text
+          .style!
+          .color!;
+      final background = SectionTone.joy.background(t.element(text));
+      final a = foreground.computeLuminance();
+      final b = background.computeLuminance();
+      final contrast = a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+      expect(contrast, greaterThanOrEqualTo(4.5), reason: label);
+    }
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('las tarjetas anchas de cada fila igualan su alto a $scale',
+        (t) async {
+      t.view.physicalSize = const Size(1000, 850);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await _showGames(t, scale: scale);
+      final jokes = find.byKey(const ValueKey('activity-card-Chistes'));
+      final dots =
+          find.byKey(const ValueKey('activity-card-Conecta los puntos'));
+      await _visible(t, find.text('Chistes'));
+      final left = t.getRect(jokes);
+      final right = t.getRect(dots);
+      expect(left.top, right.top);
+      expect(left.height, closeTo(right.height, .01));
+      expect(right.left, greaterThan(left.right));
+      expect(t.takeException(), isNull);
+    });
+  }
 
   for (final size in [
     const Size(360, 740),

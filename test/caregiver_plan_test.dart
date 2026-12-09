@@ -27,12 +27,12 @@ void main() {
     }, overrides: [
       sessionProvider.overrideWith(() => ReviewSession(RoleType.caregiver))
     ]);
-    expect(find.text('Plan gratis'), findsOneWidget);
+    expect(find.text('Plan Gratis'), findsOneWidget);
     await t.ensureVisible(
         find.widgetWithText(OutlinedButton, 'Ofertas de trabajo'));
     await t.tap(find.widgetWithText(OutlinedButton, 'Ofertas de trabajo'));
     await t.pumpAndSettle();
-    expect(find.textContaining('Disponible con el plan premium. Sin cobro'),
+    expect(find.textContaining('Disponible con el plan Pro. Sin cobro'),
         findsOneWidget);
     expect(paths, ['/caregiver-plan']);
     await t.scrollUntilVisible(
@@ -40,6 +40,32 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('siguen siendo gratuitos'), findsOneWidget);
   });
+  testWidgets('Mi plan informa el precio y abre Soporte sin activar Pro',
+      (t) async {
+    final paths = <String>[];
+    await mount(t, const CaregiverPlanScreen(), (r) {
+      paths.add(r.path);
+      if (r.path.startsWith('/support')) return {'items': []};
+      return {
+        'plan': 'free',
+        'features': {for (final f in features) f: false}
+      };
+    }, overrides: [
+      sessionProvider.overrideWith(() => ReviewSession(RoleType.caregiver))
+    ]);
+    expect(
+        find.textContaining(r'$2.990 al mes o $29.990 al año'), findsOneWidget);
+    final support = find.text('Solicitar Pro por Soporte');
+    await t.scrollUntilVisible(support, 160,
+        scrollable: find.byType(Scrollable).first);
+    await t.pumpAndSettle();
+    await t.tap(support.hitTestable());
+    await t.pumpAndSettle();
+    expect(find.text('Soporte'), findsOneWidget);
+    expect(paths.where((p) => p.startsWith('/caregiver-plan')),
+        ['/caregiver-plan']);
+  });
+
   testWidgets('L6 premium consulta ofertas e historial con datos del servidor',
       (t) async {
     await mount(t, const CaregiverPlanScreen(), (r) {
