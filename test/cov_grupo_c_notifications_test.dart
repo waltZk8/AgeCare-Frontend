@@ -197,6 +197,14 @@ void main() {
           isNull);
     });
 
+    test('avisos clínicos de adulto mayor abren Inicio del círculo', () {
+      for (final view in ['calendar', 'dose_alerts']) {
+        final item = _notice('k', view: view, patient: _patient);
+        item['patient_context'] = {'patient_id': _patient, 'role': 'elder'};
+        expect(noticeDestination(item), '/patients/$_patient');
+      }
+    });
+
     test('sin paciente solo existen destinos globales conocidos', () {
       expect(noticeDestination({'view': 'marketplace'}), '/marketplace');
       expect(noticeDestination({'view': 'account'}), '/invitation');

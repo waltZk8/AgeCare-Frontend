@@ -1,3 +1,5 @@
+import 'package:agecare_app/core/router/app_router.dart';
+import 'package:agecare_app/features/settings/terms_gate.dart';
 import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/reminders/reminder_service.dart';
 import 'package:agecare_app/features/auth/domain/session_user.dart';
@@ -31,14 +33,15 @@ import 'package:agecare_app/features/wearable/wearable_repository.dart';
 import 'wearable_card_test.dart' show FakeRepo;
 
 class NavigationSession extends SessionController {
-  NavigationSession(this.role);
+  NavigationSession(this.role, [this.activeRole]);
   final RoleType role;
+  final StateProvider<RoleType>? activeRole;
   @override
   Future<SessionUser?> build() async => SessionUser(
       id: 'qa',
       fullName: 'QA',
       email: 'qa@example.invalid',
-      profile: role,
+      profile: activeRole == null ? role : ref.watch(activeRole!),
       emailVerified: true);
 }
 
@@ -60,8 +63,11 @@ GoRouter workspaceRouter({String section = 'chat'}) => GoRouter(routes: [
               initialSection: state.uri.queryParameters['section'] ?? section)),
     ]);
 
-Widget workspaceHarness(GoRouter router, RoleType role,
-    {PhotosFake? photos, List<PatientModel>? patients, double? scale}) {
+Widget workspaceHarness(GoRouter? router, RoleType role,
+    {PhotosFake? photos,
+    List<PatientModel>? patients,
+    double? scale,
+    StateProvider<RoleType>? activeRole}) {
   final circles = patients ??
       [
         PatientModel(
@@ -69,7 +75,9 @@ Widget workspaceHarness(GoRouter router, RoleType role,
       ];
   return ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(() => NavigationSession(role)),
+        sessionProvider.overrideWith(() => NavigationSession(role, activeRole)),
+        termsGateProvider.overrideWithValue(
+            const AsyncData<TermsDecision>((pending: false, data: null))),
         for (final patient in circles) ...[
           patientDetailProvider(patient.id).overrideWith((_) async => patient),
           circleOverviewProvider(patient.id).overrideWith((_) async => {}),
@@ -95,15 +103,16 @@ Widget workspaceHarness(GoRouter router, RoleType role,
           return service;
         }),
       ],
-      child: MaterialApp.router(
-        routerConfig: router,
-        builder: scale == null
-            ? null
-            : (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(scale)),
-                child: child!),
-      ));
+      child: Consumer(
+          builder: (context, ref, _) => MaterialApp.router(
+                routerConfig: router ?? ref.watch(routerProvider),
+                builder: scale == null
+                    ? null
+                    : (context, child) => MediaQuery(
+                        data: MediaQuery.of(context)
+                            .copyWith(textScaler: TextScaler.linear(scale)),
+                        child: child!),
+              )));
 }
 
 void main() {
@@ -203,10 +212,60 @@ void main() {
       await t.pumpWidget(workspaceHarness(router, role));
       router.push('/patients/qa');
       await t.pumpAndSettle();
-      expect(find.byType(WearableCard),
-          role == RoleType.elder ? findsOneWidget : findsNothing);
+      final watch = find.byKey(const Key('elder-smart-watch'));
+      expect(watch, role == RoleType.elder ? findsOneWidget : findsNothing);
+      expect(find.byType(WearableCard), findsNothing);
     });
   }
+  testWidgets('cambiar de círculo cierra los datos del reloj anterior',
+      (t) async {
+    final router = workspaceRouter(section: 'home');
+    addTearDown(router.dispose);
+    await t.pumpWidget(workspaceHarness(router, RoleType.elder, patients: [
+      for (final id in ['qa', 'qa-2'])
+        PatientModel(
+            id: id, fullName: id, birthDate: null, role: RoleType.elder),
+    ]));
+    router.go('/patients/qa');
+    await t.pumpAndSettle();
+    final watch = find.byKey(const Key('elder-smart-watch'));
+    await Scrollable.ensureVisible(t.element(watch), alignment: .5);
+    await t.pumpAndSettle();
+    await t.tap(watch.hitTestable());
+    await t.pumpAndSettle();
+    expect(t.widget<WearableCard>(find.byType(WearableCard)).patientId, 'qa');
+    router.go('/patients/qa-2');
+    await t.pumpAndSettle();
+    expect(find.byType(WearableCard), findsNothing);
+    expect(watch, findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('reloj a 320 dp y 200 % cierra su pantalla al cambiar el perfil',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final role = StateProvider((_) => RoleType.elder);
+    final router = workspaceRouter(section: 'home');
+    addTearDown(router.dispose);
+    await t.pumpWidget(
+        workspaceHarness(router, RoleType.elder, scale: 2, activeRole: role));
+    router.go('/patients/qa');
+    await t.pumpAndSettle();
+    final watch = find.byKey(const Key('elder-smart-watch'));
+    final access = ProviderScope.containerOf(t.element(watch), listen: false);
+    expect(t.getSize(watch).height, greaterThanOrEqualTo(64));
+    await Scrollable.ensureVisible(t.element(watch), alignment: .5);
+    await t.pumpAndSettle();
+    await t.tap(watch.hitTestable());
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Reloj inteligente'), findsOneWidget);
+    expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+    access.read(role.notifier).state = RoleType.family;
+    await t.pumpAndSettle();
+    expect(find.byType(WearableCard), findsNothing);
+    expect(t.takeException(), isNull);
+  });
   for (final role in RoleType.values) {
     testWidgets('Salud ofrece alertas y relevo según rol: ${role.name}',
         (t) async {
@@ -465,6 +524,69 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.byType(ChatPanel), findsOneWidget);
+  });
+
+  testWidgets('un enlace Salud del adulto mayor vuelve a Inicio sin montarla',
+      (t) async {
+    final router = workspaceRouter(section: 'home');
+    addTearDown(router.dispose);
+    await t.pumpWidget(workspaceHarness(router, RoleType.elder));
+    router.push('/patients/qa?section=health');
+    await t.pumpAndSettle();
+    expect(find.text('Mis signos'), findsOneWidget);
+    expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
+    expect(find.text('Mis cuidados'), findsNothing);
+    await t.tap(find.byKey(const Key('circle-tab-chat')).hitTestable());
+    await t.pumpAndSettle();
+    router.go('/patients/qa?section=home');
+    await t.pumpAndSettle();
+    router.go('/patients/qa?section=health');
+    await t.pumpAndSettle();
+    expect(find.text('Mis signos'), findsOneWidget);
+    expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets(
+      'el router devuelve al mayor a Inicio desde rutas clínicas directas',
+      (t) async {
+    await t.pumpWidget(workspaceHarness(null, RoleType.elder));
+    final ref = ProviderScope.containerOf(t.element(find.byType(MaterialApp)));
+    final router = ref.read(routerProvider);
+    await t.pumpAndSettle();
+    for (final suffix in [
+      '?section=health',
+      '/documents',
+      '/dose-alerts',
+      '/care-notes',
+      '/assistant'
+    ]) {
+      router.go('/patients/qa$suffix');
+      await t.pumpAndSettle();
+      expect(
+          router.routeInformationProvider.value.uri.toString(), '/patients/qa');
+      expect(find.text('Mis signos'), findsOneWidget);
+      expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
+    }
+  });
+  testWidgets(
+      'un cambio de perfil a mayor descarta la navegación anterior a Salud',
+      (t) async {
+    final role = StateProvider<RoleType>((_) => RoleType.family);
+    final router = workspaceRouter(section: 'home');
+    addTearDown(router.dispose);
+    await t.pumpWidget(
+        workspaceHarness(router, RoleType.family, activeRole: role));
+    router.push('/patients/qa?section=health');
+    await t.pumpAndSettle();
+    expect(find.byType(HealthPanel), findsOneWidget);
+    final box = ProviderScope.containerOf(t.element(find.byType(MaterialApp)));
+    box.read(role.notifier).state = RoleType.elder;
+    await t.pumpAndSettle();
+    expect(find.text('Mis signos'), findsOneWidget);
+    expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
+    box.read(role.notifier).state = RoleType.family;
+    await t.pumpAndSettle();
+    expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
   });
   for (final role in RoleType.values) {
     testWidgets('entrada directa anuncia que Flutter maneja Atrás ${role.name}',

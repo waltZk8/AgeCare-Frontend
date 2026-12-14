@@ -3,6 +3,7 @@ import '../../../../core/theme/section_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../../notifications/help_alarm_screen.dart';
 import '../../../notifications/phone_setup_screen.dart';
+import 'circle_overview.dart';
 
 class ElderHome extends StatelessWidget {
   const ElderHome({
@@ -89,14 +90,6 @@ class ElderHome extends StatelessWidget {
             3,
             SectionTone.agenda,
           ),
-          (
-            'circle-tab-health',
-            'Mis cuidados',
-            'Medicamentos, controles y monitoreo',
-            Icons.favorite_border_rounded,
-            4,
-            SectionTone.health,
-          ),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -153,6 +146,14 @@ class ElderHome extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         welcome,
+        if (patientId != null) ...[
+          const SizedBox(height: 12),
+          ElderVitalsPreview(key: ValueKey(patientId), patientId: patientId!),
+        ],
+        if (wearable != null) ...[
+          const SizedBox(height: 12),
+          wearable!,
+        ],
         if (patientId != null)
           PhoneNoticeSummary(patient: patientId, circleName: name),
         if (phonePush != null) phonePush!,
@@ -251,7 +252,6 @@ class ElderHome extends StatelessWidget {
                               personal,
                               const SizedBox(height: 12),
                               overview,
-                              if (wearable != null) wearable!,
                             ],
                           ),
                         ),
@@ -265,7 +265,6 @@ class ElderHome extends StatelessWidget {
                     shortcuts,
                     const SizedBox(height: 12),
                     overview,
-                    if (wearable != null) wearable!,
                   ],
                 ],
               ),

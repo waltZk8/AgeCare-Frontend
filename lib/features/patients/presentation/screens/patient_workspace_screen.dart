@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'elder_games.dart';
-import '../../../wearable/wearable_card.dart';
+import '../../../wearable/wearable_entry.dart';
 import '../../../news/news_screen.dart';
 import 'elder_home.dart';
 import '../../../../core/network/api_exception.dart';
@@ -53,6 +53,36 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
   final _back = SectionBackController();
   final _history = <(int, int, bool)>[];
   bool _leaving = false;
+  bool get _isElder =>
+      ref.read(sessionProvider).valueOrNull?.profile == RoleType.elder ||
+      ref.read(patientDetailProvider(widget.patientId)).valueOrNull?.role ==
+          RoleType.elder ||
+      ref.read(myPatientsProvider).valueOrNull?.any(
+                (patient) =>
+                    patient.id == widget.patientId &&
+                    patient.role == RoleType.elder,
+              ) ==
+          true;
+
+  int _allowedIndex(int index, bool elder) =>
+      elder && (index == 4 || index == 9) ? 0 : index;
+
+  void _onRoleChanged(RoleType? previous, RoleType? next) {
+    if (previous == null || next == null || previous == next) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _history.clear();
+        _index = 0;
+        _healthSection = 0;
+        _showDoseList = false;
+        _hasDraft = false;
+        _chatDraft = null;
+        _chatTemplate = null;
+      });
+    });
+  }
+
   (int, int, bool) get _location => (
         _index == 3 &&
                 ref
@@ -75,9 +105,9 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       if (_history.isNotEmpty) {
         final previous = _history.removeLast();
         setState(() {
-          _index = previous.$1;
-          _healthSection = previous.$2;
-          _showDoseList = previous.$3;
+          _index = _allowedIndex(previous.$1, _isElder);
+          _healthSection = _index == 4 ? previous.$2 : 0;
+          _showDoseList = _index == 4 && previous.$3;
           _hasDraft = false;
           _chatDraft = null;
           _chatTemplate = null;
@@ -212,6 +242,7 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
     int? healthSection,
     bool showDoseList = false,
   }) async {
+    next = _allowedIndex(next, _isElder);
     final doctor =
         ref.read(patientDetailProvider(widget.patientId)).valueOrNull?.role ==
             RoleType.doctor;
@@ -226,6 +257,10 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
       return;
     }
     if (!await _canLeave() || !mounted) return;
+    if (next != _allowedIndex(next, _isElder)) {
+      await _select(0);
+      return;
+    }
     setState(() {
       _history.remove(target);
       _history.remove(_location);
@@ -349,30 +384,23 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
         ref.watch(myPatientsProvider).valueOrNull ?? const <PatientModel>[];
     final membership =
         circles.where((p) => p.id == widget.patientId).firstOrNull;
-    final memberRole = patient.valueOrNull?.role ?? membership?.role;
+    final memberRole = sessionUser?.profile == RoleType.elder
+        ? RoleType.elder
+        : patient.valueOrNull?.role ?? membership?.role;
     final elder = memberRole == RoleType.elder;
     final doctor = memberRole == RoleType.doctor;
-    ref.listen(patientDetailProvider(widget.patientId), (before, after) {
-      final previous = before?.valueOrNull?.role;
-      final next = after.valueOrNull?.role;
-      if (previous != null && next != null && previous != next) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            setState(() {
-              _history.clear();
-              _index = 0;
-              _hasDraft = false;
-              _chatDraft = null;
-            });
-          }
-        });
-      }
-    });
+    ref.listen<RoleType?>(
+        patientDetailProvider(widget.patientId)
+            .select((value) => value.valueOrNull?.role),
+        _onRoleChanged);
+    ref.listen<RoleType?>(
+        sessionProvider.select((value) => value.valueOrNull?.profile),
+        _onRoleChanged);
     final displayIndex = doctor && const [1, 3, 5, 8].contains(_index)
         ? 4
         : !elder && (_index == 10 || _index == 11)
             ? 0
-            : _index;
+            : _allowedIndex(_index, elder);
     final profile = ref.watch(sessionProvider).valueOrNull?.profile;
     final family = memberRole == RoleType.family;
     final caregiver = memberRole == RoleType.caregiver;
@@ -830,12 +858,10 @@ class _PatientWorkspaceState extends ConsumerState<PatientWorkspaceScreen>
                               ),
                             ],
                           ),
-                        4 => HealthPanel(
+                        4 when !elder => HealthPanel(
                             patientId: widget.patientId,
                             role: memberRole,
-                            medicationReminders: memberRole == RoleType.elder
-                                ? null
-                                : memberRole == RoleType.caregiver,
+                            medicationReminders: caregiver,
                             initialSection: doctor && displayIndex != _index
                                 ? 3
                                 : _healthSection,
@@ -1092,7 +1118,7 @@ class _NavEmoji extends StatelessWidget {
       );
 }
 
-class CircleHome extends StatelessWidget {
+class CircleHome extends ConsumerWidget {
   final String patientId;
   final String name;
   final bool elder;
@@ -1128,7 +1154,7 @@ class CircleHome extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (elder) {
       return ElderHome(
         name: name,
@@ -1137,9 +1163,18 @@ class CircleHome extends StatelessWidget {
         phonePush: const PhonePushSettings(onlyPrompt: true),
         onSelect: onSelect,
         onDraft: onMood,
-        overview: CircleOverview(patientId: patientId),
+        overview: CircleOverview(patientId: patientId, healthAvailable: false),
         wearable: manageWearable
-            ? WearableCard(key: ValueKey(patientId), patientId: patientId)
+            ? WearableEntry(
+                key: ValueKey((
+                  patientId,
+                  ref.watch(sessionProvider.select((session) =>
+                      (session.valueOrNull?.id, session.valueOrNull?.profile)))
+                )),
+                patientId: patientId,
+                onSynchronized: () =>
+                    ref.invalidate(circleVitalsPreviewProvider(patientId)),
+              )
             : null,
       );
     }
@@ -1248,7 +1283,7 @@ class CircleHome extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (family && onVitals != null)
+                if (onVitals != null)
                   CircleVitalsPreview(patientId: patientId, onTap: onVitals!),
                 CircleOverview(
                   patientId: patientId,

@@ -3,14 +3,18 @@ import '../../core/domain/enums.dart';
 import '../auth/presentation/providers/session_provider.dart';
 import '../../core/router/section_back_scope.dart';
 import 'dart:async';
-import '../assistant/ask_about_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/utils/request_id.dart';
+import '../assistant/ask_about_button.dart';
+import 'vitals_dashboard.dart';
+
+export 'vitals_dashboard.dart' show vitalLabel, vitalSourceLabel;
 
 abstract interface class VitalsRepository {
   Future<Map<String, dynamic>> load(
@@ -28,15 +32,31 @@ class ApiVitalsRepository implements VitalsRepository {
   ApiVitalsRepository(this.ref);
   @override
   Future<Map<String, dynamic>> load(
-          String p, bool history, int page, CancelToken c) =>
-      guardApiCall(() async => (await ref
-              .read(apiClientProvider)
-              .dio
-              .get<Map<String, dynamic>>(
-                  '/patients/$p/vitals${history ? '' : '/latest'}',
-                  queryParameters: {'page': page},
-                  cancelToken: c))
-          .data!);
+      String p, bool history, int page, CancelToken c) async {
+    if (!history) {
+      try {
+        return await guardApiCall(() async => (await ref
+                .read(apiClientProvider)
+                .dio
+                .get<Map<String, dynamic>>('/patients/$p/vitals/summary',
+                    queryParameters: {'days': 7},
+                    options: Options(extra: {ApiClient.optionalEndpoint: true}),
+                    cancelToken: c))
+            .data!);
+      } on ApiException catch (error) {
+        if (error.statusCode != 404) rethrow;
+      }
+    }
+    return guardApiCall(() async => (await ref
+            .read(apiClientProvider)
+            .dio
+            .get<Map<String, dynamic>>(
+                '/patients/$p/vitals${history ? '' : '/latest'}',
+                queryParameters: {'page': page},
+                cancelToken: c))
+        .data!);
+  }
+
   @override
   Future<void> ingest(String p, Map<String, dynamic> batch, CancelToken c) =>
       guardApiCall(() async {
@@ -54,28 +74,15 @@ class ApiVitalsRepository implements VitalsRepository {
       });
 }
 
-String vitalLabel(String kind) => switch (kind) {
-      'heart_rate' => 'Ritmo cardíaco',
-      'spo2' => 'Saturación de oxígeno',
-      'steps' => 'Pasos',
-      'sleep' || 'sleep_duration' => 'Sueño',
-      _ => 'Medición ($kind)',
-    };
-
-String vitalSourceLabel(Object? source) => switch (source) {
-      'manual' => 'Origen: entrada manual',
-      'wearable' => 'Origen: reloj',
-      'simulator' => 'Origen: simulador',
-      _ => 'Origen sin informar',
-    };
-
 class VitalsPanel extends ConsumerStatefulWidget {
   final String patientId;
+  final bool isElder;
   final VoidCallback onAccessLost;
   final ValueChanged<bool> onDraftChanged;
   const VitalsPanel(
       {super.key,
       required this.patientId,
+      this.isElder = false,
       required this.onAccessLost,
       required this.onDraftChanged});
   @override
@@ -88,6 +95,7 @@ class _VitalsState extends ConsumerState<VitalsPanel>
   late final VitalsRepository _repo;
   bool _busy = false, _history = false, _canSimulate = false, _lost = false;
   int _page = 1;
+  bool _hasSummary = false;
   Map<String, dynamic>? _data, _pending;
   String? _message;
   @override
@@ -152,6 +160,7 @@ class _VitalsState extends ConsumerState<VitalsPanel>
       if (!mounted) return;
       _data = data;
       if (!_history) {
+        _hasSummary = data['summary'] is Map<String, dynamic>;
         _canSimulate =
             AppConfig.useWearableSimulator && data['can_simulate'] == true;
       }
@@ -229,6 +238,20 @@ class _VitalsState extends ConsumerState<VitalsPanel>
   @override
   Widget build(BuildContext context) {
     final items = (_data?['items'] as List?) ?? [];
+    final summary = _history ? null : _data?['summary'];
+    final hasDashboard = summary is Map<String, dynamic>;
+    final hasSimulatedReadings = hasDashboard &&
+        (items.whereType<Map<String, dynamic>>().any((row) =>
+                row['source'] == 'simulator' &&
+                (!widget.isElder || row['type'] != 'steps')) ||
+            summary.entries.any((entry) {
+              final sign = entry.value;
+              if (sign is! Map<String, dynamic>) return false;
+              if (!widget.isElder) return sign['has_simulated'] == true;
+              if (entry.key != 'steps') return false;
+              final today = vitalSummaryToday(sign);
+              return today?['total'] != null && today?['source'] == 'simulator';
+            }));
     final samplesByType = <(String, String), List<double>>{};
     if (_history) {
       for (final row in items.whereType<Map<String, dynamic>>()) {
@@ -239,12 +262,12 @@ class _VitalsState extends ConsumerState<VitalsPanel>
             unit is String &&
             value is num &&
             value.isFinite) {
-          final series = samplesByType.putIfAbsent((kind, unit), () => []);
+          final series = samplesByType
+              .putIfAbsent((kind, vitalUnit(kind, unit)), () => []);
           if (series.length < 7) series.add(value.toDouble());
         }
       }
     }
-    final local = MaterialLocalizations.of(context);
     final doctor =
         ref.watch(sessionProvider).valueOrNull?.profile == RoleType.doctor;
     return SectionBackHandler(
@@ -254,7 +277,11 @@ class _VitalsState extends ConsumerState<VitalsPanel>
           Row(children: [
             Expanded(
                 child: SectionHeading(
-                    title: doctor ? 'Signos vitales' : 'Monitoreo de prueba',
+                    title: doctor
+                        ? 'Signos vitales'
+                        : hasDashboard
+                            ? 'Monitoreo'
+                            : 'Monitoreo de prueba',
                     icon: Icons.monitor_heart_outlined,
                     tone: SectionTone.health,
                     compact: true)),
@@ -265,12 +292,15 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                 icon: const Icon(Icons.refresh))
           ]),
           Text(
-              items.any((row) =>
-                      row['source'] != null && row['source'] != 'simulator')
-                  ? 'Entradas manuales o de reloj sin validación clínica. Los avisos son orientativos.'
-                  : items.isEmpty && doctor
-                      ? 'Las lecturas que lleguen mostrarán su origen.'
-                      : 'SIMULACIÓN — No hay un wearable real conectado a Spike. Estos datos no describen la salud de una persona ni generan un semáforo clínico.',
+              hasDashboard
+                  ? '${hasSimulatedReadings ? 'SIMULACIÓN — Este panel incluye datos de prueba. ' : ''}'
+                      'Lecturas sin validación clínica. Las referencias generales orientan y no son una indicación médica.'
+                  : items.any((row) =>
+                          row['source'] != null && row['source'] != 'simulator')
+                      ? 'Entradas manuales o de reloj sin validación clínica. Los avisos son orientativos.'
+                      : items.isEmpty && doctor
+                          ? 'Las lecturas que lleguen mostrarán su origen.'
+                          : 'SIMULACIÓN — No hay un wearable real conectado a Spike. Estos datos no describen la salud de una persona ni generan un semáforo clínico.',
               key: const Key('vitals-provenance')),
           Wrap(spacing: 12, children: [
             TextButton(
@@ -288,9 +318,11 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                     : () {
                         _selectHistory(true);
                       },
-                child: Text(doctor
-                    ? 'Historial de signos vitales'
-                    : 'Historial de prueba'))
+                child: Text(_hasSummary
+                    ? 'Historial'
+                    : doctor
+                        ? 'Historial de signos vitales'
+                        : 'Historial de prueba'))
           ]),
           if (_busy) const LinearProgressIndicator(),
           if (_message != null)
@@ -304,13 +336,14 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                 child: Text(_pending == null
                     ? 'Generar muestras de prueba'
                     : 'Reintentar el mismo lote')),
-          if (_data != null && items.isEmpty && !_busy)
+          if (!hasDashboard && _data != null && items.isEmpty && !_busy)
             Text(
                 doctor
                     ? 'Aún no hay lecturas del reloj.'
                     : 'Todavía no hay muestras.',
                 key: const Key('vitals-empty'))
-          else if (doctor &&
+          else if (!hasDashboard &&
+              doctor &&
               _data != null &&
               !items.any((row) => row['source'] == 'wearable'))
             const Text('Aún no hay lecturas del reloj.'),
@@ -322,34 +355,18 @@ class _VitalsState extends ConsumerState<VitalsPanel>
                 unit: unit,
                 values: newestFirst.reversed.toList(),
               ),
+          if (hasDashboard) ...[
+            AskVitalsSummaryButton(patientId: widget.patientId),
+            VitalsDashboard(
+              patientId: widget.patientId,
+              isElder: widget.isElder,
+              summary: summary,
+              items: items.whereType<Map<String, dynamic>>(),
+            ),
+          ],
           for (final raw in items)
-            if (raw is Map<String, dynamic>)
-              Card(
-                  child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(vitalLabel(raw['type'] as String),
-                                style: Theme.of(context).textTheme.titleLarge),
-                            Text('${raw['value']} ${raw['unit']}',
-                                style:
-                                    Theme.of(context).textTheme.headlineSmall),
-                            Text(
-                                '${vitalSourceLabel(raw['source'])}. Sin verificación clínica.'),
-                            if (raw['out_of_range'] == true)
-                              Text('Fuera de rango',
-                                  style: TextStyle(
-                                      color:
-                                          Theme.of(context).colorScheme.error)),
-                            Text(
-                                'Hora del teléfono: ${local.formatFullDate(DateTime.parse(raw['measured_at'] as String).toLocal())} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(raw['measured_at'] as String).toLocal()), alwaysUse24HourFormat: true)}'),
-                            AskAboutButton(
-                                patientId: widget.patientId,
-                                kind: 'vital',
-                                id: raw['reading_id'],
-                                label: vitalLabel(raw['type'] as String))
-                          ]))),
+            if (!hasDashboard && raw is Map<String, dynamic>)
+              VitalReadingCard(reading: raw, patientId: widget.patientId),
           if (_history &&
               _data != null &&
               (_page > 1 || _data!['has_more'] == true))
@@ -399,7 +416,8 @@ class _SampleBars extends StatelessWidget {
             const Text('Muestras de esta página, de izquierda a derecha.'),
             const SizedBox(height: 8),
             Semantics(
-              label: 'Valores en orden de registro: ${values.join(', ')} $unit',
+              label:
+                  'Valores en orden de registro: ${values.map(vitalNumber).join(', ')} $unit',
               excludeSemantics: true,
               child: SizedBox(
                 height: 64,
@@ -411,7 +429,7 @@ class _SampleBars extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
                           child: Tooltip(
-                            message: '$value $unit',
+                            message: '${vitalNumber(value)} $unit',
                             child: Container(
                               height: high == low
                                   ? 36

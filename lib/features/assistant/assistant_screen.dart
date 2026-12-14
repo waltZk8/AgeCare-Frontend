@@ -1,4 +1,5 @@
 import '../../core/diagnostics/usage_events.dart';
+import '../../core/domain/enums.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/section_widgets.dart';
@@ -35,8 +36,13 @@ class AssistantScreen extends ConsumerStatefulWidget {
   final String patientId;
   final bool inSheet;
   final AssistantTopic? about;
+  final String? initialQuestion;
   const AssistantScreen(
-      {super.key, required this.patientId, this.inSheet = false, this.about});
+      {super.key,
+      required this.patientId,
+      this.inSheet = false,
+      this.about,
+      this.initialQuestion});
   @override
   ConsumerState<AssistantScreen> createState() => _AssistantState();
 }
@@ -52,11 +58,13 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   List<String> _sources = [];
   final _scroll = ScrollController();
   String? _conversationId;
+  String? _pendingInitialQuestion;
   AssistantTopic? _about;
   List<Map<String, dynamic>>? _past;
 
   void _clearChat() {
     _conversationId = null;
+    _pendingInitialQuestion = null;
     _about = null;
     _past = null;
     _epoch++;
@@ -78,6 +86,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
   void initState() {
     super.initState();
     _about = widget.about;
+    _pendingInitialQuestion = widget.initialQuestion;
     recordUsageOpen(ref, UsageFeature.aiAssistant);
     WidgetsBinding.instance.addObserver(this);
   }
@@ -100,8 +109,21 @@ class _AssistantState extends ConsumerState<AssistantScreen>
     }
   }
 
+  void _submitInitialQuestion() {
+    final epoch = _epoch;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final question = _pendingInitialQuestion;
+      if (!mounted || epoch != _epoch || question == null || _busy) return;
+      final patient = ref.read(patientDetailProvider(widget.patientId));
+      if (patient.isLoading || patient.hasError || !patient.hasValue) return;
+      _pendingInitialQuestion = null;
+      _question.text = question;
+      _ask();
+    });
+  }
+
   Future<void> _ask() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy || _form.currentState?.validate() != true) return;
     final patient = ref.read(patientDetailProvider(widget.patientId));
     if (patient.isLoading || patient.hasError || !patient.hasValue) return;
     final text = _question.text.trim();
@@ -110,6 +132,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
         .map((m) => Map<String, String>.of(m))
         .toList();
     setState(() {
+      _pendingInitialQuestion = null;
       _busy = true;
       _error = null;
       _messages.add({'role': 'user', 'content': text});
@@ -237,6 +260,12 @@ class _AssistantState extends ConsumerState<AssistantScreen>
       }
     });
     final patient = ref.watch(patientDetailProvider(widget.patientId));
+    if (_pendingInitialQuestion != null &&
+        patient.hasValue &&
+        !patient.isLoading &&
+        !patient.hasError) {
+      _submitInitialQuestion();
+    }
     final background = SectionTone.assistant.background(context);
     final compactTitle = MediaQuery.sizeOf(context).width < 480 &&
         MediaQuery.textScalerOf(context).scale(22) > 30;
@@ -325,13 +354,24 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                       onDeleted: () =>
                                           setState(() => _about = null))),
                             Wrap(spacing: 8, runSpacing: 4, children: [
-                              for (final prompt in const [
-                                '¿Qué medicinas tiene hoy?',
-                                '¿Qué actividades hay hoy?',
-                                '¿Cuándo es el próximo control?',
-                                '¿Se ha saltado alguna medicina?',
-                                'Resume cómo estuvo esta semana',
-                                '¿Cómo invito a un familiar?'
+                              for (final (prompt, clearReference) in [
+                                for (final existing in const [
+                                  '¿Qué medicinas tiene hoy?',
+                                  '¿Qué actividades hay hoy?',
+                                  '¿Cuándo es el próximo control?',
+                                  '¿Se ha saltado alguna medicina?',
+                                  'Resume cómo estuvo esta semana',
+                                  '¿Cómo invito a un familiar?'
+                                ])
+                                  (existing, false),
+                                ('Resumen de hoy', true),
+                                ('Resumen de la semana', true),
+                                (
+                                  p.role == RoleType.elder
+                                      ? '¿Cómo dormí anoche?'
+                                      : '¿Cómo durmió anoche?',
+                                  true
+                                ),
                               ])
                                 ActionChip(
                                     backgroundColor:
@@ -340,6 +380,7 @@ class _AssistantState extends ConsumerState<AssistantScreen>
                                     onPressed: _busy
                                         ? null
                                         : () {
+                                            if (clearReference) _about = null;
                                             _question.text = prompt;
                                             _ask();
                                           }),

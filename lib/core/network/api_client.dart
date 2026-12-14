@@ -8,6 +8,9 @@ import 'api_exception.dart';
 /// Cliente móvil: una sola renovación concurrente y respuestas ligadas a sesión.
 /// Nunca registra cuerpos, contraseñas ni tokens.
 class ApiClient {
+  /// Un 404 en una ruta opcional puede indicar una versión anterior de la API.
+  static const optionalEndpoint = 'optional_endpoint';
+
   final Dio dio;
   final Dio _refreshDio;
   final TokenStorage _tokenStorage;
@@ -94,7 +97,9 @@ class ApiClient {
       },
       onError: (error, handler) async {
         final request = error.requestOptions;
-        if ([403, 404].contains(error.response?.statusCode)) {
+        final status = error.response?.statusCode;
+        if (status == 403 ||
+            status == 404 && request.extra[optionalEndpoint] != true) {
           final match = RegExp(r'^/patients/([^/]+)(?:/|$)')
               .firstMatch(Uri.parse(request.path).path);
           if (match != null && !_circleDenied.isClosed) {

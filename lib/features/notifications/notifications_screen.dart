@@ -76,7 +76,7 @@ bool _helpKey(Object? key) =>
     key is String && RegExp(r'^help:[0-9a-f-]{36}$').hasMatch(key);
 
 /// Only known internal destinations are allowed; server never supplies a URL.
-String? noticeDestination(Map<String, dynamic> item) {
+String? noticeDestination(Map<String, dynamic> item, {RoleType? profile}) {
   final member = item['patient_context'];
   final key = item['key'];
   if (item['help_response'] == true && key is String && _helpKey(key)) {
@@ -98,6 +98,11 @@ String? noticeDestination(Map<String, dynamic> item) {
     final id = context['patient_id'];
     if (id is! String || !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) {
       return null;
+    }
+    if ((profile == RoleType.elder || context['role'] == 'elder') &&
+        const {'calendar', 'dose_alerts', 'care_notes', 'documents', 'vitals'}
+            .contains(item['view'])) {
+      return '/patients/$id';
     }
     if (item['view'] == 'dose_alerts') return '/patients/$id/dose-alerts';
     final section = switch (item['view']) {
@@ -199,7 +204,8 @@ class _NoticesState extends ConsumerState<NotificationsScreen>
       await ref.read(noticesRepositoryProvider).markRead(_busy!, _cancel);
       if (!mounted || user != ref.read(sessionProvider).valueOrNull?.id) return;
       ref.invalidate(noticesFeedProvider);
-      final destination = noticeDestination(item);
+      final destination = noticeDestination(item,
+          profile: ref.read(sessionProvider).valueOrNull?.profile);
       if (destination != null) {
         await context.push(destination);
       }

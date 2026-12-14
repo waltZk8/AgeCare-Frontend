@@ -34,18 +34,47 @@ void main() {
     expect(t.takeException(), isNull);
   });
   Future<void> mount(WidgetTester t, AskAssistant ask,
-      {bool denied = false}) async {
-    await t.pumpWidget(ProviderScope(overrides: [
-      patientDetailProvider('qa').overrideWith((ref) async {
-        if (denied) throw StateError('Denied');
-        return PatientModel(
-            id: 'qa', fullName: 'Persona ficticia', birthDate: DateTime(1950));
-      }),
-      askAssistantProvider.overrideWithValue(ask)
-    ], child: const MaterialApp(home: AssistantScreen(patientId: 'qa'))));
+      {bool denied = false, RoleType? role, String? initialQuestion}) async {
+    await t.pumpWidget(ProviderScope(
+        overrides: [
+          patientDetailProvider('qa').overrideWith((ref) async {
+            if (denied) throw StateError('Denied');
+            return PatientModel(
+                id: 'qa',
+                fullName: 'Persona ficticia',
+                birthDate: DateTime(1950),
+                role: role);
+          }),
+          askAssistantProvider.overrideWithValue(ask)
+        ],
+        child: MaterialApp(
+            home: AssistantScreen(
+                patientId: 'qa', initialQuestion: initialQuestion))));
     await t.pumpAndSettle();
   }
 
+  for (final role in [RoleType.family, RoleType.elder]) {
+    testWidgets('accesos de signos envían la pregunta para ${role.name}',
+        (t) async {
+      final sent = <String>[];
+      await mount(t, (_, body, __) async {
+        sent.add(body['text'] as String);
+        return {'answer': 'Respuesta local'};
+      }, role: role);
+      final sleep = role == RoleType.elder
+          ? '¿Cómo dormí anoche?'
+          : '¿Cómo durmió anoche?';
+      for (final prompt in ['Resumen de hoy', 'Resumen de la semana', sleep]) {
+        final chip = find.widgetWithText(ActionChip, prompt);
+        expect(chip, findsOneWidget);
+        await Scrollable.ensureVisible(t.element(chip), alignment: 0.5);
+        await t.pumpAndSettle();
+        await t.tap(chip.hitTestable());
+        await t.pumpAndSettle();
+      }
+      expect(sent, ['Resumen de hoy', 'Resumen de la semana', sleep]);
+    });
+  }
   testWidgets('el encabezado muestra el aviso breve sin nombrar al proveedor',
       (t) async {
     await mount(t, (p, q, c) async => {});
@@ -68,9 +97,23 @@ void main() {
     await mount(t, (p, q, c) async {
       calls++;
       return {};
-    }, denied: true);
+    }, denied: true, initialQuestion: 'Resumen de signos de hoy');
     expect(find.byKey(const Key('assistant-question')), findsNothing);
     expect(calls, 0);
+  });
+  testWidgets('una apertura automática con asistente no disponible no reenvía',
+      (t) async {
+    var calls = 0;
+    await mount(t, (p, q, c) async {
+      calls++;
+      throw const ApiException(
+          statusCode: 503,
+          code: 'AI_NOT_CONFIGURED',
+          message: 'Asistente no habilitado');
+    }, initialQuestion: 'Resumen de signos de hoy');
+    expect(find.text('Asistente no habilitado'), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(calls, 1);
   });
   testWidgets(
       'pregunta vacía no llama API y servidor no configurado informa sin inventar respuesta',

@@ -26,9 +26,20 @@ class RealSpikeConnector implements SpikeConnector {
   const RealSpikeConnector();
   @override
   bool get available => true;
+  static const backfillDays = 2;
   static const metrics = [
     spike.MetricType.stepsTotal,
     spike.MetricType.heartrate
+  ];
+  static const extendedMetrics = [...metrics, spike.MetricType.spo2];
+  static final sleepConfigs = [
+    spike.SleepConfig(includeMetricTypes: {
+      spike.MetricType.sleepDuration,
+      spike.MetricType.sleepDurationDeep,
+      spike.MetricType.sleepDurationLight,
+      spike.MetricType.sleepDurationRem,
+      spike.MetricType.sleepDurationAwake,
+    }),
   ];
   static const denied = WearableConnectionError(
       'Para vincular el reloj, permite leer los pasos y el pulso en los ajustes de salud.');
@@ -43,8 +54,19 @@ class RealSpikeConnector implements SpikeConnector {
           endUserId: credentials.endUserId);
       try {
         if (defaultTargetPlatform == TargetPlatform.iOS) {
+          if (credentials.includesSleepOxygen) {
+            try {
+              await connection.requestPermissionsFromHealthKitAndBackfill(
+                  metricTypes: extendedMetrics,
+                  sleepConfigs: sleepConfigs,
+                  days: backfillDays);
+              return;
+            } on spike.SpikePermissionsNotGrantedException {
+              // Si faltan permisos ampliados, intenta mantener los datos base.
+            }
+          }
           await connection.requestPermissionsFromHealthKitAndBackfill(
-              metricTypes: metrics, days: 1);
+              metricTypes: metrics, days: backfillDays);
           return;
         }
         final status = await connection.checkHealthConnectAvailability();
@@ -55,16 +77,33 @@ class RealSpikeConnector implements SpikeConnector {
               : 'Instala Health Connect en este teléfono para vincular el reloj.');
         }
         await connection.enableHealthConnectIntegration();
-        final permissions =
+        final basePermissions =
             await connection.getHealthConnectPermissions(metricTypes: metrics);
-        if (permissions.isEmpty ||
-            !await connection.requestPermissionsFromHealthConnect(
-                permissions: permissions)) {
-          throw denied;
-        }
+        if (basePermissions.isEmpty) throw denied;
+        final oxygenPermissions = credentials.includesSleepOxygen
+            ? await connection.getHealthConnectPermissions(
+                metricTypes: [spike.MetricType.spo2])
+            : const <String>[];
+        final sleepPermissions = credentials.includesSleepOxygen
+            ? await connection.getHealthConnectPermissions(
+                sleepConfigs: sleepConfigs)
+            : const <String>[];
+        await connection.requestPermissionsFromHealthConnect(
+            permissions: {
+          ...basePermissions,
+          ...oxygenPermissions,
+          ...sleepPermissions,
+        }.toList());
         final granted = await connection.getGrantedHealthConnectPermissions();
-        if (!permissions.every(granted.contains)) throw denied;
-        await connection.backfill(metricTypes: metrics, days: 1);
+        if (!basePermissions.every(granted.contains)) throw denied;
+        final oxygenAllowed = oxygenPermissions.isNotEmpty &&
+            oxygenPermissions.every(granted.contains);
+        final sleepAllowed = sleepPermissions.isNotEmpty &&
+            sleepPermissions.every(granted.contains);
+        await connection.backfill(
+            metricTypes: oxygenAllowed ? extendedMetrics : metrics,
+            sleepConfigs: sleepAllowed ? sleepConfigs : null,
+            days: backfillDays);
       } finally {
         await connection.close();
       }

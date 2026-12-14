@@ -1,4 +1,4 @@
 <resources>
     <string name="health_privacy_title">Privacidad de los datos del reloj</string>
-    <string name="health_privacy_notice">AgeCare solicita acceso de lectura a tus pasos y tu frecuencia cardíaca. Al vincular el reloj, Spike recibe los datos recientes de Health Connect para que AgeCare incorpore las lecturas correspondientes a la ficha seleccionada. Usa el teléfono que recibe los datos de esa persona.\n\nPuedes retirar estos permisos en Health Connect y revocar el consentimiento en la tarjeta Conectar reloj de AgeCare. Al revocarlo, AgeCare deja de incorporar nuevas lecturas. Las lecturas ya incorporadas se conservan.</string>
+    <string name="health_privacy_notice">AgeCare lee tus pasos y tu frecuencia cardíaca desde Health Connect y los comparte con Spike para la ficha vinculada. Solo solicita sueño y saturación de oxígeno si los autorizas por separado en «Reloj inteligente».\n\nPuedes retirar los permisos en Health Connect o revocar tu consentimiento en «Reloj inteligente». Al revocarlo se detienen las nuevas lecturas y se conservan las anteriores.</string>
 </resources>

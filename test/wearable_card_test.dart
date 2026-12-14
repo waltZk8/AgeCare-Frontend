@@ -6,13 +6,18 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spike_flutter_sdk/spike_flutter_sdk.dart' as spike;
 
 class FakeRepo implements WearableRepository {
   WearableStatus value = const WearableStatus(LinkState.notLinked, false);
   ApiException? statusError, grantError;
   final calls = <String>[];
+  int statusChecks = 0;
+  WearableSyncResult? syncResult;
+  ApiException? syncError;
   @override
   Future<WearableStatus> status() async {
+    statusChecks++;
     if (statusError != null) throw statusError!;
     return value;
   }
@@ -28,13 +33,31 @@ class FakeRepo implements WearableRepository {
   @override
   Future<void> link() async {
     calls.add('link');
-    value = const WearableStatus(LinkState.pending, true);
+    value = value.withState(LinkState.pending);
+  }
+
+  @override
+  Future<String> grantExtended(String version) async {
+    calls.add('extended-consent:$version');
+    value = WearableStatus(value.state, true,
+        extendedPolicyVersion: version, extendedConsent: true);
+    return version;
   }
 
   @override
   Future<SpikeCredentials> connection() async {
     calls.add('connection');
-    return const SpikeCredentials(42, 'opaque', 'fixture');
+    return SpikeCredentials(42, 'opaque', 'fixture',
+        includesSleepOxygen: value.extendedConsent);
+  }
+
+  @override
+  Future<WearableSyncResult> sync() async {
+    calls.add('sync');
+    if (syncError != null) throw syncError!;
+    final result = syncResult ?? (status: value.state, inserted: 0);
+    value = value.withState(result.status);
+    return result;
   }
 
   @override
@@ -57,6 +80,24 @@ class FakeConnector implements SpikeConnector {
 }
 
 void main() {
+  test('el backfill de sueño incluye la noche anterior', () {
+    expect(RealSpikeConnector.backfillDays, greaterThanOrEqualTo(2));
+  });
+
+  test(
+      'el conector mantiene los tipos base y declara sueño y oxígeno ampliados',
+      () {
+    expect(RealSpikeConnector.metrics,
+        [spike.MetricType.stepsTotal, spike.MetricType.heartrate]);
+    expect(RealSpikeConnector.extendedMetrics, contains(spike.MetricType.spo2));
+    expect(RealSpikeConnector.sleepConfigs.single.includeMetricTypes, {
+      spike.MetricType.sleepDuration,
+      spike.MetricType.sleepDurationDeep,
+      spike.MetricType.sleepDurationLight,
+      spike.MetricType.sleepDurationRem,
+      spike.MetricType.sleepDurationAwake,
+    });
+  });
   test(
       'repositorio solicita la firma del usuario por POST y valida el contrato',
       () async {
@@ -79,9 +120,27 @@ void main() {
     expect(credentials.signature, signature);
     expect(credentials.applicationId, 42);
     expect(credentials.endUserId, 'opaque');
+    expect(credentials.includesSleepOxygen, isFalse);
+    payload['includes_sleep_oxygen'] = true;
+    expect((await repo.connection()).includesSleepOxygen, isTrue);
     payload['signature'] = '';
     await expectLater(repo.connection(), throwsFormatException);
   });
+  test('repositorio sincroniza por POST y valida el resultado', () async {
+    final dio = Dio();
+    addTearDown(() => dio.close(force: true));
+    final payload = <String, dynamic>{'status': 'active', 'inserted': 2};
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      expect(options.method, 'POST');
+      expect(options.path, '/patients/patient/wearable/sync');
+      handler.resolve(Response(requestOptions: options, data: payload));
+    }));
+    final repo = ApiWearableRepository(dio, 'patient', CancelToken());
+    expect(await repo.sync(), (status: LinkState.active, inserted: 2));
+    payload['inserted'] = -1;
+    await expectLater(repo.sync(), throwsFormatException);
+  });
+
   late FakeRepo repo;
   late FakeConnector connector;
   setUp(() {
@@ -110,7 +169,7 @@ void main() {
 
   Future<void> tap(WidgetTester t, String text) async {
     await t.ensureVisible(find.text(text));
-    await t.tap(find.text(text));
+    await t.tap(find.text(text), warnIfMissed: true);
     await t.pumpAndSettle();
   }
 
@@ -119,16 +178,46 @@ void main() {
     await tap(t, 'Autorizar el uso de estos datos');
     expect(find.text('Política aceptada: test-v2'), findsOneWidget);
     await tap(t, 'Vincular reloj');
-    expect(repo.calls, ['grant', 'link', 'connection']);
+    expect(repo.calls, ['grant', 'link', 'connection', 'sync']);
     expect(connector.received?.endUserId, 'opaque');
     expect(connector.received?.applicationId, 42);
     expect(connector.received?.signature, 'fixture');
     expect(find.text('Pendiente de confirmación'), findsOneWidget);
-    repo.value = const WearableStatus(LinkState.active, true);
-    await tap(t, 'Actualizar estado del reloj');
-    expect(find.text('Reloj conectado'), findsOneWidget);
+    expect(
+        find
+            .text('Todavía no hay lecturas nuevas. Prueba en unos minutos.')
+            .hitTestable(),
+        findsOneWidget);
+    repo.syncResult = (status: LinkState.active, inserted: 2);
     await tap(t, 'Sincronizar lecturas');
-    expect(repo.calls, ['grant', 'link', 'connection', 'connection']);
+    expect(repo.calls, ['grant', 'link', 'connection', 'sync', 'sync']);
+    expect(find.text('Reloj conectado'), findsOneWidget);
+    expect(find.text('Se guardaron 2 lecturas nuevas.').hitTestable(),
+        findsOneWidget);
+    await tap(t, 'Sincronizar lecturas');
+    expect(repo.calls,
+        ['grant', 'link', 'connection', 'sync', 'sync', 'connection', 'sync']);
+  });
+
+  testWidgets(
+      'la autorización adicional es explícita y no reinicia la vinculación',
+      (t) async {
+    repo.value = const WearableStatus(LinkState.active, true,
+        extendedPolicyVersion: 'sleep-v2');
+    await show(t);
+    await tap(t, 'Sincronizar lecturas');
+    expect(connector.received?.includesSleepOxygen, isFalse);
+    await tap(t, 'Autorizar sueño y oxígeno');
+    expect(repo.calls, ['connection', 'sync', 'extended-consent:sleep-v2']);
+    await tap(t, 'Sincronizar lecturas');
+    expect(connector.received?.includesSleepOxygen, isTrue);
+    expect(repo.calls, [
+      'connection',
+      'sync',
+      'extended-consent:sleep-v2',
+      'connection',
+      'sync'
+    ]);
   });
   testWidgets('permiso denegado permite recuperar el estado pendiente',
       (t) async {
@@ -137,9 +226,47 @@ void main() {
     await show(t);
     await tap(t, 'Retomar vinculación');
     expect(find.text(RealSpikeConnector.denied.message), findsOneWidget);
+    expect(repo.calls, ['link', 'connection']);
     expect(find.text('Reloj conectado'), findsNothing);
     await tap(t, 'Actualizar estado del reloj');
     expect(find.text('Retomar vinculación'), findsOneWidget);
+  });
+  testWidgets(
+      'al sincronizar una vinculación pendiente con autorización ampliada pide permisos',
+      (t) async {
+    repo.value = const WearableStatus(LinkState.pending, true,
+        extendedPolicyVersion: 'sleep-v2');
+    await show(t);
+    await tap(t, 'Autorizar sueño y oxígeno');
+    await tap(t, 'Sincronizar lecturas');
+    expect(connector.received?.includesSleepOxygen, isTrue);
+    expect(
+        repo.calls,
+        containsAllInOrder(
+            ['extended-consent:sleep-v2', 'connection', 'sync']));
+  });
+  testWidgets('un fallo de Spike queda visible y permite consultar de nuevo',
+      (t) async {
+    repo.value = const WearableStatus(LinkState.pending, true);
+    repo.syncError = const ApiException(
+      statusCode: 502,
+      code: 'PROVIDER_RESPONSE_INVALID',
+      message: '',
+    );
+    await show(t);
+    await tap(t, 'Sincronizar lecturas');
+    expect(
+      find
+          .text('No pudimos sincronizar las lecturas. Prueba en unos minutos.')
+          .hitTestable(),
+      findsOneWidget,
+    );
+    repo.syncError = null;
+    repo.syncResult = (status: LinkState.active, inserted: 1);
+    await tap(t, 'Sincronizar lecturas');
+    expect(
+        find.text('Se guardó 1 lectura nueva.').hitTestable(), findsOneWidget);
+    expect(repo.calls, ['sync', 'sync']);
   });
   for (final size in [const Size(320, 640), const Size(768, 1024)]) {
     testWidgets('consentimiento con texto al 200 % en $size', (t) async {
@@ -163,6 +290,19 @@ void main() {
     expect(find.text('Función aún no habilitada'), findsOneWidget);
     expect(repo.calls, isEmpty);
   });
+  testWidgets('sesión vencida al sincronizar indica volver a ingresar',
+      (t) async {
+    repo.value = const WearableStatus(LinkState.active, true);
+    repo.syncError =
+        const ApiException(statusCode: 401, code: 'UNAUTHORIZED', message: '');
+    await show(t);
+    await tap(t, 'Sincronizar lecturas');
+    expect(
+        find.text('Tu sesión venció. Vuelve a iniciar sesión.').hitTestable(),
+        findsOneWidget);
+    expect(find.text('Sincronizar lecturas'), findsNothing);
+  });
+
   testWidgets('acceso denegado', (t) async {
     repo.statusError =
         const ApiException(statusCode: 403, code: 'FORBIDDEN', message: '');

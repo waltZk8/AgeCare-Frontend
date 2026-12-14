@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Con tu permiso, AgeCare comparte con Spike los pasos y el pulso de Salud para incorporarlos a la ficha vinculada.</string>
+	<string>Con tu permiso, AgeCare comparte con Spike tus pasos y tu frecuencia cardíaca para la ficha vinculada. Solo solicita sueño y saturación de oxígeno si los autorizas por separado en «Reloj inteligente».</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Grabar una nota de voz o dictar un mensaje que tú decidas enviar a tu círculo de cuidado.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

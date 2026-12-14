@@ -84,6 +84,26 @@ final routerProvider = Provider<GoRouter>((ref) {
           ref.read(archivedPatientIdsProvider).contains(patientId)) {
         return '/shell?circles=1';
       }
+      final clinical = const {
+        'assistant',
+        'documents',
+        'care-notes',
+        'dose-alerts'
+      };
+      if (patientId != null &&
+          path.startsWith('/patients/') &&
+          (route.uri.queryParameters['section'] == 'health' ||
+              (route.uri.pathSegments.length > 2 &&
+                  clinical.contains(route.uri.pathSegments.last)))) {
+        final elder = user.profile == RoleType.elder ||
+            ref.read(myPatientsProvider).valueOrNull?.any(
+                      (patient) =>
+                          patient.id == patientId &&
+                          patient.role == RoleType.elder,
+                    ) ==
+                true;
+        if (elder) return '/patients/${Uri.encodeComponent(patientId)}';
+      }
       if (path == '/patients/create' &&
           (user.profile != RoleType.family ||
               ref.read(myPatientsProvider).valueOrNull?.isNotEmpty == true)) {

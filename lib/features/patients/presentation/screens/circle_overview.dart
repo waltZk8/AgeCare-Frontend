@@ -6,8 +6,10 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../assistant/ask_about_button.dart';
 import '../../../auth/presentation/providers/session_provider.dart';
-import '../../../vitals/vitals_panel.dart';
+import '../../../vitals/vitals_panel.dart' show vitalsRepositoryProvider;
+import '../../../vitals/vitals_dashboard.dart';
 
 final circleOverviewProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) async {
@@ -34,6 +36,9 @@ final circleVitalsPreviewProvider = FutureProvider.autoDispose
   return ref.watch(vitalsRepositoryProvider).load(id, false, 1, cancel);
 });
 
+Iterable<Map<String, dynamic>> _vitalItems(Map<String, dynamic> data) =>
+    (data['items'] as List? ?? []).whereType<Map<String, dynamic>>();
+
 class CircleVitalsPreview extends ConsumerWidget {
   final String patientId;
   final VoidCallback onTap;
@@ -47,156 +52,170 @@ class CircleVitalsPreview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final result = ref.watch(circleVitalsPreviewProvider(patientId));
-    final theme = Theme.of(context);
-    if (doctor) return _doctorPreview(context, ref, result);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: doctor ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Expanded(
-                    child: Text('Monitoreo de prueba',
-                        style: theme.textTheme.titleMedium)),
-                const Icon(Icons.chevron_right),
-              ]),
-              Text(((result.valueOrNull?['items'] as List?) ?? []).any((row) =>
-                      row is Map &&
-                      (row['source'] == 'manual' ||
-                          row['source'] == 'wearable'))
-                  ? 'Entrada sin verificar · Sin interpretación clínica'
-                  : 'SIMULACIÓN · Sin interpretación clínica'),
-              const SizedBox(height: 8),
-              result.when(
-                skipLoadingOnRefresh: false,
-                skipLoadingOnReload: false,
-                loading: () => const LinearProgressIndicator(),
-                error: (_, __) =>
-                    const Text('No se pudo consultar el monitoreo.'),
-                data: (data) {
-                  final items = (data['items'] as List? ?? []).whereType<Map>();
-                  if (items.isEmpty) {
-                    return const Text('Sin muestras de prueba.');
-                  }
-                  return Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Últimos signos vitales',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            result.when(
+              skipLoadingOnRefresh: false,
+              skipLoadingOnReload: false,
+              loading: () => const LinearProgressIndicator(),
+              error: (_, __) =>
+                  const Text('No pudimos consultar los signos vitales.'),
+              data: (data) {
+                final items = _vitalItems(data);
+                final summary = data['summary'] as Map<String, dynamic>?;
+                final stepsSummary = summary == null
+                    ? null
+                    : (summary['steps'] as Map?) ?? const {};
+                final stepsDay = vitalSummaryToday(stepsSummary);
+                final stepsSource =
+                    stepsDay?['total'] == null ? null : stepsDay?['source'];
+                final sources = {
+                  for (final item in items)
+                    item['type'] == 'steps' && stepsSummary != null
+                        ? stepsSource
+                        : item['source'],
+                };
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (kind, label) in const [
-                        ('heart_rate', 'Ritmo cardíaco'),
-                        ('spo2', 'SpO₂'),
-                      ])
-                        _metric(
-                            context,
-                            label,
-                            items
-                                .where((item) => item['type'] == kind)
-                                .firstOrNull),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _doctorPreview(BuildContext context, WidgetRef ref,
-      AsyncValue<Map<String, dynamic>> result) {
-    final local = MaterialLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Últimos signos vitales',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          result.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (_, __) =>
-                const Text('No pudimos consultar los signos vitales.'),
-            data: (data) {
-              final items = (data['items'] as List? ?? []).whereType<Map>();
-              return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!items.any((item) => item['source'] == 'wearable'))
-                      const Text('Aún no hay lecturas del reloj.'),
-                    for (final item in items)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                  '${vitalLabel(item['type'].toString())}: ${item['value']} ${item['unit']}',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium),
-                              Text(vitalSourceLabel(item['source'])),
-                              if (DateTime.tryParse(
-                                      item['measured_at'].toString())
-                                  case final measured?)
-                                Text(
-                                    '${local.formatCompactDate(measured.toLocal())} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(measured.toLocal()), alwaysUse24HourFormat: true)}'),
-                              if (item['out_of_range'] == true)
-                                Text('Fuera de rango',
-                                    style: TextStyle(color: colors.error)),
-                            ]),
-                      ),
-                  ]);
-            },
-          ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
-              onPressed: () =>
-                  ref.invalidate(circleVitalsPreviewProvider(patientId)),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Actualizar signos'),
+                      if (sources.contains('simulator'))
+                        const Text('SIMULACIÓN · Sin interpretación clínica'),
+                      if (doctor &&
+                          !sources.contains('wearable') &&
+                          !items.any((item) => item['source'] == 'wearable'))
+                        const Text('Aún no hay lecturas del reloj.')
+                      else if (items.isEmpty)
+                        const Text('Todavía no hay lecturas.'),
+                      VitalCardGrid(cards: [
+                        for (final item in items)
+                          VitalReadingCard(
+                            reading: item,
+                            preview: true,
+                            stepsSummary:
+                                item['type'] == 'steps' ? stepsSummary : null,
+                            configuredThreshold: summary == null
+                                ? null
+                                : (summary[item['type']] as Map?)?['threshold']
+                                    is Map,
+                          ),
+                      ]),
+                    ]);
+              },
             ),
-            TextButton(
-                onPressed: onTap,
-                child: const Text('Ver monitoreo e historial')),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ref.invalidate(circleVitalsPreviewProvider(patientId)),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Actualizar signos'),
+              ),
+              TextButton(
+                  onPressed: onTap,
+                  child: const Text('Ver monitoreo e historial')),
+            ]),
           ]),
-        ]),
+        ),
       ),
     );
   }
+}
 
-  Widget _metric(BuildContext context, String label, Map? item) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label),
-              Text(
-                  item == null
-                      ? 'Sin muestra'
-                      : '${item['value']} ${item['unit']}',
-                  style: Theme.of(context).textTheme.titleMedium),
-            ],
-          ),
-        ),
-      );
+class ElderVitalsPreview extends ConsumerStatefulWidget {
+  const ElderVitalsPreview({super.key, required this.patientId});
+  final String patientId;
+
+  @override
+  ConsumerState<ElderVitalsPreview> createState() => _ElderVitalsPreviewState();
+}
+
+class _ElderVitalsPreviewState extends ConsumerState<ElderVitalsPreview>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _refresh() =>
+      ref.invalidate(circleVitalsPreviewProvider(widget.patientId));
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = ref.watch(circleVitalsPreviewProvider(widget.patientId));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(
+          header: true,
+          child: Text('Mis signos',
+              style: Theme.of(context).textTheme.titleLarge)),
+      result.when(
+        skipLoadingOnReload: false,
+        loading: () => const LinearProgressIndicator(),
+        error: (_, __) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('No pudimos cargar tus signos.'),
+          TextButton(onPressed: _refresh, child: const Text('Reintentar')),
+        ]),
+        data: (data) {
+          final items = _vitalItems(data);
+          final summary = data['summary'] as Map<String, dynamic>?;
+          final today = vitalSummaryToday(summary?['steps'] as Map?);
+          final simulated = items.any((row) =>
+                  row['source'] == 'simulator' &&
+                  (summary == null || row['type'] != 'steps')) ||
+              today?['source'] == 'simulator' && today?['total'] != null;
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (simulated)
+                  const Text('SIMULACIÓN — Incluye datos de prueba.'),
+                const Text(
+                    'Sin validación clínica. Las referencias no son indicaciones médicas.'),
+                AskVitalsSummaryButton(patientId: widget.patientId),
+                VitalsDashboard(
+                  patientId: widget.patientId,
+                  isElder: true,
+                  atHome: true,
+                  legacy: summary == null,
+                  summary: summary ?? const {},
+                  items: items,
+                ),
+              ]);
+        },
+      ),
+    ]);
+  }
 }
 
 class CircleOverview extends ConsumerWidget {
   final String patientId;
   final VoidCallback? onMedication;
-  const CircleOverview({super.key, required this.patientId, this.onMedication});
+  final bool healthAvailable;
+  const CircleOverview(
+      {super.key,
+      required this.patientId,
+      this.onMedication,
+      this.healthAvailable = true});
   @override
   Widget build(BuildContext context, WidgetRef ref) => !AppConfig
           .hasMobileApiExtensions
@@ -292,10 +311,13 @@ class CircleOverview extends ConsumerWidget {
                             Text(
                                 '${dose['time']} · ${dose['name']} · ${dose['dose']}'),
                           ],
-                          const Text(
-                              'Revisa el plan y los horarios en Salud. El resumen no sustituye la indicación registrada.'),
+                          Text(healthAvailable
+                              ? 'Revisa el plan y los horarios en Salud. El resumen no sustituye la indicación registrada.'
+                              : 'El resumen no sustituye la indicación registrada.'),
                           if (data['more_doses'] == true)
-                            const Text('Hay más tomas en Salud.'),
+                            Text(healthAvailable
+                                ? 'Hay más tomas en Salud.'
+                                : 'Hay más tomas programadas.'),
                           if (onMedication != null)
                             TextButton.icon(
                               onPressed: onMedication,

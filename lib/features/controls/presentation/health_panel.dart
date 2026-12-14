@@ -78,8 +78,10 @@ class _HealthState extends State<HealthPanel> {
         final compact = constraints.maxWidth < 480;
         void documents() =>
             context.push('/patients/${widget.patientId}/documents');
-        final shortLandscape = constraints.maxHeight < 260 &&
-            constraints.maxWidth > constraints.maxHeight;
+        final largeTabs = MediaQuery.textScalerOf(context).scale(14) >= 21;
+        final shortLandscape = constraints.maxWidth > constraints.maxHeight &&
+            (constraints.maxHeight < 260 ||
+                largeTabs && constraints.maxHeight < 420);
         final actions = <Widget>[
           for (final (index, key, label, icon) in const [
             (0, 'health-controls', 'Controles', Icons.assignment_outlined),
@@ -176,7 +178,9 @@ class _HealthState extends State<HealthPanel> {
           Expanded(
               child: section == 3
                   ? VitalsPanel(
+                      key: ValueKey(widget.patientId),
                       patientId: widget.patientId,
+                      isElder: widget.role == RoleType.elder,
                       onAccessLost: widget.onAccessLost,
                       onDraftChanged: (v) {
                         dirty = v;

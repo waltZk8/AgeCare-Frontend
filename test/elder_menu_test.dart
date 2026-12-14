@@ -5,17 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agecare_app/core/domain/enums.dart';
 import 'package:agecare_app/core/theme/app_theme.dart';
+import 'package:agecare_app/core/utils/care_urgency.dart';
 import 'package:agecare_app/features/auth/domain/session_user.dart';
 import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
 import 'package:agecare_app/features/news/news_screen.dart';
 import 'package:agecare_app/features/notifications/notifications_screen.dart';
+import 'package:agecare_app/features/wearable/spike_connector.dart';
 import 'package:agecare_app/features/patients/domain/patient_model.dart';
 import 'package:agecare_app/features/patients/presentation/providers/patients_providers.dart';
 import 'package:agecare_app/features/patients/presentation/screens/patient_workspace_screen.dart';
 import 'package:agecare_app/features/patients/presentation/screens/circle_overview.dart';
 import 'package:agecare_app/features/patients/presentation/screens/elder_home.dart';
 import 'package:agecare_app/features/wearable/wearable_repository.dart';
-import 'wearable_card_test.dart' show FakeRepo;
+import 'wearable_card_test.dart' show FakeRepo, FakeConnector;
 import 'package:agecare_app/main.dart' show MinimumTextScaler;
 
 const _navigationScales = [1.0, 1.15, 1.3, 2.0];
@@ -128,6 +130,7 @@ void main() {
   });
 
   for (final size in [
+    const Size(320, 640),
     const Size(360, 740),
     const Size(800, 1280),
     const Size(1280, 800)
@@ -197,6 +200,159 @@ void main() {
     });
   }
 
+  for (final doctor in [false, true]) {
+    testWidgets('Vista previa usa el total diario de pasos (médico: $doctor)',
+        (t) async {
+      final today = santiagoCivilTime(DateTime.now());
+      final day = DateTime.utc(today.year, today.month, today.day)
+          .toIso8601String()
+          .split('T')
+          .first;
+      final last = DateTime.utc(today.year, today.month, today.day, 12, 30)
+          .subtract(today.timeZoneOffset);
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          circleVitalsPreviewProvider('qa').overrideWith((_) async => {
+                'items': [
+                  {
+                    'type': 'steps',
+                    'value': 1200,
+                    'unit': 'pasos',
+                    'source': 'manual',
+                    'measured_at': last
+                        .subtract(const Duration(days: 1))
+                        .toIso8601String(),
+                  },
+                ],
+                'summary': {
+                  'steps': {
+                    'days': [
+                      {
+                        'date': day,
+                        'total': 3600,
+                        'source': 'wearable',
+                        'complete': true
+                      },
+                    ],
+                    'today_samples': [
+                      for (final at in [
+                        last.subtract(const Duration(minutes: 15)),
+                        last
+                      ])
+                        {'value': 1200, 'measured_at': at.toIso8601String()},
+                    ],
+                  },
+                },
+              }),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: CircleVitalsPreview(
+                    patientId: 'qa', doctor: doctor, onTap: () {}))),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('3600 pasos hoy', findRichText: true), findsOneWidget);
+      expect(find.textContaining('1200', findRichText: true), findsNothing);
+      expect(find.textContaining('Origen: reloj'), findsOneWidget);
+      expect(find.text('Medido hoy 12:30'), findsOneWidget);
+      expect(find.text('Aún no hay lecturas del reloj.'), findsNothing);
+    });
+  }
+
+  testWidgets('La vista previa distingue un total del día anterior', (t) async {
+    final civil = santiagoCivilTime(DateTime.now());
+    final yesterday = DateTime.utc(civil.year, civil.month, civil.day - 1)
+        .toIso8601String()
+        .split('T')
+        .first;
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        circleVitalsPreviewProvider('qa').overrideWith((_) async => {
+              'items': [
+                {
+                  'type': 'steps',
+                  'value': 1200,
+                  'unit': 'pasos',
+                  'source': 'wearable'
+                },
+              ],
+              'summary': {
+                'steps': {
+                  'days': [
+                    {
+                      'date': yesterday,
+                      'total': 3600,
+                      'source': 'wearable',
+                      'complete': true
+                    },
+                  ]
+                },
+              },
+            }),
+      ],
+      child: MaterialApp(
+          home: Scaffold(
+              body: CircleVitalsPreview(
+        patientId: 'qa',
+        doctor: true,
+        onTap: () {},
+      ))),
+    ));
+    await t.pumpAndSettle();
+    expect(find.textContaining('3600', findRichText: true), findsNothing);
+    expect(find.textContaining('1200', findRichText: true), findsNothing);
+    expect(find.textContaining('no hay datos'), findsOneWidget);
+    expect(find.text('Aún no hay lecturas del reloj.'), findsNothing);
+  });
+
+  for (final complete in [true, false, null]) {
+    testWidgets('Vista previa sin total de pasos (datos completos: $complete)',
+        (t) async {
+      final today = santiagoCivilTime(DateTime.now());
+      final day = DateTime.utc(today.year, today.month, today.day)
+          .toIso8601String()
+          .split('T')
+          .first;
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          circleVitalsPreviewProvider('qa').overrideWith((_) async => {
+                'items': [
+                  {
+                    'type': 'steps',
+                    'value': 1200,
+                    'unit': 'pasos',
+                    'source': 'manual'
+                  },
+                ],
+                if (complete != null)
+                  'summary': {
+                    'steps': {
+                      'days': [
+                        {'date': day, 'total': null, 'complete': complete},
+                      ],
+                    },
+                  },
+              }),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: CircleVitalsPreview(patientId: 'qa', onTap: () {}))),
+      ));
+      await t.pumpAndSettle();
+      if (complete == null) {
+        expect(find.text('1200 pasos', findRichText: true), findsOneWidget);
+        expect(find.textContaining('Origen: entrada manual'), findsOneWidget);
+      } else {
+        expect(find.textContaining('1200', findRichText: true), findsNothing);
+        expect(find.textContaining('Origen: entrada manual'), findsNothing);
+        expect(
+            find.text(
+                complete ? 'Todavía no hay datos' : 'Total no disponible'),
+            findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('Familiar muestra resumen autorizado y monitoreo como simulación',
       (t) async {
     await t.pumpWidget(ProviderScope(
@@ -213,7 +369,14 @@ void main() {
             }),
         circleVitalsPreviewProvider('qa').overrideWith((_) async => {
               'items': [
-                {'type': 'heart_rate', 'value': 72, 'unit': 'bpm'}
+                {
+                  'type': 'heart_rate',
+                  'value': 72.0,
+                  'unit': 'bpm',
+                  'source': 'simulator',
+                  'measured_at': '2026-12-10T14:00:00Z',
+                  'out_of_range': true
+                }
               ],
             }),
       ],
@@ -234,8 +397,158 @@ void main() {
     expect(find.text('Avisos sin leer: 2'), findsOneWidget);
     expect(
         find.text('SIMULACIÓN · Sin interpretación clínica'), findsOneWidget);
-    expect(find.text('72 bpm'), findsOneWidget);
+    expect(find.text('Últimos signos vitales'), findsOneWidget);
+    expect(find.text('72 lpm'), findsOneWidget);
+    expect(find.text('Fuera de rango'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.text('Actualizar signos'), findsOneWidget);
     expect(find.textContaining('Ejemplo QA'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Inicio mayor usa los signos de respaldo y actualiza al volver y sincronizar',
+      (t) async {
+    var loads = 0;
+    final fake = FakeRepo()
+      ..value = const WearableStatus(LinkState.active, true);
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        circleOverviewProvider('qa').overrideWith((_) async => {}),
+        circleVitalsPreviewProvider('qa').overrideWith((_) async {
+          loads++;
+          return {
+            'items': [
+              {
+                'type': 'heart_rate',
+                'value': 70.0 + loads,
+                'unit': 'bpm',
+                'source': 'simulator',
+                'measured_at': '2026-12-10T14:00:00Z',
+                'out_of_range': true
+              },
+            ]
+          };
+        }),
+        wearableRepositoryProvider('qa').overrideWithValue(fake),
+        spikeConnectorProvider.overrideWithValue(FakeConnector()),
+      ],
+      child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+              body: CircleHome(
+            patientId: 'qa',
+            name: 'Elena',
+            elder: true,
+            showCaregivers: false,
+            onSelect: (_) {},
+            manageWearable: true,
+            onMood: (_) {},
+          ))),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('Mis signos'), findsOneWidget);
+    expect(find.text('71'), findsOneWidget);
+    expect(find.text('Fuera de rango'), findsOneWidget);
+    expect(find.textContaining('SIMULACIÓN'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Mis signos')).dy,
+        greaterThan(t.getTopLeft(find.text('¡Hola, Elena!')).dy));
+    final watch = find.byKey(const Key('elder-smart-watch'));
+    expect(watch, findsOneWidget);
+    expect(find.text('Reloj inteligente'), findsOneWidget);
+    expect(find.text('Sincronizar lecturas'), findsNothing);
+    expect(fake.statusChecks, 1);
+    expect(t.getTopLeft(watch).dy,
+        greaterThan(t.getTopLeft(find.text('Mis signos')).dy));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.text('72'), findsOneWidget);
+    await t.ensureVisible(watch);
+    await t.tap(watch.hitTestable());
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Reloj inteligente'), findsOneWidget);
+    expect(fake.statusChecks, 1);
+    await t.ensureVisible(find.text('Sincronizar lecturas'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sincronizar lecturas').hitTestable());
+    await t.pumpAndSettle();
+    expect(fake.calls, contains('sync'));
+    expect(fake.calls.where((call) => call == 'sync'), hasLength(1));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Reloj inteligente'), findsNothing);
+    expect(find.text('73'), findsOneWidget);
+    expect(loads, 3);
+  });
+
+  testWidgets('Mis signos permite reintentar y usa dos columnas si hay espacio',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(411, 860));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    var fail = true;
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        circleVitalsPreviewProvider('qa').overrideWith((_) async {
+          if (fail) throw StateError('Sin red');
+          return {
+            'items': [
+              {'type': 'heart_rate', 'value': 70, 'unit': 'lpm'},
+              {'type': 'steps', 'value': 475, 'unit': 'pasos'},
+            ]
+          };
+        }),
+      ],
+      child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+              body: ElderHome(
+            patientId: 'qa',
+            name: 'Elena',
+            overview: const SizedBox.shrink(),
+            onSelect: (_) {},
+          ))),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('No pudimos cargar tus signos.'), findsOneWidget);
+    fail = false;
+    await t.tap(find.text('Reintentar').hitTestable());
+    await t.pumpAndSettle();
+    final pulse = find.byKey(const Key('vital-dashboard-heart_rate'));
+    final oxygen = find.byKey(const Key('vital-dashboard-spo2'));
+    final sleep = find.byKey(const Key('vital-dashboard-sleep'));
+    final steps = find.byKey(const Key('vital-dashboard-steps'));
+    expect(t.getTopLeft(pulse).dy, t.getTopLeft(oxygen).dy);
+    expect(t.getTopLeft(pulse).dx, lessThan(t.getTopLeft(oxygen).dx));
+    expect(t.getTopLeft(sleep).dy, greaterThan(t.getTopLeft(pulse).dy));
+    expect(t.getRect(pulse).bottom, t.getRect(oxygen).bottom);
+    expect(t.getRect(sleep).top, t.getRect(steps).top);
+    expect(t.getRect(sleep).bottom, t.getRect(steps).bottom);
+
+    Finder inCard(Finder card, Finder text) =>
+        find.descendant(of: card, matching: text);
+    final oxygenEmpty = inCard(oxygen, find.text('Todavía no hay datos'));
+    final sleepEmpty =
+        inCard(sleep, find.text('Aún no hay registros de sueño'));
+    final oxygenReference = inCard(oxygen, find.textContaining('Referencia:'));
+    final sleepReference = inCard(sleep, find.textContaining('Referencia:'));
+    expect(t.getRect(oxygenEmpty).left, t.getRect(oxygenReference).left);
+    expect(t.getRect(sleepEmpty).left, t.getRect(sleepReference).left);
+    expect(t.getRect(oxygenEmpty).top - t.getRect(oxygen).top,
+        t.getRect(sleepEmpty).top - t.getRect(sleep).top);
+    expect(
+      t.getRect(oxygenEmpty).top,
+      greaterThanOrEqualTo(
+          t.getRect(inCard(oxygen, find.text('Oxígeno'))).bottom),
+    );
+
+    final paragraph = t.renderObject<RenderParagraph>(
+        inCard(oxygenReference, find.byType(RichText)));
+    final reference = paragraph.text.toPlainText();
+    final range = paragraph.getBoxesForSelection(TextSelection(
+        baseOffset: reference.indexOf('95'), extentOffset: reference.length));
+    expect(range.map((box) => box.top).toSet(), hasLength(1));
+    expect(find.text('No pudimos cargar tus signos.'), findsNothing);
     expect(t.takeException(), isNull);
   });
 

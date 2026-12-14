@@ -6,6 +6,7 @@ import 'package:agecare_app/features/entertainment/entertainment.dart';
 import 'package:agecare_app/features/entertainment/entertainment_progress.dart';
 import 'vitals_test.dart' show VitalsFake;
 import 'package:agecare_app/features/vitals/vitals_panel.dart';
+import 'package:agecare_app/features/controls/presentation/health_panel.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -445,6 +446,10 @@ void main() {
       expect(t.takeException(), isNull);
       if (role == RoleType.caregiver) {
         await _open(t, 'circle-tab-register');
+      } else if (role == RoleType.elder) {
+        expect(find.text('Mis signos'), findsOneWidget);
+        expect(find.byKey(const Key('circle-tab-health')), findsNothing);
+        expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
       } else {
         await _open(t, 'circle-tab-health');
         await _open(t, 'health-controls');
@@ -491,6 +496,10 @@ void main() {
                 alignment: .4);
             await t.pumpAndSettle();
             await _tap(t, controlTile);
+          } else if (role == RoleType.elder) {
+            expect(find.text('Mis signos'), findsOneWidget);
+            expect(find.byKey(const Key('circle-tab-health')), findsNothing);
+            expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
           } else {
             await _open(t, 'circle-tab-health');
             if (role == RoleType.doctor) {
@@ -499,7 +508,8 @@ void main() {
               await _open(t, 'health-controls');
             }
           }
-          expect(find.byKey(const Key('controls-list')), findsOneWidget);
+          expect(find.byKey(const Key('controls-list')),
+              role == RoleType.elder ? findsNothing : findsOneWidget);
           expect(t.takeException(), isNull);
           if (capture && role == RoleType.family) {
             await _capture(t, 'familia_salud_claro');
@@ -591,6 +601,10 @@ void main() {
         await _open(t, 'circle-tab-register');
         await _capture(t, 'cuidadora_registrar_oscuro');
         await _tap(t, find.text('Controles de salud'));
+      } else if (role == RoleType.elder) {
+        expect(find.text('Mis signos'), findsOneWidget);
+        expect(find.byKey(const Key('circle-tab-health')), findsNothing);
+        expect(find.byType(HealthPanel, skipOffstage: false), findsNothing);
       } else {
         await _open(t, 'circle-tab-health');
       }

@@ -7,6 +7,8 @@ import 'package:agecare_app/core/network/api_exception.dart';
 import 'package:agecare_app/core/providers/core_providers.dart';
 import 'package:agecare_app/core/router/section_back_scope.dart';
 import 'package:agecare_app/core/storage/token_storage.dart';
+import 'package:agecare_app/features/auth/domain/session_user.dart';
+import 'package:agecare_app/features/auth/presentation/providers/session_provider.dart';
 import 'package:agecare_app/features/vitals/vitals_panel.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -72,6 +74,7 @@ class _Adapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];
   int status = 200;
   Object body = <String, dynamic>{};
+  bool legacyVitals = false;
   bool networkFailure = false;
 
   @override
@@ -82,6 +85,11 @@ class _Adapter implements HttpClientAdapter {
       throw DioException(
           requestOptions: options, type: DioExceptionType.connectionError);
     }
+    if (legacyVitals && options.path.endsWith('/vitals/summary')) {
+      return ResponseBody.fromString('{}', 404, headers: {
+        Headers.contentTypeHeader: ['application/json']
+      });
+    }
     return ResponseBody.fromString(jsonEncode(body), status, headers: {
       Headers.contentTypeHeader: ['application/json']
     });
@@ -89,6 +97,16 @@ class _Adapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+class _FixtureTokenStorage extends TokenStorage {
+  @override
+  Future<String?> get accessToken async => 'fixture';
+}
+
+class _FixtureSession extends SessionController {
+  @override
+  Future<SessionUser?> build() async => null;
 }
 
 void main() {
@@ -116,15 +134,80 @@ void main() {
       });
     });
 
-    test('las últimas muestras se piden al endpoint latest con la página',
-        () async {
+    test('summary 404 usa las tarjetas actuales a través de latest', () async {
+      adapter.legacyVitals = true;
+      final denied = <String>[];
+      final sub =
+          container.read(apiClientProvider).circleDenied.listen(denied.add);
+      addTearDown(sub.cancel);
       adapter.body = {'items': [], 'has_more': false};
       final data = await repo.load('pac-1', false, 1, CancelToken());
       expect(data['has_more'], false);
-      final request = adapter.requests.single;
+      expect(adapter.requests.first.path, '/patients/pac-1/vitals/summary');
+      expect(adapter.requests.first.queryParameters, {'days': 7});
+      expect(adapter.requests, hasLength(2));
+      final request = adapter.requests.last;
       expect(request.method, 'GET');
       expect(request.path, '/patients/pac-1/vitals/latest');
       expect(request.queryParameters, {'page': 1});
+      expect(denied, isEmpty);
+    });
+
+    test('el resumen disponible se pide directamente', () async {
+      adapter.body = {'items': [], 'summary': <String, dynamic>{}};
+      final data = await repo.load('pac-1', false, 1, CancelToken());
+      expect(data['summary'], isEmpty);
+      expect(adapter.requests.single.path, '/patients/pac-1/vitals/summary');
+    });
+
+    test('un 403 del resumen conserva la señal de pérdida de acceso', () async {
+      final denied = container.read(apiClientProvider).circleDenied.first;
+      adapter.status = 403;
+      await expectLater(
+          repo.load('pac-1', false, 1, CancelToken()),
+          throwsA(isA<ApiException>()
+              .having((error) => error.statusCode, 'HTTP', 403)));
+      expect(await denied, 'pac-1');
+      expect(adapter.requests.single.path, '/patients/pac-1/vitals/summary');
+    });
+
+    testWidgets('un 404 del resumen conserva una lectura en su tarjeta actual',
+        (t) async {
+      adapter.legacyVitals = true;
+      adapter.body = {
+        'items': [
+          _row('heart_rate', 80, 'bpm', source: 'manual')
+            ..['out_of_range'] = true,
+        ]
+      };
+      final api = ApiClient(
+        tokenStorage: _FixtureTokenStorage(),
+        dioClient: Dio(BaseOptions(baseUrl: 'https://qa.invalid/api/v1'))
+          ..httpClientAdapter = adapter,
+      );
+      addTearDown(api.dispose);
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sessionProvider.overrideWith(_FixtureSession.new),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: VitalsPanel(
+          patientId: 'pac-1',
+          onAccessLost: () => fail('Acceso vigente'),
+          onDraftChanged: (_) {},
+        ))),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('80 lpm'), findsOneWidget);
+      expect(find.text('Origen: entrada manual. Sin verificación clínica.'),
+          findsOneWidget);
+      expect(find.text('Fuera de rango'), findsOneWidget);
+      expect(adapter.requests.map((r) => r.path), [
+        '/patients/pac-1/vitals/summary',
+        '/patients/pac-1/vitals/latest',
+      ]);
     });
 
     test('el historial usa el endpoint completo y la página pedida', () async {
@@ -254,7 +337,7 @@ void main() {
       expect(find.text('Saturación de oxígeno'), findsOneWidget);
       expect(find.text('Pasos'), findsOneWidget);
       expect(find.text('Medición (temperature)'), findsOneWidget);
-      expect(find.text('72 bpm'), findsOneWidget);
+      expect(find.text('72 lpm'), findsOneWidget);
       expect(find.text('1200 pasos'), findsOneWidget);
       expect(find.text('Origen: reloj. Sin verificación clínica.'),
           findsOneWidget);
@@ -307,20 +390,20 @@ void main() {
       await t.pumpAndSettle();
       expect(repo.loads.last, (true, 1));
       // Dos series con al menos dos muestras; la de SpO2 solo tiene una.
-      expect(find.text('Ritmo cardíaco · bpm'), findsOneWidget);
+      expect(find.text('Ritmo cardíaco · lpm'), findsOneWidget);
       expect(find.text('Pasos · pasos'), findsOneWidget);
       expect(find.text('Saturación de oxígeno · %'), findsNothing);
       expect(find.text('Muestras de esta página, de izquierda a derecha.'),
           findsNWidgets(2));
       final bars = t
           .widgetList<Tooltip>(find.byType(Tooltip))
-          .where((w) => w.message?.contains('bpm') ?? false)
+          .where((w) => w.message?.endsWith(' lpm') ?? false)
           .map((w) => w.message)
           .toList();
       // Llegan del más nuevo al más antiguo y se dibujan al revés.
-      expect(bars, ['75.0 bpm', '70.0 bpm', '80.0 bpm']);
+      expect(bars, ['75 lpm', '70 lpm', '80 lpm']);
       final heartBars = find.byWidgetPredicate(
-          (w) => w is Tooltip && (w.message?.contains('bpm') ?? false));
+          (w) => w is Tooltip && (w.message?.endsWith(' lpm') ?? false));
       double heightOf(int i) => t
           .getSize(find.descendant(
               of: heartBars.at(i), matching: find.byType(Container)))
