@@ -11,16 +11,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import 'vitals_test.dart' show VitalsFake;
 
-final _civilDay = santiagoCivilTime(DateTime.now());
-String _date(int offset) =>
-    DateTime.utc(_civilDay.year, _civilDay.month, _civilDay.day + offset)
+String _date(DateTime civilDay, int offset) =>
+    DateTime.utc(civilDay.year, civilDay.month, civilDay.day + offset)
         .toIso8601String()
         .split('T')
         .first;
-final _at = '${_date(0)}T18:00:00Z';
 
 class _SummaryRepo extends VitalsFake {
   final bool empty;
@@ -28,7 +27,7 @@ class _SummaryRepo extends VitalsFake {
   final bool configured, outside, simulated, historicalSimulation;
   final int? sleepMinutes;
   final bool stale;
-  final String measuredAt;
+  final String? measuredAt;
   _SummaryRepo(
       {this.empty = false,
       this.total = 930,
@@ -36,15 +35,15 @@ class _SummaryRepo extends VitalsFake {
       this.outside = false,
       this.simulated = false,
       this.historicalSimulation = false,
-      String? measuredAt,
+      this.measuredAt,
       this.stale = false,
-      this.sleepMinutes})
-      : measuredAt = measuredAt ?? _at;
+      this.sleepMinutes});
 
   @override
   Future<Map<String, dynamic>> load(
       String p, bool history, int page, CancelToken c) async {
-    final day = _date(stale ? -1 : 0);
+    final civilDay = santiagoCivilTime(DateTime.now());
+    final day = _date(civilDay, stale ? -1 : 0);
     Map<String, dynamic> reading(
             String type, String id, num value, String unit) =>
         {
@@ -52,7 +51,7 @@ class _SummaryRepo extends VitalsFake {
           'reading_id': id,
           'value': value,
           'unit': unit,
-          'measured_at': measuredAt,
+          'measured_at': measuredAt ?? '${day}T18:00:00Z',
           'source': simulated ? 'simulator' : 'wearable',
           'out_of_range': type == 'heart_rate' ? outside : null,
         };
@@ -101,7 +100,7 @@ class _SummaryRepo extends VitalsFake {
         'steps': {
           'days': [
             {
-              'date': _date(stale ? -2 : -1),
+              'date': _date(civilDay, stale ? -2 : -1),
               if (!empty) ...{'total': 180, 'source': 'manual'}
             },
             {
@@ -172,21 +171,20 @@ void main() {
 
   testWidgets('Medido hoy usa el día y la hora de Santiago con un reloj GMT',
       (t) async {
-    await t.pumpWidget(MaterialApp(home: Builder(builder: (context) {
-      return Text(vitalMeasuredLabel(
-          context, DateTime.utc(2026, 12, 12, 23, 30),
-          now: DateTime.utc(2026, 12, 13, 2, 45)));
-    })));
-    expect(find.text('Medido hoy 20:30'), findsOneWidget);
+    for (final (month, expected) in [(12, '20:30'), (6, '19:30')]) {
+      await t.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+        return Text(vitalMeasuredLabel(
+            context, DateTime.utc(2026, month, 12, 23, 30),
+            now: DateTime.utc(2026, month, 13, 2, 45)));
+      })));
+      expect(find.text('Medido hoy $expected'), findsOneWidget);
+    }
   });
 
   for (final elder in [false, true]) {
     testWidgets('Los acumulados de ayer no se presentan como de hoy ($elder)',
         (t) async {
-      await _mount(t,
-          elder: elder,
-          repo:
-              _SummaryRepo(stale: true, measuredAt: '${_date(-1)}T18:00:00Z'));
+      await _mount(t, elder: elder, repo: _SummaryRepo(stale: true));
       expect(find.text('78'), findsOneWidget);
       expect(find.text('Resumen de hoy'), findsNothing);
       expect(find.byKey(const Key('vital-chart-heart_rate')), findsNothing);
@@ -277,13 +275,16 @@ void main() {
   testWidgets(
       'la persona mayor ve la hora de hoy o la fecha anterior en el pulso',
       (t) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day, 17, 29);
-    final older = DateTime(now.year, now.month, now.day - 2, 17, 29);
+    final now = santiagoCivilTime(DateTime.now());
+    final santiago = tz.getLocation('America/Santiago');
+    final today = tz.TZDateTime(santiago, now.year, now.month, now.day, 17, 29);
+    final older =
+        tz.TZDateTime(santiago, now.year, now.month, now.day - 2, 17, 29);
     for (final at in [today, older]) {
       await t.pumpWidget(const SizedBox());
       await _mount(t,
-          elder: true, repo: _SummaryRepo(measuredAt: at.toIso8601String()));
+          elder: true,
+          repo: _SummaryRepo(measuredAt: at.toUtc().toIso8601String()));
       final scope = find.byKey(const Key('vital-dashboard-heart_rate'));
       final strings = MaterialLocalizations.of(t.element(scope));
       final expected = at == today
