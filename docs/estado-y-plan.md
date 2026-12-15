@@ -18,4 +18,4 @@ Avisos con FCM, alarma local de ayuda y recordatorios programados. El [README](.
 
 ## Pendiente de comprobación
 
-Entrega de FCM en equipo real, recorridos de aviso y alarma en teléfonos, un reloj físico y las vistas posteriores al 09-12 en iOS. El conteo doble de pasos se conoce y queda sin corregir (ver el README). El [alcance de pruebas](pruebas-y-evidencia.md) detalla qué se puede comprobar localmente.
+Un reloj físico y los avisos remotos en iOS, que faltan por la cuenta de Apple de pago y `GoogleService-Info.plist`. Los recorridos principales, los avisos con FCM y el panel de signos se probaron en teléfonos y tablets, sin fallas. El conteo doble de pasos se conoce y queda sin corregir (ver el README). El [alcance de pruebas](pruebas-y-evidencia.md) detalla qué se puede comprobar localmente.

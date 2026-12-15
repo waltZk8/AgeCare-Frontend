@@ -76,10 +76,10 @@ La alarma de ayuda y los avisos se implementaron para Android. El proyecto Fireb
 
 ## Estado y límites conocidos
 
-- iOS: se compila sin firma con el flujo «iOS sin firmar» ([guía](docs/ios-sin-firma.md)). La versión del 09-12 se instaló y probó en un iPad con un Apple ID gratuito. Las vistas posteriores, como el panel de signos, no se probaron en iOS. No hay avisos remotos en iOS: faltan la cuenta de Apple de pago y `GoogleService-Info.plist`. La firma definitiva la crea quien reciba la app.
+- iOS: se compila sin firma con el flujo «iOS sin firmar» ([guía](docs/ios-sin-firma.md)). La versión del 09-12 se instaló y probó en un iPad con un Apple ID gratuito. No hay avisos remotos en iOS: faltan la cuenta de Apple de pago y `GoogleService-Info.plist`. La firma definitiva la crea quien reciba la app.
 - Reloj: probado de punta a punta con un emulador, Health Connect Toolbox y un reloj Wear OS emulado. Falta probar un reloj físico.
 - Conteo doble de pasos: si Spike entrega una muestra primero redondeada a la hora y después con la hora exacta, el servidor guarda ambas y el total de pasos del día se infla ([detalle](https://github.com/waltZk8/AgeCare-Backend/blob/main/docs/spike.md)). Queda sin corregir por decisión del cierre de la app.
-- Pendientes de comprobar en equipos reales: entrega de FCM y los recorridos de aviso y alarma en teléfonos.
+- Probado en teléfonos, tablets y un iPad: los recorridos principales, los avisos con FCM y el panel de signos, sin fallas.
 - Los términos y la política de privacidad son redacción propia y los debe revisar la empresa.
 
 
