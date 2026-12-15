@@ -1,6 +1,6 @@
 # Activar el reloj en AgeCare
 
-Las claves habilitan el servidor. Para conectar el primer reloj desde la app también hace falta distribuir la versión con el conector móvil de Spike validado. Mientras la app use el conector predeterminado, el botón de vinculación seguirá inactivo. Realiza primero estas comprobaciones en un entorno de prueba, con una ficha ficticia y un dispositivo autorizado.
+Las claves habilitan el servidor. La app ya incluye el conector móvil de Spike. Si no hay conector disponible (por ejemplo, con `--dart-define=SPIKE_FORCE_NOOP=true`), el botón de vinculación queda inactivo. Realiza primero estas comprobaciones en un entorno de prueba, con una ficha ficticia y un dispositivo autorizado.
 
 | Orden | Dónde se hace | Campo o acción | Qué poner o comprobar |
 |---|---|---|---|

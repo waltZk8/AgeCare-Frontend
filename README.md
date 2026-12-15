@@ -4,11 +4,14 @@ App Flutter para organizar el cuidado de una persona mayor. Familiares, cuidador
 
 ## Disponible en main
 
-- Acceso y registro, confirmación y recuperación por código, invitaciones y gestión de fichas y miembros según el rol.
+- Acceso y registro, confirmación y recuperación por código, invitaciones y gestión de fichas y miembros según el rol. Cada cuenta tiene una sola sesión activa. Una cuenta Familia tiene una sola ficha activa y puede eliminarla.
 - Inicio del círculo, chat de texto y adjuntos, fotos, agenda de actividades, bitácora clínica y medicamentos con consulta o registro de tomas según el permiso. La bitácora permite filtrar controles, exámenes, indicaciones y notas, con autoría y adjuntos privados; se habilita cuando el servidor anuncia `clinical_log: true`.
+- Perfil médico: sin chat, con signos vitales y documentos clínicos (PDF y Word). Todos los perfiles aceptan términos y privacidad de forma obligatoria.
+- Marketplace de cuidadoras con reseñas y artículos, y planes Gratis y Pro.
+- Panel de signos del reloj: pulso, pasos, oxígeno y sueño. El adulto mayor ve un resumen en Inicio y una pantalla propia «Reloj inteligente», sin apartado Salud. Familiar, cuidadora y médico ven la vista detallada con color. Sueño y oxígeno requieren una autorización aparte. El asistente puede citar los resúmenes diario y semanal. El conector usa `spike_flutter_sdk` con Health Connect en Android.
 - Avisos del teléfono en Android (FCM) con activación explícita, pedido «Necesito ayuda» con alarma local y aviso al círculo, y recordatorios de actividades y controles, además de tomas para el perfil que puede registrarlas. El pedido de ayuda no es un servicio de emergencias.
-- Bandeja de avisos dentro de la app, noticias, juegos y chistes para el adulto mayor, consultas entre familias y cuidadores y asistente sujeto a la configuración del servidor.
-- Vista de lecturas y simulación identificada como tal. La integración con una pulsera real requiere validación con el proveedor y el teléfono.
+- Bandeja de avisos dentro de la app, noticias (incluye ciencia), juegos y chistes con voz para el adulto mayor, consultas entre familias y cuidadoras y asistente sujeto a la configuración del servidor.
+- Simulación de lecturas, identificada como tal, cuando el servidor la autoriza.
 
 Flutter y Dart, Riverpod para estado, GoRouter para navegación, Dio para la API y almacenamiento seguro para los tokens de sesión.
 
@@ -69,6 +72,15 @@ Firebase se habilita si `android/app/google-services.json` está disponible loca
 
 Los recordatorios se programan al abrir la app o tras un cambio hecho en el mismo teléfono. El aviso de actividades es una notificación de un solo sonido y la hora exacta requiere permiso.
 
-Quedan pendientes la prueba en teléfonos físicos, la entrega real de avisos y la validación de iOS. La alarma de ayuda y los avisos se implementaron para Android.
+La alarma de ayuda y los avisos se implementaron para Android. El proyecto Firebase de las pruebas es reemplazable: la empresa pone su propio `google-services.json` y la cuenta de servicio en el servidor, sin cambiar código.
+
+## Estado y límites conocidos
+
+- iOS: se compila sin firma con el flujo «iOS sin firmar» ([guía](docs/ios-sin-firma.md)). La versión del 09-12 se instaló y probó en un iPad con un Apple ID gratuito. Las vistas posteriores, como el panel de signos, no se probaron en iOS. No hay avisos remotos en iOS: faltan la cuenta de Apple de pago y `GoogleService-Info.plist`. La firma definitiva la crea quien reciba la app.
+- Reloj: probado de punta a punta con un emulador, Health Connect Toolbox y un reloj Wear OS emulado. Falta probar un reloj físico.
+- Conteo doble de pasos: si Spike entrega una muestra primero redondeada a la hora y después con la hora exacta, el servidor guarda ambas y el total de pasos del día se infla ([detalle](https://github.com/waltZk8/AgeCare-Backend/blob/main/docs/spike.md)). Queda sin corregir por decisión del cierre de la app.
+- Pendientes de comprobar en equipos reales: entrega de FCM y los recorridos de aviso y alarma en teléfonos.
+- Los términos y la política de privacidad son redacción propia y los debe revisar la empresa.
+
 
 [Documentación móvil](docs/README.md) · [Repositorio del backend](https://github.com/waltZk8/AgeCare-Backend)
